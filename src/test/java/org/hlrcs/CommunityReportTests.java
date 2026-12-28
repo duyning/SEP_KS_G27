@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng · báo cáo qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «ModerationLogRepository.java».
+ * Điểm đọc đầu tiên gồm «CommunityReportTests», «actors», «acceptsOneReportPerMemberAndKeepsEvidenceAndDecisionsPrivate», «rejectsInvalidReportsWithoutConsumingTheMembersOneSubmission», «hidingClosesEveryOpenReportAndCompetingDecisionCannotOverwriteIt», «keepingPostClosesAllOpenReportsAndPreservesPreviousDecisions», «concurrentSubmissionsFromSameMemberCreateOneReport».
+ * CommunityReportTests.java · F01902 · docs/modules/M08.md. Bảng liên quan gồm moderation_logs.
+ */
 package org.hlrcs;
 
 import org.hlrcs.repository.ModerationLogRepository;
@@ -26,6 +33,10 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng · báo cáo.
+ * Kế thừa «RegistrationOtpTestSupport».
+ */
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:community-report-test;MODE=MySQL;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -43,6 +54,7 @@ class CommunityReportTests extends RegistrationOtpTestSupport {
     @Autowired ModerationLogRepository logs;
     private String author, reporter, other, staff, admin;
 
+    /* Thao tác chính đi qua «register», «login». */
     @BeforeEach
     void actors() throws Exception {
         author = register();
@@ -52,6 +64,7 @@ class CommunityReportTests extends RegistrationOtpTestSupport {
         admin = login("admin@hlrcs.com", "admin123");
     }
 
+    /* Thao tác chính đi qua «post», «submit», «assertEquals», «api», «mvc.perform». T00821 đối chiếu qua assertEquals, assertArrayEquals, assertFalse. Thiết lập phụ thuộc qua MockMvcRequestBuilders.get. */
     @Test
     void acceptsOneReportPerMemberAndKeepsEvidenceAndDecisionsPrivate() throws Exception {
         int post = post(true);
@@ -85,6 +98,7 @@ class CommunityReportTests extends RegistrationOtpTestSupport {
         }
     }
 
+    /* Thao tác chính đi qua «post», «submit», «mvc.perform», «MockMvcRequestBuilders.multipart», «status». */
     @Test
     void rejectsInvalidReportsWithoutConsumingTheMembersOneSubmission() throws Exception {
         int pending = post(false);
@@ -110,6 +124,7 @@ class CommunityReportTests extends RegistrationOtpTestSupport {
         submit(approved, reporter, "FRAUD", "", 201);
     }
 
+    /* Thao tác chính đi qua «post», «submit», «api», «openQueue.path», «row.path». H09479 · moderation_logs. T00823 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test
     void hidingClosesEveryOpenReportAndCompetingDecisionCannotOverwriteIt() throws Exception {
         int post = post(true);
@@ -162,6 +177,7 @@ class CommunityReportTests extends RegistrationOtpTestSupport {
         api("GET", ADMIN + "?status=OPEN&page=1", admin, null, 200);
     }
 
+    /* Thao tác chính đi qua «post», «submit», «api», «register», «assertEquals». T00824 đối chiếu qua assertEquals, assertTrue. */
     @Test
     void keepingPostClosesAllOpenReportsAndPreservesPreviousDecisions() throws Exception {
         int post = post(true);
@@ -186,6 +202,7 @@ class CommunityReportTests extends RegistrationOtpTestSupport {
         api("GET", PUBLIC + "/feed/" + post, null, null, 200);
     }
 
+    /* Thao tác chính đi qua «post», «Executors.newFixedThreadPool», «pool.submit», «start.await», «reportStatus». T00825 đối chiếu qua assertEquals. */
     @Test
     void concurrentSubmissionsFromSameMemberCreateOneReport() throws Exception {
         int post = post(true);
@@ -202,6 +219,7 @@ class CommunityReportTests extends RegistrationOtpTestSupport {
         assertEquals(1, api("GET", MINE, reporter, null, 200).path("totalElements").asInt());
     }
 
+    /* Thao tác chính đi qua «api», «post», «submit», «assertEquals», «before.path». T00826 đối chiếu qua assertEquals. */
     @Test
     void filterTotalsCountDistinctPostsAndAllReportsAcrossDecisions() throws Exception {
         api("GET", ADMIN + "/stats", null, null, 401);
@@ -234,6 +252,7 @@ class CommunityReportTests extends RegistrationOtpTestSupport {
         assertEquals(reopened.path("ALL"), hidden.path("ALL"));
     }
 
+    /* Thao tác chính đi qua «post», «submit», «api», «assertFalse», «original.path». T00827 đối chiếu qua assertFalse, assertTrue, assertEquals. */
     @Test
     void preservesPrivatePostSnapshotAfterDeletionAndMarksItDeleted() throws Exception {
         int post=post(true);
@@ -252,6 +271,7 @@ class CommunityReportTests extends RegistrationOtpTestSupport {
         api("POST",ADMIN+"/"+id+"/decision",admin,DISMISS,200);
     }
 
+    /* Thao tác chính đi qua «post», «submit», «jdbc.update», «api», «assertTrue». T00828 đối chiếu qua assertTrue, assertEquals. */
     @Test
     void fillsLegacySnapshotBeforePostIsDeleted() throws Exception {
         int post=post(true);
@@ -263,16 +283,34 @@ class CommunityReportTests extends RegistrationOtpTestSupport {
         assertEquals(post,archived.path("post").path("id").asInt());
     }
 
+    /*
+     * Thao tác chính đi qua «mvc.perform», «reportRequest».
+     * Đầu vào gồm «post» (int).
+     * Trả về «int».
+     * Điểm gọi trong mã gồm «CommunityReportTests.concurrentSubmissionsFromSameMemberCreateOneReport».
+     */
     private int reportStatus(int post) throws Exception {
         return mvc.perform(reportRequest(post, reporter, "FRAUD", "")).andReturn().getResponse().getStatus();
     }
 
+    /*
+     * Thao tác chính đi qua «mvc.perform», «MockMvcRequestBuilders.post», «json.writeValueAsString».
+     * Đầu vào gồm «id» · định danh (int), «token» (String).
+     * Trả về «int».
+     * Điểm gọi trong mã gồm «CommunityReportTests.hidingClosesEveryOpenReportAndCompetingDecisionCannotOverwriteIt».
+     */
     private int decisionStatus(int id, String token) throws Exception {
         return mvc.perform(MockMvcRequestBuilders.post(ADMIN + "/" + id + "/decision")
                 .header("Authorization", "Bearer " + token).contentType("application/json")
                 .content(json.writeValueAsString(HIDE))).andReturn().getResponse().getStatus();
     }
 
+    /*
+     * Thao tác chính đi qua «api».
+     * Đầu vào gồm «approve» (boolean).
+     * Trả về «int» với các giá trị trực tiếp như «id».
+     * Điểm gọi trong mã gồm «CommunityReportTests.acceptsOneReportPerMemberAndKeepsEvidenceAndDecisionsPrivate», «CommunityReportTests.rejectsInvalidReportsWithoutConsumingTheMembersOneSubmission», «CommunityReportTests.hidingClosesEveryOpenReportAndCompetingDecisionCannotOverwriteIt».
+     */
     private int post(boolean approve) throws Exception {
         int id = api("POST", PUBLIC, author, Map.of("type", "SECOND_HAND", "title", "Bàn học dùng để thử luồng báo cáo",
                 "content", "Bài đăng dùng trong bộ kiểm thử báo cáo bài viết cộng đồng.", "location", "Tân Xã, Hòa Lạc",
@@ -281,12 +319,24 @@ class CommunityReportTests extends RegistrationOtpTestSupport {
         return id;
     }
 
+    /*
+     * Thao tác chính đi qua «reportRequest», «req.file», «result», «mvc.perform», «status».
+     * Đầu vào gồm «id» · định danh (int), «token» (String), «reason» · lý do (String), «details» (String), «expected» (int), «attachments» (MockMultipartFile[]).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «CommunityReportTests.acceptsOneReportPerMemberAndKeepsEvidenceAndDecisionsPrivate», «CommunityReportTests.rejectsInvalidReportsWithoutConsumingTheMembersOneSubmission», «CommunityReportTests.hidingClosesEveryOpenReportAndCompetingDecisionCannotOverwriteIt».
+     */
     private JsonNode submit(int id, String token, String reason, String details, int expected, MockMultipartFile... attachments) throws Exception {
         var req = reportRequest(id, token, reason, details);
         for (var file : attachments) req.file(file);
         return result(mvc.perform(req).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
 
+    /*
+     * Thao tác chính đi qua «MockMvcRequestBuilders.multipart», «json.writeValueAsBytes», «req.header».
+     * Đầu vào gồm «id» · định danh (int), «token» (String), «reason» · lý do (String), «details» (String).
+     * Trả về «org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder» với các giá trị trực tiếp như «req».
+     * Điểm gọi trong mã gồm «CommunityReportTests.reportStatus», «CommunityReportTests.submit».
+     */
     private org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder reportRequest(
             int id, String token, String reason, String details) {
         var req = MockMvcRequestBuilders.multipart(PUBLIC + "/" + id + "/reports")
@@ -295,11 +345,23 @@ class CommunityReportTests extends RegistrationOtpTestSupport {
         return req;
     }
 
+    /*
+     * Thao tác chính đi qua «row.path».
+     * Đầu vào gồm «rows» (JsonNode), «id» · định danh (int).
+     * Trả về «boolean» với các giá trị trực tiếp như «true», «false».
+     * Điểm dừng trong thân hàm gồm «(row.path(…).asInt() == id) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityReportTests.hidingClosesEveryOpenReportAndCompetingDecisionCannotOverwriteIt».
+     */
     private boolean containsPost(JsonNode rows, int id) {
         for (var row : rows) if (row.path("id").asInt() == id) return true;
         return false;
     }
 
+    /*
+     * Thao tác chính đi qua «UUID.randomUUID», «api», «verifyContact».
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CommunityReportTests.actors», «CommunityReportTests.hidingClosesEveryOpenReportAndCompetingDecisionCannotOverwriteIt», «CommunityReportTests.keepingPostClosesAllOpenReportsAndPreservesPreviousDecisions».
+     */
     private String register() throws Exception {
         String email = "report-" + UUID.randomUUID() + "@hlrcs.test";
         return api("POST", "/api/auth/register", null, Map.of("email", email,
@@ -307,10 +369,22 @@ class CommunityReportTests extends RegistrationOtpTestSupport {
                 "verificationToken", verifyContact(email)), 201).path("accessToken").asString();
     }
 
+    /*
+     * Thao tác chính đi qua «api».
+     * Đầu vào gồm «email» · địa chỉ thư điện tử (String), «password» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CommunityReportTests.actors».
+     */
     private String login(String email, String password) throws Exception {
         return api("POST", "/api/auth/login", null, Map.of("email", email, "password", password), 200).path("accessToken").asString();
     }
 
+    /*
+     * Thao tác chính đi qua «MockMvcRequestBuilders.request», «java.net.URI.create», «req.header», «req.contentType», «json.writeValueAsString».
+     * Đầu vào gồm «method» (String), «path» (String), «token» (String), «body» · nội dung gửi (Object), «expected» (int).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «CommunityReportTests.acceptsOneReportPerMemberAndKeepsEvidenceAndDecisionsPrivate», «CommunityReportTests.rejectsInvalidReportsWithoutConsumingTheMembersOneSubmission», «CommunityReportTests.hidingClosesEveryOpenReportAndCompetingDecisionCannotOverwriteIt».
+     */
     private JsonNode api(String method, String path, String token, Object body, int expected) throws Exception {
         var req = MockMvcRequestBuilders.request(method, java.net.URI.create(path));
         if (token != null) req.header("Authorization", "Bearer " + token);
@@ -318,6 +392,12 @@ class CommunityReportTests extends RegistrationOtpTestSupport {
         return result(mvc.perform(req).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
 
+    /*
+     * Thao tác chính đi qua «json.readTree».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «CommunityReportTests.submit», «CommunityReportTests.api».
+     */
     private JsonNode result(String raw) {
         return json.readTree(raw).path("data");
     }

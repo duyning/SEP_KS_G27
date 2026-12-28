@@ -1,3 +1,12 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Web React.
+ * Cung cấp thành phần giao diện xử lý nước.
+ * Phụ thuộc nội bộ gồm «VndMoneyInput.jsx».
+ * Được tham chiếu từ «UtilityConfigurationPage.jsx», «WaterSettingsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «WaterCalculationMethodSelector».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * WaterCalculationMethodSelector.jsx · F00434 · docs/modules/M01.md.
+ */
 import { Gauge, Info, Layers, Users } from 'lucide-react';
 import VndMoneyInput from '../VndMoneyInput.jsx';
 
@@ -28,6 +37,12 @@ const METHOD_OPTIONS = [
   },
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «selected», «disabled», «method === 'METER_BASED'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «METHOD_OPTIONS.find», «METHOD_OPTIONS.map», «Boolean».
+ * Trả về cây giao diện cho React render.
+ */
 export default function WaterCalculationMethodSelector({
   method,
   waterUnitPrice,
@@ -58,7 +73,7 @@ export default function WaterCalculationMethodSelector({
                 value={opt.id}
                 checked={selected}
                 disabled={disabled}
-                onChange={() => onSelectMethod(opt.id)}
+                /* «waterCalculationMethod» · khóa khi disabled. E02299. Tra nơi truyền E03017, E03061. */ onChange={() => onSelectMethod(opt.id)}
               />
               <span className="ut-ref-radio-circle" aria-hidden="true" />
               <span className="ut-ref-radio-icon" aria-hidden="true">
@@ -85,7 +100,7 @@ export default function WaterCalculationMethodSelector({
               placeholder={activeOption.placeholder}
               maxLength={12}
               aria-invalid={Boolean(error)}
-              onChange={e => onPriceChange(e.target.value)}
+              /* «activeOption.placeholder» · khóa khi disabled · hiển thị phụ thuộc activeOption. E02300. Tra nơi truyền E03018, E03062. */ onChange={e => onPriceChange(e.target.value)}
             />
             {error && <small className="ut-inline-error" role="alert">{error}</small>}
           </label>
@@ -109,7 +124,7 @@ export default function WaterCalculationMethodSelector({
                 placeholder="0"
                 maxLength={10}
                 aria-invalid={Boolean(minCubicError)}
-                onChange={e => onMinCubicChange?.(e.target.value.replace(',', '.'))}
+                /* «0» · khóa khi disabled · hiển thị phụ thuộc method === 'METER_BASED'. E02301. Tra nơi truyền E03063. */ onChange={e => onMinCubicChange?.(e.target.value.replace(',', '.'))}
               />
               {minCubicError && <small className="ut-inline-error" role="alert">{minCubicError}</small>}
             </label>

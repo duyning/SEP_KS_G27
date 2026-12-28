@@ -1,3 +1,8 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của nhà trọ qua các ca kiểm thử trong tệp.
+ * property-registration.test.ts · F01225 · docs/modules/M05.md.
+ */
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

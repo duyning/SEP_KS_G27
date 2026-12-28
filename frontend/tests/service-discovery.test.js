@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của dịch vụ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «service-discovery.js».
+ * service-discovery.test.js · F00902 · docs/modules/M04.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {resolveServiceCategory,discoverServices,serviceInventory,serviceCategoryKind} from '../src/services/service-discovery.js';

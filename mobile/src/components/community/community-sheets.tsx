@@ -1,3 +1,12 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý cộng đồng.
+ * Phụ thuộc nội bộ gồm «inline-error.tsx», «tokens.ts», «animated-pressable.tsx», «motion.ts», «community.ts».
+ * Được tham chiếu từ «community.tsx», «[postId].tsx», «create.tsx», «mine.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SheetShell», «CommunityFilterState», «CommunityFilterSheet», «reset», «FilterPill», «CommunityPostMenuSheet», «MenuRow».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * community-sheets.tsx · F01023 · docs/modules/M08.md.
+ */
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -45,6 +54,12 @@ import {
 /* Shared Sheet Shell                                                         */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced», «Platform.OS === 'ios'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useSafeAreaInsets», «useWindowDimensions», «useReducedMotionPreference», «reduceMotion», «SlideInDown.duration».
+ * Trả về cây giao diện cho React render.
+ */
 function SheetShell({
   visible,
   title,
@@ -69,7 +84,7 @@ function SheetShell({
       transparent
       visible={visible}
       animationType={reduced ? 'none' : 'fade'}
-      onRequestClose={onClose}
+      /* onRequestClose của Modal chuyển tới onClose. E04667. */ onRequestClose={onClose}
     >
       <KeyboardAvoidingView
         style={s.overlay}
@@ -79,7 +94,7 @@ function SheetShell({
           accessibilityLabel={`Đóng ${title}`}
           accessibilityRole="button"
           style={StyleSheet.absoluteFill}
-          onPress={onClose}
+          /* onPress của Pressable chuyển tới onClose. E04668. */ onPress={onClose}
         />
         <Animated.View
           accessibilityViewIsModal
@@ -101,7 +116,7 @@ function SheetShell({
             <AnimatedPressable
               style={s.closeBtn}
               accessibilityLabel="Đóng"
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E04669. */ onPress={onClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -125,12 +140,18 @@ function SheetShell({
 /* 1. CommunityFilterSheet                                                    */
 /* -------------------------------------------------------------------------- */
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng. */
 export interface CommunityFilterState {
   category: CommunityCategoryFilter;
   location: CommunityZoneKey;
   sort: CommunitySortKey;
 }
 
+/*
+ * Điểm gọi chính gồm «useState», «COMMUNITY_CATEGORIES.map», «COMMUNITY_ZONES.map», «COMMUNITY_SORTS.map».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function CommunityFilterSheet({
   visible,
   value,
@@ -142,8 +163,14 @@ export function CommunityFilterSheet({
   onClose: () => void;
   onApply: (next: CommunityFilterState) => void;
 }) {
+  /* Trạng thái «draft» được cập nhật qua «setDraft». K04262 · Nơi đặt lại gồm reset. */
   const [draft, setDraft] = useState<CommunityFilterState>(() => ({ ...value }));
 
+  /*
+   * Điểm gọi chính gồm «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setDraft».
+   * H04364 nhận thao tác từ E04671.
+   */
   const reset = () => {
     void triggerHaptic('selection');
     setDraft({ category: 'ALL', location: 'all', sort: 'newest' });
@@ -154,15 +181,15 @@ export function CommunityFilterSheet({
       visible={visible}
       title="Bộ lọc cộng đồng"
       subtitle="Lọc bài viết theo chuyên mục, khu vực Hòa Lạc và thứ tự hiển thị"
-      onClose={onClose}
+      /* «Bộ lọc cộng đồng» · điểm xử lý onClose. E04670. Tra nơi truyền E03690. */ onClose={onClose}
       footer={
         <>
-          <AnimatedPressable style={s.resetBtn} onPress={reset}>
+          <AnimatedPressable style={s.resetBtn} /* cập nhật qua setDraft. E04671 → H04364. */ onPress={reset}>
             <Text style={s.resetText}>Đặt lại</Text>
           </AnimatedPressable>
           <AnimatedPressable
             style={s.primaryBtn}
-            onPress={() => {
+            /* onPress của AnimatedPressable chuyển tới triggerHaptic, onApply, onClose. E04672 → H04970. Tra nơi truyền E03691, E03690. */ onPress={() => {
               void triggerHaptic('light');
               onApply(draft);
               onClose();
@@ -179,14 +206,14 @@ export function CommunityFilterSheet({
           <FilterPill
             label="Tất cả"
             selected={draft.category === 'ALL'}
-            onPress={() => setDraft(p => ({ ...p, category: 'ALL' }))}
+            /* «Tất cả» · cập nhật qua setDraft. E04673. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraft(p => ({ ...p, category: 'ALL' }))}
           />
           {COMMUNITY_CATEGORIES.map(cat => (
             <FilterPill
               key={cat.id}
               label={cat.label}
               selected={draft.category === cat.id}
-              onPress={() => setDraft(p => ({ ...p, category: cat.id }))}
+              /* «cat.label» · cập nhật qua setDraft. E04674. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraft(p => ({ ...p, category: cat.id }))}
             />
           ))}
         </View>
@@ -200,7 +227,7 @@ export function CommunityFilterSheet({
               key={zone.id}
               label={zone.label}
               selected={draft.location === zone.id}
-              onPress={() => setDraft(p => ({ ...p, location: zone.id }))}
+              /* «zone.label» · cập nhật qua setDraft. E04675. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraft(p => ({ ...p, location: zone.id }))}
             />
           ))}
         </View>
@@ -215,7 +242,7 @@ export function CommunityFilterSheet({
               <AnimatedPressable
                 key={opt.id}
                 style={[s.radioRow, selected && s.radioRowSelected]}
-                onPress={() => {
+                /* cập nhật qua setDraft. E04676 → H04970. */ onPress={() => {
                   void triggerHaptic('selection');
                   setDraft(p => ({ ...p, sort: opt.id }));
                 }}
@@ -235,6 +262,10 @@ export function CommunityFilterSheet({
   );
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ label, selected, onPress, }: { label: string selected: boolean onPress: () => void }» từ bên gọi.
+ */
 function FilterPill({
   label,
   selected,
@@ -249,7 +280,7 @@ function FilterPill({
       scaleTo={0.97}
       style={[s.pill, selected && s.pillSelected]}
       accessibilityState={{ selected }}
-      onPress={() => {
+      /* onPress của AnimatedPressable chuyển tới triggerHaptic, onPress. E04677 → H04970. */ onPress={() => {
         void triggerHaptic('selection');
         onPress();
       }}
@@ -264,6 +295,12 @@ function FilterPill({
 /* 2. CommunityPostMenuSheet (3-dot contextual menu)                          */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!post».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «canEditCommunityPost», «canDeleteCommunityPost», «canReportCommunityPost».
+ * Trả về cây giao diện cho React render.
+ */
 export function CommunityPostMenuSheet({
   post,
   currentUserId,
@@ -293,13 +330,13 @@ export function CommunityPostMenuSheet({
       visible
       title="Tùy chọn bài viết"
       subtitle={post.title}
-      onClose={onClose}
+      /* «Tùy chọn bài viết» · điểm xử lý onClose. E04678. Tra nơi truyền E03694, E03836. */ onClose={onClose}
     >
       <View style={s.menuList}>
         <MenuRow
           icon="eye"
           label="Xem chi tiết bài viết"
-          onPress={() => {
+          /* «Xem chi tiết bài viết» · điểm xử lý onClose, onOpenDetail. E04679. Tra nơi truyền E03694, E03836. */ onPress={() => {
             onClose();
             onOpenDetail(post);
           }}
@@ -307,7 +344,7 @@ export function CommunityPostMenuSheet({
         <MenuRow
           icon="share-2"
           label="Chia sẻ bài viết"
-          onPress={() => {
+          /* «Chia sẻ bài viết» · điểm xử lý onClose, onShare. E04680. Tra nơi truyền E03694, E03836. */ onPress={() => {
             onClose();
             onShare(post);
           }}
@@ -316,7 +353,7 @@ export function CommunityPostMenuSheet({
           <MenuRow
             icon="flag"
             label="Báo cáo bài viết"
-            onPress={() => {
+            /* «Báo cáo bài viết» · hiển thị phụ thuộc allowReport. E04681. Tra nơi truyền E03694, E03836. */ onPress={() => {
               onClose();
               onReport(post);
             }}
@@ -326,7 +363,7 @@ export function CommunityPostMenuSheet({
           <MenuRow
             icon="edit-3"
             label="Chỉnh sửa & gửi duyệt lại"
-            onPress={() => {
+            /* «Chỉnh sửa & gửi duyệt lại» · hiển thị phụ thuộc allowEdit. E04682. Tra nơi truyền E03694, E03836. */ onPress={() => {
               onClose();
               onEdit(post);
             }}
@@ -337,7 +374,7 @@ export function CommunityPostMenuSheet({
             icon="trash-2"
             label="Xóa bài viết"
             danger
-            onPress={() => {
+            /* «Xóa bài viết» · hiển thị phụ thuộc allowDelete. E04683. Tra nơi truyền E03694, E03836. */ onPress={() => {
               onClose();
               onDelete(post);
             }}
@@ -348,6 +385,11 @@ export function CommunityPostMenuSheet({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «danger».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function MenuRow({
   icon,
   label,
@@ -360,7 +402,7 @@ function MenuRow({
   onPress: () => void;
 }) {
   return (
-    <AnimatedPressable style={s.menuRow} onPress={onPress}>
+    <AnimatedPressable style={s.menuRow} /* onPress của AnimatedPressable chuyển tới onPress. E04684. */ onPress={onPress}>
       <View style={[s.menuIconBox, danger && { backgroundColor: c.errorLight }]}>
         <Feather name={icon} size={17} color={danger ? c.error : c.primary} />
       </View>
@@ -374,6 +416,11 @@ function MenuRow({
 /* 3. CommunityDeleteConfirmSheet                                             */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!post», «busy».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function CommunityDeleteConfirmSheet({
   post,
   busy,
@@ -394,7 +441,7 @@ export function CommunityDeleteConfirmSheet({
       visible
       title="Xóa bài viết này?"
       subtitle="Hành động này không thể hoàn tác"
-      onClose={() => {
+      /* «Xóa bài viết này?» · điểm xử lý onClose. E04685. Tra nơi truyền E03701, E03842. */ onClose={() => {
         if (!busy) onClose();
       }}
       footer={
@@ -402,14 +449,14 @@ export function CommunityDeleteConfirmSheet({
           <AnimatedPressable
             disabled={busy}
             style={s.resetBtn}
-            onPress={onClose}
+            /* khóa khi busy. E04686. Tra nơi truyền E03701, E03842. */ onPress={onClose}
           >
             <Text style={s.resetText}>Hủy</Text>
           </AnimatedPressable>
           <AnimatedPressable
             disabled={busy}
             style={[s.primaryBtn, { backgroundColor: c.error }]}
-            onPress={() => onConfirm(post)}
+            /* khóa khi busy. E04687. Tra nơi truyền E03702, E03843. */ onPress={() => onConfirm(post)}
           >
             {busy ? (
               <ActivityIndicator size="small" color="#FFFFFF" />
@@ -440,6 +487,13 @@ export function CommunityDeleteConfirmSheet({
 /* 4. CommunityContactSheet                                                   */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!supported».
+ * Nhận «url: string», «fallbackMessage: string» từ bên gọi.
+ * Điểm gọi chính gồm «Linking.canOpenURL», «Alert.alert», «Linking.openURL».
+ * Xử lý lỗi qua «catch».
+ * H04369 nhận thao tác từ E03830, E03831, E03832.
+ */
 export async function safeOpenExternalUrl(url: string, fallbackMessage: string) {
   try {
     const supported = await Linking.canOpenURL(url);
@@ -453,6 +507,12 @@ export async function safeOpenExternalUrl(url: string, fallbackMessage: string) 
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!post».
+ * Nhận «{ post, onClose, }: { post: CommunityPost | null onClose: () => void }» từ bên gọi.
+ * Điểm gọi chính gồm «Boolean», «post.authorPhone.trim», «test».
+ * Trả về cây giao diện cho React render.
+ */
 export function CommunityContactSheet({
   post,
   onClose,
@@ -473,7 +533,7 @@ export function CommunityContactSheet({
       visible
       title={`Liên hệ ${post.authorName}`}
       subtitle="Thông tin liên hệ được người đăng công khai cho bài viết này"
-      onClose={onClose}
+      /* onClose của SheetShell chuyển tới onClose. E04688. Tra nơi truyền E03700. */ onClose={onClose}
     >
       <View style={s.safetyTip}>
         <Feather name="shield" size={15} color={c.primary} />
@@ -487,7 +547,7 @@ export function CommunityContactSheet({
           <MenuRow
             icon="phone"
             label={`Gọi điện · ${post.authorPhone}`}
-            onPress={() => {
+            /* hiển thị phụ thuộc hasPhone · xét !supported. E04689 → H04369. Tra nơi truyền E03700. */ onPress={() => {
               onClose();
               void safeOpenExternalUrl(
                 `tel:${post.authorPhone}`,
@@ -500,7 +560,7 @@ export function CommunityContactSheet({
           <MenuRow
             icon="message-circle"
             label="Nhắn tin qua Zalo"
-            onPress={() => {
+            /* «Nhắn tin qua Zalo» · hiển thị phụ thuộc hasZalo && post.zaloUrl · xét !supported. E04690 → H04369. Tra nơi truyền E03700. */ onPress={() => {
               onClose();
               void safeOpenExternalUrl(
                 post.zaloUrl!,
@@ -513,7 +573,7 @@ export function CommunityContactSheet({
           <MenuRow
             icon="globe"
             label="Mở trang Facebook"
-            onPress={() => {
+            /* «Mở trang Facebook» · hiển thị phụ thuộc hasFb && post.facebookUrl · xét !supported. E04691 → H04369. Tra nơi truyền E03700. */ onPress={() => {
               onClose();
               void safeOpenExternalUrl(
                 post.facebookUrl!,
@@ -531,6 +591,12 @@ export function CommunityContactSheet({
 /* 5. ReportCommunityPostSheet                                                */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!post», «busy», «reason === 'OTHER'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «COMMUNITY_REPORT_REASONS.map».
+ * Trả về cây giao diện cho React render.
+ */
 export function ReportCommunityPostSheet({
   post,
   busy,
@@ -549,13 +615,23 @@ export function ReportCommunityPostSheet({
     evidence: CommunityLocalPhoto | null
   ) => void;
 }) {
+  /* Trạng thái «reason» · lý do được cập nhật qua «setReason». */
   const [reason, setReason] = useState<CommunityReportReason>('FRAUD');
+  /* Trạng thái «details» được cập nhật qua «setDetails». */
   const [details, setDetails] = useState('');
+  /* Trạng thái «evidence» được cập nhật qua «setEvidence». K04265 · Nơi đặt lại gồm pickEvidence. */
   const [evidence, setEvidence] = useState<CommunityLocalPhoto | null>(null);
+  /* Trạng thái «localError» được cập nhật qua «setLocalError». K04266 · Nơi đặt lại gồm pickEvidence, handleSend. */
   const [localError, setLocalError] = useState<string | null>(null);
 
   if (!post) return null;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!perm.granted», «res.canceled || !res.assets?.[0]», «check.error || !check.normalizedMime || !check.normalizedName».
+   * Điểm gọi chính gồm «ImagePicker.requestMediaLibraryPermissionsAsync», «ImagePicker.launchImageLibraryAsync», «validatePhotoCandidate».
+   * Các lời gọi cập nhật gồm «setLocalError», «setEvidence».
+   * H04372 nhận thao tác từ E04698.
+   */
   const pickEvidence = async () => {
     setLocalError(null);
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -587,6 +663,12 @@ export function ReportCommunityPostSheet({
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy», «reason === 'OTHER' && !details.trim()».
+   * Điểm gọi chính gồm «details.trim», «onSubmit».
+   * Các lời gọi cập nhật gồm «setLocalError».
+   * H04373 nhận thao tác từ E04694.
+   */
   const handleSend = () => {
     if (busy) return;
     if (reason === 'OTHER' && !details.trim()) {
@@ -602,18 +684,18 @@ export function ReportCommunityPostSheet({
       visible
       title="Báo cáo bài viết"
       subtitle={post.title}
-      onClose={() => {
+      /* «Báo cáo bài viết» · điểm xử lý onClose. E04692. Tra nơi truyền E03703, E03844. */ onClose={() => {
         if (!busy) onClose();
       }}
       footer={
         <>
-          <AnimatedPressable disabled={busy} style={s.resetBtn} onPress={onClose}>
+          <AnimatedPressable disabled={busy} style={s.resetBtn} /* khóa khi busy. E04693. Tra nơi truyền E03703, E03844. */ onPress={onClose}>
             <Text style={s.resetText}>Hủy</Text>
           </AnimatedPressable>
           <AnimatedPressable
             disabled={busy}
             style={s.primaryBtn}
-            onPress={handleSend}
+            /* khóa khi busy · xét busy · cập nhật qua setLocalError. E04694 → H04373. Tra nơi truyền E03704, E03845. */ onPress={handleSend}
           >
             {busy ? (
               <ActivityIndicator size="small" color="#FFFFFF" />
@@ -633,7 +715,7 @@ export function ReportCommunityPostSheet({
               <AnimatedPressable
                 key={item.id}
                 style={[s.radioRow, selected && s.radioRowSelected]}
-                onPress={() => {
+                /* cập nhật qua setReason. E04695 → H04970. */ onPress={() => {
                   void triggerHaptic('selection');
                   setReason(item.id);
                 }}
@@ -661,7 +743,7 @@ export function ReportCommunityPostSheet({
         </Text>
         <TextInput
           value={details}
-          onChangeText={setDetails}
+          /* «Nhập chi tiết để nhân viên NestHub xác minh nhanh hơn...» · cập nhật qua setDetails. E04696. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setDetails}
           placeholder="Nhập chi tiết để nhân viên NestHub xác minh nhanh hơn..."
           placeholderTextColor={c.placeholder}
           multiline
@@ -682,12 +764,12 @@ export function ReportCommunityPostSheet({
               </Text>
               <Text style={s.radioDesc}>Sẵn sàng gửi kèm báo cáo</Text>
             </View>
-            <AnimatedPressable style={s.closeBtn} onPress={() => setEvidence(null)}>
+            <AnimatedPressable style={s.closeBtn} /* hiển thị phụ thuộc nhánh của evidence · cập nhật qua setEvidence. E04697. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setEvidence(null)}>
               <Feather name="trash-2" size={16} color={c.error} />
             </AnimatedPressable>
           </View>
         ) : (
-          <AnimatedPressable style={s.outlineBtn} onPress={pickEvidence}>
+          <AnimatedPressable style={s.outlineBtn} /* hiển thị phụ thuộc nhánh của evidence · xét !perm.granted · cập nhật qua setLocalError, setEvidence. E04698 → H04372. */ onPress={pickEvidence}>
             <Feather name="image" size={16} color={c.primary} />
             <Text style={s.outlineBtnText}>Chọn ảnh minh chứng</Text>
           </AnimatedPressable>
@@ -707,6 +789,11 @@ export function ReportCommunityPostSheet({
 /* 6. CommunityGuidelinesSheet                                                */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Điểm gọi chính gồm «getSupportContactConfig», «rules.map», «map», «COMMUNITY_ZONES.filter».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function CommunityGuidelinesSheet({
   visible,
   onClose,
@@ -742,7 +829,7 @@ export function CommunityGuidelinesSheet({
       visible={visible}
       title="Quy tắc cộng đồng NestHub"
       subtitle="Xây dựng không gian cư dân & sinh viên Hòa Lạc an toàn, văn minh"
-      onClose={onClose}
+      /* «Quy tắc cộng đồng NestHub» · điểm xử lý onClose. E04699. Tra nơi truyền E03692, E03879. */ onClose={onClose}
     >
       <View style={s.section}>
         {rules.map((rule, idx) => (
@@ -766,7 +853,7 @@ export function CommunityGuidelinesSheet({
               <AnimatedPressable
                 key={zone.id}
                 style={s.zoneQuickBtn}
-                onPress={() => {
+                /* hiển thị phụ thuộc onSelectZone. E04700. Tra nơi truyền E03693, E03692. */ onPress={() => {
                   onSelectZone(zone.id);
                   onClose();
                 }}
@@ -789,7 +876,7 @@ export function CommunityGuidelinesSheet({
             {support.hotline && (
               <AnimatedPressable
                 style={s.outlineBtn}
-                onPress={() =>
+                /* hiển thị phụ thuộc support.hotline · xét !supported. E04701 → H04369. */ onPress={() =>
                   void safeOpenExternalUrl(
                     `tel:${support.hotline}`,
                     `Hotline hỗ trợ: ${support.hotline}`
@@ -803,7 +890,7 @@ export function CommunityGuidelinesSheet({
             {support.zaloUrl && (
               <AnimatedPressable
                 style={s.outlineBtn}
-                onPress={() =>
+                /* hiển thị phụ thuộc support.zaloUrl · xét !supported. E04702 → H04369. */ onPress={() =>
                   void safeOpenExternalUrl(
                     support.zaloUrl!,
                     'Không mở được Zalo hỗ trợ trên thiết bị này.'

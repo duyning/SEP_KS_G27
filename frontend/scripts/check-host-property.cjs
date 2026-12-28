@@ -1,9 +1,20 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-host-property.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «main», «capture».
+ * check-host-property.cjs · F00063 · docs/modules/M05.md.
+ */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.FRONTEND_URL || 'http://127.0.0.1:5173';
 const output = process.env.CHECK_OUTPUT || path.resolve(__dirname, '../migration/host-property-check');
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «actual.data.records.length», «actual.data.records[0].photos.length», «!actual.data.records.length».
+ * Điểm gọi chính gồm «fs.mkdirSync», «assert.doesNotMatch», «fs.readFileSync», «path.resolve», «chromium.launch», «browser.newPage».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function main() {
   fs.mkdirSync(output, { recursive: true });
   assert.doesNotMatch(fs.readFileSync(path.resolve(__dirname, '../src/pages/host/HostPropertyPage.jsx'), 'utf8'), /MOCK_HOST|fixtures\/|DemoNoticeBanner/);
@@ -12,6 +23,12 @@ async function main() {
   try {
     const page = await browser.newPage({ viewport: { width: 1536, height: 1000 } });
     page.on('pageerror', error => errors.push(error.message));
+    /*
+     * Điểm gọi chính gồm «page.evaluate», «document.activeElement.blur», «window.scrollTo», «page.screenshot», «path.join».
+     * Nhận «name» · tên từ bên gọi.
+     * Điểm gọi trong mã gồm «main».
+     * H00189 được tham chiếu từ main.
+     */
     const capture = async name => {
       await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo({ top: 0, behavior: 'instant' }); });
       await page.screenshot({ path: path.join(output, name), fullPage: true, animations: 'disabled' });

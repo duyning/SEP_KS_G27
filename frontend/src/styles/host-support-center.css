@@ -1,3 +1,9 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ · hỗ trợ với nhóm bộ chọn như «.hsc-page», «.hsc-page-header», «.hsc-page-subtitle», «.hsc-page-actions».
+ * Được tham chiếu từ «HostSupportPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-support-center.css · F00717 · docs/modules/M13.md.
+ */
 /* ==========================================================================
    NestHub Room Host Portal — Support Center Helpdesk Dashboard (.hsc-*)
    ========================================================================== */

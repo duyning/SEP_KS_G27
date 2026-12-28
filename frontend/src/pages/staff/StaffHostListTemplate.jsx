@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Màn hình hoặc route cho vận hành · chủ trọ.
+ * Phụ thuộc nội bộ gồm «PortalUI.jsx», «MotionUI.jsx», «StaffHostShell.jsx».
+ * Được tham chiếu từ «StaffHostRegistrationsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «subscribe», «StaffHostListSkeleton», «StaffHostListTemplate».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * StaffHostListTemplate.jsx · F00525 · docs/modules/M04.md.
+ */
 import { useState, useSyncExternalStore } from 'react';
 import { Modal } from '../../components/PortalUI.jsx';
 import { MotionButton, AnimatePresence } from '../../components/motion/MotionUI.jsx';
@@ -14,12 +23,17 @@ import {
 } from 'lucide-react';
 import { formatProcessedBreakdown, isKpiStatusActive } from './StaffHostShell.jsx';
 
+/*
+ * Điểm gọi chính gồm «window.matchMedia», «media.addEventListener».
+ * Nhận «listener» từ bên gọi.
+ */
 const subscribe = listener => {
   const media = window.matchMedia('(max-width:640px)');
   media.addEventListener('change', listener);
   return () => media.removeEventListener('change', listener);
 };
 
+/* Trả về cây giao diện cho React render. */
 export function StaffHostListSkeleton() {
   return (
     <div
@@ -45,7 +59,14 @@ export function StaffHostListSkeleton() {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «active», «props.loading», «mobile».
+ * Nhận «props» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «useSyncExternalStore», «window.matchMedia», «map», «formatProcessedBreakdown», «metrics.map».
+ * Trả về cây giao diện cho React render.
+ */
 export default function StaffHostListTemplate(props) {
+  /* Trạng thái «filterOpen» được cập nhật qua «setFilterOpen». */
   const [filterOpen, setFilterOpen] = useState(false);
   const mobile = useSyncExternalStore(
     subscribe,
@@ -117,7 +138,7 @@ export default function StaffHostListTemplate(props) {
   ];
 
   return (
-    <div className="sha-page" onClick={props.onClick} onChange={props.onChange}>
+    <div className="sha-page" /* onClick của div chuyển tới props.onClick. E03538. */ onClick={props.onClick} /* onChange của div chuyển tới props.onChange. E03539. */ onChange={props.onChange}>
       <section className="sha-metrics" aria-label="Thống kê hồ sơ">
         {metrics.map(([id, number, label, value, Icon, status, subtitle]) => {
           const active = isKpiStatusActive(props.filters.status, status);
@@ -158,7 +179,7 @@ export default function StaffHostListTemplate(props) {
               placeholder="Tìm theo tên, số điện thoại hoặc email..."
               autoComplete="off"
               value={props.filters.search}
-              onKeyDown={props.onSearchKeyDown}
+              /* «Tìm theo tên, số điện thoại hoặc email...» · điểm xử lý props.onSearchKeyDown. E03540. */ onKeyDown={props.onSearchKeyDown}
             />
             {props.filters.search && (
               <MotionButton
@@ -177,7 +198,7 @@ export default function StaffHostListTemplate(props) {
               className={`sha-button sha-filter-trigger ${props.filters.status !== 'ALL' ? 'is-filtered' : ''}`}
               aria-expanded={filterOpen}
               aria-label="Bộ lọc"
-              onClick={() => setFilterOpen(true)}
+              /* «Bộ lọc» · hiển thị phụ thuộc nhánh của mobile · cập nhật qua setFilterOpen. E03541. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setFilterOpen(true)}
             >
               <Filter size={16} />
               <span>Bộ lọc</span>
@@ -267,14 +288,14 @@ export default function StaffHostListTemplate(props) {
             <Modal
               title="Bộ lọc hồ sơ"
               className="sha-filter-modal"
-              onClose={() => setFilterOpen(false)}
+              /* «Bộ lọc hồ sơ» · hiển thị phụ thuộc filterOpen · cập nhật qua setFilterOpen. E03542. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setFilterOpen(false)}
             >
               <div className="sha-filter-sheet">
                 {filterFields}
                 <MotionButton
                   type="button"
                   className="sha-button primary"
-                  onClick={() => setFilterOpen(false)}
+                  /* «Xem kết quả» · hiển thị phụ thuộc filterOpen · cập nhật qua setFilterOpen. E03543. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setFilterOpen(false)}
                 >
                   Xem kết quả
                 </MotionButton>

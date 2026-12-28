@@ -1,3 +1,11 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho tài liệu.
+ * Phụ thuộc nội bộ gồm «DocumentDtos.java».
+ * Được tham chiếu từ «DocumentIntelligenceUnitTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «DocumentSchemaValidator», «validateIdentityJson», «validateContractJson», «parseObject», «checkOptionalPattern», «buildReport».
+ * DocumentSchemaValidator.java · F01422 · docs/modules/M03.md.
+ */
 package org.hlrcs.document.extraction;
 
 import org.hlrcs.document.dto.DocumentDtos.ValidationIssue;
@@ -9,6 +17,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.*;
 import java.util.regex.Pattern;
 
+/* Cung cấp «DocumentSchemaValidator» trong phạm vi tài liệu. */
 /**
  * Independent JSON Schema & structural payload validator for AI/OCR extraction results.
  * Rejects hallucinated keys, malformed dates, non-numeric IDs, and broken JSON before data reaches business logic.
@@ -37,10 +46,20 @@ public class DocumentSchemaValidator {
 
     private final ObjectMapper json;
 
+    /*
+     * Khởi tạo «DocumentSchemaValidator» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «json» (ObjectMapper).
+     */
     public DocumentSchemaValidator(ObjectMapper json) {
         this.json = json;
     }
 
+    /*
+     * Thao tác chính đi qua «parseObject», «buildReport», «node.propertyNames», «IDENTITY_ALLOWED_KEYS.contains», «issues.add».
+     * Đầu vào gồm «rawJson» (String).
+     * Trả về «ValidationReport».
+     * Điểm dừng trong thân hàm gồm «(node == null) → trả về sớm».
+     */
     public ValidationReport validateIdentityJson(String rawJson) {
         List<ValidationIssue> issues = new ArrayList<>();
         JsonNode node = parseObject(rawJson, issues);
@@ -60,6 +79,12 @@ public class DocumentSchemaValidator {
         return buildReport(issues);
     }
 
+    /*
+     * Thao tác chính đi qua «parseObject», «buildReport», «node.propertyNames», «CONTRACT_ALLOWED_KEYS.contains», «issues.add».
+     * Đầu vào gồm «rawJson» (String).
+     * Trả về «ValidationReport».
+     * Điểm dừng trong thân hàm gồm «(node == null) → trả về sớm».
+     */
     public ValidationReport validateContractJson(String rawJson) {
         List<ValidationIssue> issues = new ArrayList<>();
         JsonNode node = parseObject(rawJson, issues);
@@ -80,6 +105,12 @@ public class DocumentSchemaValidator {
         return buildReport(issues);
     }
 
+    /*
+     * Thao tác chính đi qua «rawJson.isBlank», «issues.add», «json.readTree», «node.isObject».
+     * Đầu vào gồm «rawJson» (String), «issues» (List<ValidationIssue>).
+     * Trả về «JsonNode» với các giá trị trực tiếp như «null», «node».
+     * Điểm gọi trong mã gồm «DocumentSchemaValidator.validateIdentityJson», «DocumentSchemaValidator.validateContractJson».
+     */
     private JsonNode parseObject(String rawJson, List<ValidationIssue> issues) {
         if (rawJson == null || rawJson.isBlank()) {
             issues.add(new ValidationIssue("payload", "SCHEMA_EMPTY", "ERROR", "JSON đầu ra rỗng."));
@@ -98,6 +129,12 @@ public class DocumentSchemaValidator {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «node.get», «child.isNull», «child.asText», «value.isEmpty», «pattern.matcher».
+     * Đầu vào gồm «node» (JsonNode), «field» (String), «pattern» (Pattern), «message» (String), «issues» (List<ValidationIssue>).
+     * Điểm dừng trong thân hàm gồm «(child == null || child.isNull()) → trả về sớm».
+     * Điểm gọi trong mã gồm «DocumentSchemaValidator.validateIdentityJson», «DocumentSchemaValidator.validateContractJson».
+     */
     private static void checkOptionalPattern(JsonNode node, String field, Pattern pattern, String message, List<ValidationIssue> issues) {
         JsonNode child = node.get(field);
         if (child == null || child.isNull()) return;
@@ -107,6 +144,12 @@ public class DocumentSchemaValidator {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «issues.stream», «i.severity».
+     * Đầu vào gồm «issues» (List<ValidationIssue>).
+     * Trả về «ValidationReport».
+     * Điểm gọi trong mã gồm «DocumentSchemaValidator.validateIdentityJson», «DocumentSchemaValidator.validateContractJson».
+     */
     private static ValidationReport buildReport(List<ValidationIssue> issues) {
         int errors = (int) issues.stream().filter(i -> "ERROR".equals(i.severity())).count();
         int warnings = (int) issues.stream().filter(i -> "WARNING".equals(i.severity())).count();

@@ -1,3 +1,9 @@
+/*
+ * Module Tài khoản và phân quyền · Web React.
+ * Định nghĩa kiểu hiển thị cho «profile-mobile» với nhóm bộ chọn như «.profile-mobile», «.prototype-home», «.pm-password-confirm».
+ * Được tham chiếu từ «ProfilePage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * profile-mobile.css · F00742 · docs/modules/M06.md.
+ */
 /* Profile-only phone presentation; desktop stays in profile-prototype.css. */
 .profile-mobile .pm-info-toggle,.profile-mobile .pm-menu-account,.profile-mobile .pm-menu-backdrop,.profile-mobile .pm-account-toggle{display:none}
 @media(max-width:600px){

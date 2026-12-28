@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng · bình luận · dịch vụ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «CommunityCommentRequest.java», «CommentRepository.java», «PostRepository.java», «AuthService.java».
+ * Điểm đọc đầu tiên gồm «CommunityCommentServiceUnitTest», «F», «commentCases».
+ * CommunityCommentServiceUnitTest.java · F01952 · docs/modules/M08.md. Bảng liên quan gồm posts, comments.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.entity.*;
@@ -11,14 +18,29 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng · bình luận · dịch vụ.
+ * Kế thừa «CommunityUnitSupport».
+ */
 class CommunityCommentServiceUnitTest extends CommunityUnitSupport {
+    /* Cung cấp «F» trong phạm vi «F». */
     static class F {
         CommentRepository comments=mock(CommentRepository.class);PostRepository posts=mock(PostRepository.class);AuthService auth=mock(AuthService.class);
         CommunityCommentService s=new CommunityCommentService(comments,posts,auth);Post p=post();Comment c;
+        /*
+         * Khởi tạo «F» và nhận cấu hình hoặc phụ thuộc qua tham số.
+         * Thao tác chính đi qua «p.setStatus», «Comment.builder», «p.getAuthor», «when», «auth.getCurrentUser».
+         * H10204 · posts, comments.
+         */
         F(){p.setStatus(PostStatus.APPROVED);c=Comment.builder().commentId(20).post(p).author(p.getAuthor()).content("old text").build();
             when(auth.getCurrentUser()).thenReturn(p.getAuthor());when(posts.findForReview(10)).thenReturn(Optional.of(p));when(posts.findById(10)).thenReturn(Optional.of(p));
             when(comments.findByCommentIdAndPost_PostId(20,10)).thenReturn(Optional.of(c));when(comments.saveAndFlush(any())).thenAnswer(i->{Comment v=i.getArgument(0);v.setCommentId(20);return v;});}
     }
+    /*
+     * Thao tác chính đi qua «add», «when», «f.comments.findByPost_PostIdAndParentCommentIdIsNull», «eq», «any».
+     * Trả về «List<DynamicTest>» với các giá trị trực tiếp như «cases».
+     * T01184 đối chiếu qua assertTrue, verify, assertEquals. Thiết lập phụ thuộc qua when, mock.
+     */
     @TestFactory List<DynamicTest> commentCases(){
         for(int[] v:List.of(new int[]{-1,20},new int[]{0,0},new int[]{0,101},new int[]{Integer.MAX_VALUE,100},new int[]{0,1},new int[]{0,100},new int[]{Integer.MAX_VALUE,1})){
             int page=v[0],size=v[1];add("CommunityCommentService.pageable","Boundary","page="+page+", size="+size,"Invalid range/overflow => 400; boundary 1/100 and max offset accepted",()->{

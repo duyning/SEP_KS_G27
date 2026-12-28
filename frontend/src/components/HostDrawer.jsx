@@ -1,8 +1,23 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý chủ trọ.
+ * Phụ thuộc nội bộ gồm «MotionUI.jsx», «host-management-saas.css».
+ * Được tham chiếu từ «HostManagementShell.jsx», «RoomDetailModal.jsx», «RoomTypeDetailModal.jsx», «BillingDetailDrawer.jsx», «BillingScheduleDrawer.jsx», «MissingUtilityDrawer.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HostDrawer».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * HostDrawer.jsx · F00184 · docs/modules/M04.md.
+ */
 import { useId } from 'react';
 import { X } from 'lucide-react';
 import { MotionButton, MotionSheet } from './motion/MotionUI.jsx';
 import '../styles/host-management-saas.css';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «subtitle».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useId», «trim».
+ * Trả về cây giao diện cho React render.
+ */
 export default function HostDrawer({
   icon = null,
   title,
@@ -26,7 +41,7 @@ export default function HostDrawer({
       side={side}
       aria-labelledby={titleId}
       aria-describedby={subtitle ? subtitleId : undefined}
-      onClose={onClose}
+      /* onClose của MotionSheet chuyển tới onClose. E00344. Tra nơi truyền E00348, E02858. */ onClose={onClose}
       panelClassName={`hm-drawer hm-drawer-${size} ${className}`.trim()}
     >
       <header className="hm-drawer-header">
@@ -56,7 +71,7 @@ export default function HostDrawer({
             className="hm-icon-btn hm-drawer-close"
             title="Đóng bảng chi tiết"
             aria-label="Đóng"
-            onClick={onClose}
+            /* «Đóng» · điểm xử lý onClose. E00345. Tra nơi truyền E00348, E02858. */ onClick={onClose}
           >
             <X size={18} />
           </MotionButton>

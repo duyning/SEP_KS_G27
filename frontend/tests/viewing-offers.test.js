@@ -1,3 +1,10 @@
+/*
+ * Module Xem phòng và lịch hẹn · Kiểm thử.
+ * Bao phủ các hành vi của lịch xem phòng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «viewings.js».
+ * Điểm đọc đầu tiên gồm «getItem».
+ * viewing-offers.test.js · F00926 · docs/modules/M11.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {hasViewingOffer,canRespondViewingOffer,viewingApi} from '../src/services/viewings.js';
@@ -12,7 +19,7 @@ test('only a pending, unexpired availability offer can be answered',()=>{
 
 test('availability and accept/decline APIs preserve explicit snapshots and offer revisions',async()=>{
   const previous=globalThis.fetch, session=globalThis.sessionStorage, local=globalThis.localStorage, calls=[];
-  globalThis.sessionStorage={getItem:()=>null};globalThis.localStorage={getItem:()=>null};
+  globalThis.sessionStorage={/* Đọc hoặc tra cứu «getItem» trong phạm vi lịch xem phòng. */ getItem:()=>null};globalThis.localStorage={/* Đọc hoặc tra cứu «getItem» trong phạm vi lịch xem phòng. */ getItem:()=>null};
   globalThis.fetch=async(url,options)=>{calls.push({url:String(url),method:options.method,body:JSON.parse(options.body)});return new Response(JSON.stringify({success:true,data:{}}),{headers:{'content-type':'application/json'}});};
   try{
     const batch={from:'2099-01-01T10:00',to:'2099-01-01T11:00',approvals:[],offers:[{bookingId:7,expectedScheduledDate:'2099-01-01T15:00',expectedOfferRevision:2}],vacanciesConfirmed:true};

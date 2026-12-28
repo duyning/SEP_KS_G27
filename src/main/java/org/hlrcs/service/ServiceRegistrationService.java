@@ -1,3 +1,11 @@
+/*
+ * Module Dịch vụ và xét duyệt · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho dịch vụ · đăng ký.
+ * Phụ thuộc nội bộ gồm «ServiceRegistrationRequest.java», «ServiceResubmissionRequest.java», «Service.java», «ServiceDocument.java», «ServiceRegistration.java», «RegistrationStatus.java», «AppException.java».
+ * Được tham chiếu từ «ServiceRegistrationController.java», «ServiceReviewController.java», «CommunityReportAnalysisRepository.java», «CommunityScanRepository.java», «CommunityAutoModeration.java», «CommunityReportAssistant.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ServiceRegistrationService», «DocumentInfo», «RegistrationInfo», «State», «current», «mine», «myServices».
+ * ServiceRegistrationService.java · F01858 · docs/modules/M12.md. Bảng liên quan gồm service_registrations, services, users, moderation_logs.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -19,6 +27,7 @@ import java.time.LocalDateTime;
 import java.math.BigDecimal;
 import java.util.*;
 
+/* Cung cấp «ServiceRegistrationService» trong phạm vi dịch vụ · đăng ký. */
 @Service
 @RequiredArgsConstructor
 public class ServiceRegistrationService {
@@ -33,7 +42,9 @@ public class ServiceRegistrationService {
     private final ModerationLogRepository logs;
     private final tools.jackson.databind.ObjectMapper json;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý tài liệu. */
     public record DocumentInfo(Integer documentId, String name, String contentType, String documentType) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý đăng ký. */
     public record RegistrationInfo(Integer registrationId, Integer applicantId, String applicantName,
             Integer categoryId, String categoryName, String serviceName, String description,
             String pricingType, BigDecimal price, String serviceArea, String contactPhone, String contactEmail,
@@ -43,8 +54,16 @@ public class ServiceRegistrationService {
             Integer providerId, Integer serviceId, boolean capabilityActive, String serviceState, boolean publicEligible,
             int revision, String requestedChanges, LocalDateTime supplementRequestedAt,
             LocalDateTime resubmittedAt, String resubmissionNote, String operation, Integer targetServiceId, Integer serviceRevision, boolean hasImage, int imageCount, String customServiceAreas, String priceUnit) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «State». */
     public record State(boolean canRegister, String reason, RegistrationInfo registration) {}
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «registrations.findByUser_UserIdOrderByRegistrationIdDesc», «restriction», «reason.equals», «rows.isEmpty».
+     * Trả về «State».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «ServiceRegistrationController.current».
+     * H09017 · service_registrations.
+     */
     @Transactional(readOnly = true)
     public State current() {
         var userId = auth.getCurrentUser().getUserId();
@@ -53,11 +72,25 @@ public class ServiceRegistrationService {
         return new State(reason.equals("ELIGIBLE"), reason, rows.isEmpty() ? null : info(rows.get(0)));
     }
 
+    /*
+     * Thao tác chính đi qua «registrations.findByUser_UserIdOrderByRegistrationIdDesc», «auth.getCurrentUser».
+     * Trả về «List<RegistrationInfo>».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «ServiceRegistrationController.mine».
+     * H09018 · service_registrations.
+     */
     @Transactional(readOnly = true)
     public List<RegistrationInfo> mine() {
         return registrations.findByUser_UserIdOrderByRegistrationIdDesc(auth.getCurrentUser().getUserId()).stream().map(this::info).toList();
     }
 
+    /*
+     * Thao tác chính đi qua «listings.findByProvider_UserIdOrderByServiceIdDesc», «auth.getCurrentUser», «listing.getRegistration», «info».
+     * Trả về «List<RegistrationInfo>».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «ServiceRegistrationController.myServices».
+     * H09019 · services.
+     */
     @Transactional(readOnly = true)
     public List<RegistrationInfo> myServices() {
         return listings.findByProvider_UserIdOrderByServiceIdDesc(auth.getCurrentUser().getUserId()).stream()
@@ -65,8 +98,24 @@ public class ServiceRegistrationService {
                 .map(listing -> info(listing.getRegistration())).toList();
     }
 
+    /*
+     * Thao tác chính đi qua «publication.hasCapability».
+     * Đầu vào gồm «userId» · tài khoản (Integer).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «ServiceReviewService.review», «ServiceReviewUnitTests.setUp», «ServiceReviewUnitTests.prepare».
+     */
     public boolean canManage(Integer userId) { return publication.hasCapability(userId); }
 
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate», «auth.getCurrentUser», «listings.findById», «s.getProvider», «owner.getUserId».
+     * Đầu vào gồm «serviceId» (Integer), «revision» (int).
+     * Trả về «RegistrationInfo».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(….equals(listing.getStatus()) || listing.getRevision() != revision) → dừng bằng ngoại lệ», «(listing.getRegistration() == null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ServiceRegistrationController.remove», «ServiceOwnerRemovalTest.removesImmediatelyAndRetainsRegistrationWithAudit», «ServiceOwnerRemovalTest.rejectsOtherOwnerAndStaleVersionWithoutWrites».
+     * H09021 · users, services, service_registrations.
+     */
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public RegistrationInfo remove(Integer serviceId, int revision) {
         var owner = users.findForRegistrationUpdate(auth.getCurrentUser().getUserId()).orElseThrow();
@@ -87,11 +136,22 @@ public class ServiceRegistrationService {
         return info(listing.getRegistration());
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «registrations.findForReview», «r.getUser», «actor.getUserId», «row.getStatus».
+     * Đầu vào gồm «id» · định danh (Integer), «revision» (int).
+     * Trả về «RegistrationInfo».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(row.getStatus() != RegistrationStatus.PENDING || row.getRevision() != revision) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ServiceRegistrationController.cancel».
+     * H09022 · service_registrations, users, moderation_logs.
+     */
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public RegistrationInfo cancel(Integer id, int revision) {
         var actor = auth.getCurrentUser();
         var row = registrations.findForReview(id).filter(r -> r.getUser().getUserId().equals(actor.getUserId()))
                 .orElseThrow(() -> new AppException("Không tìm thấy hồ sơ của bạn.", HttpStatus.NOT_FOUND));
+        /* Ràng buộc về phiên bản dữ liệu. Nếu nhánh này chạy, ngoại lệ ngăn bước row.setStatus phía dưới. */
         if (row.getStatus() != RegistrationStatus.PENDING || row.getRevision() != revision)
             throw new AppException("Hồ sơ đã thay đổi hoặc không còn chờ duyệt. Vui lòng tải lại.", HttpStatus.CONFLICT);
         users.findForRegistrationUpdate(actor.getUserId()).orElseThrow();
@@ -104,8 +164,23 @@ public class ServiceRegistrationService {
         return info(row);
     }
 
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate», «auth.getCurrentUser», «listings.findById», «s.getProvider», «owner.getUserId».
+     * Đầu vào gồm «serviceId» (Integer), «request» · yêu cầu (org.hlrcs.dto.request.ServiceChangeRequest), «images» (List<MultipartFile>), «idCardFront» (MultipartFile), «idCardBack» (MultipartFile).
+     * Trả về «RegistrationInfo».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(request.note().trim().length() < 10) → dừng bằng ngoại lệ», «(previous == null) → dừng bằng ngoại lệ», «(request.details() == null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ServiceRegistrationController.change», «ServiceUpdateUnitTests.utc03StopsWhenTheOwnerCannotBeLocked», «ServiceUpdateUnitTests.utc18PropagatesAnAreaPolicyFailureWithoutWriting».
+     * H09023 · users, services, service_registrations.
+     */
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public RegistrationInfo change(Integer serviceId, org.hlrcs.dto.request.ServiceChangeRequest request, List<MultipartFile> images, MultipartFile idCardFront, MultipartFile idCardBack) throws IOException {
+        return change(serviceId, request, images, idCardFront, idCardBack, null);
+    }
+
+    @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public RegistrationInfo change(Integer serviceId, org.hlrcs.dto.request.ServiceChangeRequest request, List<MultipartFile> images, MultipartFile idCardFront, MultipartFile idCardBack, List<MultipartFile> uploads) throws IOException {
         var owner = users.findForRegistrationUpdate(auth.getCurrentUser().getUserId()).orElseThrow();
         var listing = listings.findById(serviceId).filter(s -> s.getProvider().getUserId().equals(owner.getUserId()))
                 .orElseThrow(() -> new AppException("Không tìm thấy dịch vụ của bạn.", HttpStatus.NOT_FOUND));
@@ -135,18 +210,104 @@ public class ServiceRegistrationService {
             row.setPricingType(value.pricingType()); row.setPrice(value.price()); row.setPriceUnit(normalizePriceUnit(value.priceUnit())); row.setServiceArea(areas.standard()); row.setCustomServiceAreas(areas.custom());
         }
         row.getAdditionalImages().addAll(previous.getAdditionalImages().stream().map(i -> new org.hlrcs.entity.ServiceImage(i.getContent(), i.getContentType())).toList());
-        if ("UPDATE".equals(request.operation())) saveImages(row, images);
+        if ("UPDATE".equals(request.operation())) {
+            applyImageChanges(row, previous, request.imageOrder(), images);
+        }
         registrations.save(row);
         realtime.application(row);
-        for (var file : documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(previous.getRegistrationId()))
+        var prevDocs = documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(previous.getRegistrationId());
+        var newFiles = uploads == null ? List.<MultipartFile>of() : uploads;
+        var retainedIds = request.retainedDocumentIds();
+        if (retainedIds != null) {
+            if (new HashSet<>(retainedIds).size() != retainedIds.size()
+                    || retainedIds.stream().anyMatch(key -> prevDocs.stream().noneMatch(f -> key.equals(f.getDocumentId())))) {
+                throw new BadRequestException("Tài liệu giữ lại không hợp lệ hoặc không thuộc hồ sơ.");
+            }
+            long keptGeneral = prevDocs.stream()
+                    .filter(f -> !ServiceIdentityPolicy.isIdentity(f) && retainedIds.contains(f.getDocumentId()))
+                    .count();
+            if (keptGeneral + newFiles.size() > 5) {
+                throw new BadRequestException("Hồ sơ có tối đa 5 tài liệu xác minh.");
+            }
+        } else if (!newFiles.isEmpty()) {
+            long existingGeneral = prevDocs.stream().filter(f -> !ServiceIdentityPolicy.isIdentity(f)).count();
+            if (existingGeneral + newFiles.size() > 5) {
+                throw new BadRequestException("Hồ sơ có tối đa 5 tài liệu xác minh.");
+            }
+        }
+        for (var file : prevDocs) {
+            boolean keepDoc = ServiceIdentityPolicy.isIdentity(file)
+                    || retainedIds == null
+                    || retainedIds.contains(file.getDocumentId());
+            if (!keepDoc) continue;
             documents.save(ServiceDocument.builder().registration(row).documentName(file.getDocumentName()).documentType(file.getDocumentType()).contentType(file.getContentType())
                     .fileContent(file.getFileContent()).verificationStatus("PENDING").build());
+        }
+        for (var file : newFiles) saveFile(row, file);
         if (!"DELETE".equals(request.operation())) saveIdentity(row, idCardFront, idCardBack);
         logs.save(org.hlrcs.entity.ModerationLog.builder().staff(owner).targetType("SERVICE_REGISTRATION").targetId(row.getRegistrationId())
                 .action("CHANGE_REQUESTED").note(request.operation() + ": " + request.note().trim()).build());
         return info(row);
     }
 
+    /**
+     * Cập nhật danh sách ảnh dịch vụ theo thứ tự chính xác (ảnh cũ giữ lại + ảnh mới thêm, ảnh đầu tiên là ảnh đại diện).
+     * Nếu imageOrder == null, giữ nguyên hành vi cũ (chỉ thay khi có ảnh mới tải lên).
+     */
+    private void applyImageChanges(ServiceRegistration row, ServiceRegistration source,
+                                   List<String> imageOrder, List<MultipartFile> uploads) throws IOException {
+        if (imageOrder == null) {
+            saveImages(row, uploads);
+            return;
+        }
+        if (imageOrder.isEmpty() || imageOrder.size() > 5) {
+            throw new BadRequestException("Hồ sơ cần từ 1 đến 5 ảnh dịch vụ.");
+        }
+        var newList = uploads == null ? List.<MultipartFile>of() : uploads;
+        var validatedNew = new ArrayList<org.hlrcs.entity.ServiceImage>(newList.size());
+        for (var upload : newList) validatedNew.add(validateImage(upload));
+
+        var resolved = new ArrayList<org.hlrcs.entity.ServiceImage>(imageOrder.size());
+        var seenTokens = new HashSet<String>();
+        int sourceCount = source.imageCount();
+        for (String token : imageOrder) {
+            if (!seenTokens.add(token)) throw new BadRequestException("Thứ tự ảnh dịch vụ bị trùng lặp.");
+            if (token.startsWith("old:")) {
+                int idx = parseNonNegativeIndex(token.substring(4), "Chỉ số ảnh cũ không hợp lệ.");
+                if (idx >= sourceCount) throw new BadRequestException("Ảnh dịch vụ cũ không tồn tại trong hồ sơ.");
+                var oldImg = source.imageAt(idx);
+                resolved.add(new org.hlrcs.entity.ServiceImage(oldImg.getContent(), oldImg.getContentType()));
+            } else if (token.startsWith("new:")) {
+                int idx = parseNonNegativeIndex(token.substring(4), "Chỉ số ảnh mới không hợp lệ.");
+                if (idx >= validatedNew.size()) throw new BadRequestException("Thiếu tệp ảnh mới tương ứng.");
+                resolved.add(validatedNew.get(idx));
+            } else {
+                throw new BadRequestException("Định dạng thứ tự ảnh dịch vụ không hợp lệ.");
+            }
+        }
+        row.setImageContent(resolved.get(0).getContent());
+        row.setImageContentType(resolved.get(0).getContentType());
+        row.getAdditionalImages().clear();
+        row.getAdditionalImages().addAll(resolved.subList(1, resolved.size()));
+    }
+
+    private static int parseNonNegativeIndex(String raw, String message) {
+        try {
+            int val = Integer.parseInt(raw);
+            if (val < 0) throw new BadRequestException(message);
+            return val;
+        } catch (NumberFormatException ex) {
+            throw new BadRequestException(message);
+        }
+    }
+
+    /*
+     * Thao tác chính đi qua «images.isEmpty», «images.size», «validated.add», «validateImage», «row.setImageContent».
+     * Đầu vào gồm «row» (ServiceRegistration), «images» (List<MultipartFile>).
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(images == null || images.isEmpty()) → trả về sớm», «(images.size() > 5) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ServiceRegistrationService.change», «ServiceRegistrationService.submit», «ServiceRegistrationService.resubmit».
+     */
     private void saveImages(ServiceRegistration row, List<MultipartFile> images) throws IOException {
         if (images == null || images.isEmpty()) return;
         if (images.size() > 5) throw new BadRequestException("Chọn tối đa 5 ảnh dịch vụ.");
@@ -156,6 +317,14 @@ public class ServiceRegistrationService {
         row.getAdditionalImages().clear(); row.getAdditionalImages().addAll(validated.subList(1, validated.size()));
     }
 
+    /*
+     * Thao tác chính đi qua «image.isEmpty», «image.getSize», «image.getBytes», «image.getContentType», «Arrays.equals».
+     * Đầu vào gồm «image» (MultipartFile).
+     * Trả về «org.hlrcs.entity.ServiceImage».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(image.isEmpty() || image.getSize() > 5L * 1024 * 1024) → dừng bằng ngoại lệ», «(!valid) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ServiceRegistrationService.saveImages».
+     */
     private org.hlrcs.entity.ServiceImage validateImage(MultipartFile image) throws IOException {
         if (image.isEmpty() || image.getSize() > 5L * 1024 * 1024) throw new BadRequestException("Ảnh phải có nội dung, tối đa 5 MB.");
         byte[] bytes = image.getBytes(); String mime = Objects.toString(image.getContentType(), "");
@@ -169,6 +338,15 @@ public class ServiceRegistrationService {
         return new org.hlrcs.entity.ServiceImage(bytes, mime);
     }
 
+    /*
+     * Thao tác chính đi qua «registrations.findById», «auth.getCurrentUser», «row.getUser», «actor.getUserId», «actor.getRole».
+     * Đầu vào gồm «id» · định danh (Integer), «index» (int).
+     * Trả về «StaffService.FileContent».
+     * Thực thi trong transaction chỉ đọc.
+     * Có nhánh phát sinh «AppException».
+     * Điểm gọi trong mã gồm «ServiceRegistrationController.image».
+     * H09026 · service_registrations.
+     */
     @Transactional(readOnly = true)
     public StaffService.FileContent image(Integer id, int index) {
         var row = registrations.findById(id).orElseThrow(() -> new AppException("Không tìm thấy ảnh.", HttpStatus.NOT_FOUND));
@@ -179,6 +357,14 @@ public class ServiceRegistrationService {
         return new StaffService.FileContent(source.getContent(), source.getContentType());
     }
 
+    /*
+     * Thao tác chính đi qua «publication.hasCapability», «registrations.existsByUser_UserIdAndStatusIn».
+     * Đầu vào gồm «userId» · tài khoản (Integer).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(publication.hasCapability(userId)) → trả về sớm», «(registrations.existsByUser_UserIdAndStatusIn(userId, List.of(RegistrationStatus.APPROVED))) → trả về sớm».
+     * Điểm gọi trong mã gồm «ServiceRegistrationService.current», «ServiceRegistrationService.submit».
+     * H09027 · service_registrations.
+     */
     private String restriction(Integer userId) {
         if (publication.hasCapability(userId)) return "ELIGIBLE";
         if (registrations.existsByUser_UserIdAndStatusIn(userId, List.of(RegistrationStatus.APPROVED))) return "APPROVED";
@@ -186,6 +372,14 @@ public class ServiceRegistrationService {
         return "ELIGIBLE";
     }
 
+    /*
+     * Thao tác chính đi qua «value.trim», «java.text.Normalizer.normalize», «java.util.Locale.forLanguageTag», «unit.length», «unit.substring».
+     * Đầu vào gồm «value» (String).
+     * Trả về «String» với các giá trị trực tiếp như «null».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(value == null || value.trim().isEmpty()) → trả về sớm», «(unit.length() < 2 || unit.length() > 20) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ServiceRegistrationService.change», «ServiceRegistrationService.validate», «ServiceRegistrationService.submit».
+     */
     private String normalizePriceUnit(String value) {
         if (value == null || value.trim().isEmpty()) return null;
         String unit = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFC).trim().replaceAll("\\s+", " ").toLowerCase(java.util.Locale.forLanguageTag("vi-VN"));
@@ -193,6 +387,13 @@ public class ServiceRegistrationService {
         return Set.of("lần", "giờ", "kg", "chuyến", "m²").contains(unit) ? unit : unit.substring(0, 1).toUpperCase(java.util.Locale.forLanguageTag("vi-VN")) + unit.substring(1);
     }
 
+    /*
+     * Thao tác chính đi qua «normalizePriceUnit», «value.priceUnit», «ServiceAreaPolicy.normalize», «value.serviceArea», «value.customServiceAreas».
+     * Đầu vào gồm «value» (ServiceRegistrationRequest).
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(!phone.matches(…)) → dừng bằng ngoại lệ», «(….equals(value.pricingType()) ? value.price() != null : value.price() == null || value.price().signum() <= 0) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ServiceRegistrationService.change», «ServiceRegistrationService.submit», «ServiceRegistrationService.resubmit».
+     */
     private void validate(ServiceRegistrationRequest value) {
         normalizePriceUnit(value.priceUnit());
         ServiceAreaPolicy.normalize(value.serviceArea(), value.customServiceAreas(), Boolean.TRUE.equals(value.otherAreasEnabled()));
@@ -205,6 +406,16 @@ public class ServiceRegistrationService {
             throw new BadRequestException("Giá cố định / giá từ phải lớn hơn 0; giá thỏa thuận không nhập số tiền.");
     }
 
+    /*
+     * Thao tác chính đi qua «validate», «images.isEmpty», «ServiceAreaPolicy.normalize», «value.serviceArea», «value.customServiceAreas».
+     * Đầu vào gồm «value» (ServiceRegistrationRequest), «files» · các tệp (List<MultipartFile>), «images» (List<MultipartFile>), «idCardFront» (MultipartFile), «idCardBack» (MultipartFile).
+     * Trả về «RegistrationInfo».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(images == null || images.isEmpty()) → dừng bằng ngoại lệ», «(files.size() > 5) → dừng bằng ngoại lệ», «(!restriction(user.getUserId()).equals(…)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ServiceRegistrationController.submit».
+     * H09030 · service_categories, users, services.
+     */
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public RegistrationInfo submit(ServiceRegistrationRequest value, List<MultipartFile> files, List<MultipartFile> images, MultipartFile idCardFront, MultipartFile idCardBack) throws IOException {
         validate(value);
@@ -234,6 +445,16 @@ public class ServiceRegistrationService {
         return info(row);
     }
 
+    /*
+     * Thao tác chính đi qua «registrations.findForReview», «r.getUser», «auth.getCurrentUser», «row.getStatus», «row.getRevision».
+     * Đầu vào gồm «id» · định danh (Integer), «request» · yêu cầu (ServiceResubmissionRequest), «uploads» (List<MultipartFile>), «images» (List<MultipartFile>), «idCardFront» (MultipartFile), «idCardBack» (MultipartFile).
+     * Trả về «RegistrationInfo».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(row.getStatus() != RegistrationStatus.NEEDS_SUPPLEMENT || row.getRevision() != request.revision()) → dừng bằng ngoại lệ», «(note.length() < 10) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ServiceRegistrationController.resubmit».
+     * H09031 · service_registrations, users, services.
+     */
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public RegistrationInfo resubmit(Integer id, ServiceResubmissionRequest request, List<MultipartFile> uploads, List<MultipartFile> images, MultipartFile idCardFront, MultipartFile idCardBack) throws IOException {
         var row = registrations.findForReview(id).filter(r -> r.getUser().getUserId().equals(auth.getCurrentUser().getUserId()))
@@ -244,7 +465,7 @@ public class ServiceRegistrationService {
         if ((row.getTargetService() == null && listings.existsByRegistration_RegistrationId(id)) || (row.getTargetService() != null && (!publication.hasCapability(row.getUser().getUserId()) || "DELETED".equals(row.getTargetService().getStatus()))))
             throw new AppException("Hồ sơ đã có quyền hoặc dịch vụ, không thể nộp bổ sung.", HttpStatus.CONFLICT);
         validate(request.details());
-        saveImages(row, images);
+        applyImageChanges(row, row, request.imageOrder(), images);
         String note = request.note().trim();
         if (note.length() < 10) throw new BadRequestException("Nội dung bổ sung cần ít nhất 10 ký tự.");
         var oldFiles = documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(id);
@@ -278,6 +499,12 @@ public class ServiceRegistrationService {
         return info(row);
     }
 
+    /*
+     * Thao tác chính đi qua «documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc», «row.getRegistrationId», «ServiceIdentityPolicy.FRONT.equals», «ServiceIdentityPolicy.validate», «replacement.setRegistration».
+     * Đầu vào gồm «row» (ServiceRegistration), «front» (MultipartFile), «back» (MultipartFile).
+     * Điểm dừng trong thân hàm gồm «(upload == null) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «ServiceRegistrationService.change», «ServiceRegistrationService.submit», «ServiceRegistrationService.resubmit».
+     */
     private void saveIdentity(ServiceRegistration row, MultipartFile front, MultipartFile back) throws IOException {
         var files = documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(row.getRegistrationId());
         var next = new ArrayList<>(files);
@@ -292,6 +519,13 @@ public class ServiceRegistrationService {
         ServiceIdentityPolicy.requireBoth(next);
     }
 
+    /*
+     * Thao tác chính đi qua «file.isEmpty», «file.getSize», «file.getBytes», «file.getContentType», «Arrays.equals».
+     * Đầu vào gồm «row» (ServiceRegistration), «file» · tệp (MultipartFile).
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(file == null || file.isEmpty() || file.getSize() > 10L * 1024 * 1024) → dừng bằng ngoại lệ», «(!valid) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ServiceRegistrationService.submit», «ServiceRegistrationService.resubmit».
+     */
     private void saveFile(ServiceRegistration row, MultipartFile file) throws IOException {
         if (file == null || file.isEmpty() || file.getSize() > 10L * 1024 * 1024) throw new BadRequestException("Mỗi tài liệu phải có nội dung và tối đa 10 MB.");
         byte[] bytes = file.getBytes();
@@ -309,6 +543,13 @@ public class ServiceRegistrationService {
                 .verificationStatus("PENDING").contentType(mime).fileContent(bytes).build());
     }
 
+    /*
+     * Thao tác chính đi qua «row.getTargetService», «listings.findByRegistration_RegistrationId», «row.getRegistrationId», «row.getUser», «row.getApplicantName».
+     * Đầu vào gồm «row» (ServiceRegistration).
+     * Trả về «RegistrationInfo».
+     * Điểm gọi trong mã gồm «ServiceRegistrationService.current», «ServiceRegistrationService.myServices», «ServiceRegistrationService.remove».
+     * H09034 · services.
+     */
     public RegistrationInfo info(ServiceRegistration row) {
         var listing = row.getTargetService() != null ? row.getTargetService() : listings.findByRegistration_RegistrationId(row.getRegistrationId()).orElse(null);
         return new RegistrationInfo(row.getRegistrationId(), row.getUser().getUserId(), row.getApplicantName(),
@@ -327,6 +568,13 @@ public class ServiceRegistrationService {
                 row.getTargetService() == null ? null : row.getTargetService().getServiceId(), listing == null ? null : listing.getRevision(), row.getImageContent() != null, row.imageCount(), row.getCustomServiceAreas(), row.getPriceUnit());
     }
 
+    /*
+     * Thao tác chính đi qua «documents.findByDocumentIdAndRegistration_User_UserId», «auth.getCurrentUser».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Trả về «ServiceDocument».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «ServiceRegistrationController.document».
+     */
     @Transactional(readOnly = true)
     public ServiceDocument document(Integer id) {
         return documents.findByDocumentIdAndRegistration_User_UserId(id, auth.getCurrentUser().getUserId())

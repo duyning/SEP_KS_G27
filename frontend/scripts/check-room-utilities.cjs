@@ -1,3 +1,9 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-room-utilities.cjs» cho điện, nước và phí dịch vụ.
+ * Điểm đọc đầu tiên gồm «resetLedger», «ok».
+ * check-room-utilities.cjs · F00111 · docs/modules/M01.md.
+ */
 // All application APIs are fixtures. No real backend writes occur.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -34,6 +40,7 @@ const base = process.env.ROOM_BULK_TEST_URL || 'http://127.0.0.1:5198';
     ];
 
     let ledgerRows = [];
+    /* Xử lý «resetLedger» trong phạm vi phòng · điện nước. */
     const resetLedger = () => {
       ledgerRows = [
         {
@@ -90,6 +97,10 @@ const base = process.env.ROOM_BULK_TEST_URL || 'http://127.0.0.1:5198';
       const req = route.request();
       const url = new URL(req.url());
       const p = url.pathname;
+      /*
+       * Điểm gọi chính gồm «route.fulfill».
+       * Nhận «data» từ bên gọi.
+       */
       const ok = data => route.fulfill({ json: { success: true, data } });
 
       if (p === '/api/auth/me') {

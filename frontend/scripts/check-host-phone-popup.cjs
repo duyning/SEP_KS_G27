@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-host-phone-popup.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «profile», «ok», «bad», «centered».
+ * check-host-phone-popup.cjs · F00062 · docs/modules/M04.md.
+ */
 // Intercept every API write: no real SMS or host application is sent.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -7,9 +13,14 @@ const base=process.env.HOST_PHONE_TEST_URL||'http://127.0.0.1:5198';
  page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>sessionStorage.setItem('hlrcs_access_token','host-phone-fixture'));
  let verified=false,failSend=false,failSave=false;
+ /* Các điều kiện ảnh hưởng đến kết quả gồm «verified». */
  const profile=()=>({userId:1,fullName:'Người đăng ký',email:'fixture@example.test',role:'USER',googleAccount:true,phoneNumber:verified?'0934567812':'',phoneVerifiedAt:verified?'2026-11-14T10:00:00Z':null});
  await page.route('https://**/*',r=>r.abort());
  await page.route('**/api/**',r=>{
+  /*
+   * ok(data) trả phản hồi thành công giả lập cho yêu cầu bị Playwright chặn.
+   * bad(message) trả HTTP 400 để kiểm tra thông báo lỗi trong cửa sổ nhập điện thoại.
+   */
   const p=new URL(r.request().url()).pathname,ok=data=>r.fulfill({json:{success:true,data}}),bad=message=>r.fulfill({status:400,json:{success:false,message}});
   if(r.request().method()!=='GET'){
    calls.push(p);assert.ok(['/api/auth/profile/phone/send-otp','/api/auth/profile/phone/verify-otp','/api/auth/profile/phone/confirm'].includes(p),'No real application/profile writes');
@@ -30,6 +41,7 @@ const base=process.env.HOST_PHONE_TEST_URL||'http://127.0.0.1:5198';
   await page.locator('#agreementCheck').check();
   await page.getByRole('button',{name:'Xác minh số điện thoại',exact:true}).click();
   assert.equal(await page.getByRole('dialog').count(),1);
+  /* Điểm gọi chính gồm «boundingBox», «page.getByRole», «assert.ok». */
   async function centered(){
    const box=await page.getByRole('dialog').boundingBox();
    assert.ok(Math.abs(box.x+box.width/2-width/2)<2,'Dialog is horizontally centered');

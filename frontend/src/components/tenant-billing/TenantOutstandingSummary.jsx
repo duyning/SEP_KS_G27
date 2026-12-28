@@ -1,7 +1,22 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý người thuê.
+ * Phụ thuộc nội bộ gồm «room-billing.js», «room-types.js».
+ * Được tham chiếu từ «TenantBillsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «TenantOutstandingSummary».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * TenantOutstandingSummary.jsx · F00417 · docs/modules/M02.md.
+ */
 import { AlertTriangle, CheckCircle2, Wallet } from 'lucide-react';
 import { vndValue } from '../../services/room-billing.js';
 import { money } from '../../services/room-types.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «overdueCount > 0», «totalOut === 0n», «activeTab === 'unpaid' && statusFilter !== 'OVERDUE'».
+ * Nhận «{ summary, activeTab, statusFilter, onSelectUnpaid, onSelectOverdue, onSelectPaid, }» từ bên gọi.
+ * Điểm gọi chính gồm «vndValue», «Number», «money».
+ * Trả về cây giao diện cho React render.
+ */
 export default function TenantOutstandingSummary({
   summary,
   activeTab,
@@ -58,7 +73,7 @@ export default function TenantOutstandingSummary({
         <button
           type="button"
           className={`tb-kpi-btn ${activeTab === 'unpaid' && statusFilter !== 'OVERDUE' ? 'is-active' : ''}`}
-          onClick={onSelectUnpaid}
+          /* onClick của button chuyển tới onSelectUnpaid. E02233. Tra nơi truyền E03432. */ onClick={onSelectUnpaid}
         >
           <span className="tb-kpi-label">Cần thanh toán</span>
           <strong className="tb-kpi-value">{unpaidCount}</strong>
@@ -70,7 +85,7 @@ export default function TenantOutstandingSummary({
         <button
           type="button"
           className={`tb-kpi-btn ${overdueCount > 0 ? 'is-danger' : ''} ${activeTab === 'unpaid' && statusFilter === 'OVERDUE' ? 'is-active' : ''}`}
-          onClick={onSelectOverdue}
+          /* onClick của button chuyển tới onSelectOverdue. E02234. Tra nơi truyền E03433. */ onClick={onSelectOverdue}
         >
           <span className="tb-kpi-label">Quá hạn</span>
           <strong className="tb-kpi-value">{overdueCount}</strong>
@@ -80,7 +95,7 @@ export default function TenantOutstandingSummary({
         <button
           type="button"
           className={`tb-kpi-btn is-ok ${activeTab === 'paid' ? 'is-active' : ''}`}
-          onClick={onSelectPaid}
+          /* onClick của button chuyển tới onSelectPaid. E02235. Tra nơi truyền E03434. */ onClick={onSelectPaid}
         >
           <span className="tb-kpi-label">Đã thanh toán</span>
           <strong className="tb-kpi-value">{paidCount}</strong>

@@ -1,6 +1,18 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý phòng.
+ * Phụ thuộc nội bộ gồm «tokens.ts».
+ * Được tham chiếu từ «services.tsx», «favorites.tsx», «reports.tsx», «requests.tsx», «index.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «CompactRoomSkeleton».
+ * compact-room-skeleton.tsx · F01090 · docs/modules/M05.md.
+ */
 import { StyleSheet, View } from 'react-native';
 import { authColors as c } from '@/components/auth/tokens';
 
+/*
+ * Điểm gọi chính gồm «map».
+ * Trả về cây giao diện cho React render.
+ */
 export function CompactRoomSkeleton() {
   return <View accessibilityRole="progressbar" accessibilityLabel="Đang tải danh sách loại phòng" style={styles.container}>
     {[0, 1, 2].map(index => <View key={index} style={styles.card}>

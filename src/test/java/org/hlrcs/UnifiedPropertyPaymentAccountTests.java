@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của nhà trọ · thanh toán · tài khoản qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «RoomTenancy.java», «RegistrationStatus.java», «UserRole.java», «UserStatus.java», «DepositLogRepository.java», «InvoicePaymentSnapshotRepository.java», «JwtTokenProvider.java».
+ * Điểm đọc đầu tiên gồm «UnifiedPropertyPaymentAccountTests», «createHost», «PropertyFixture», «createApprovedProperty», «callJson», «seedLinkedSepayConnection», «encryptAesGcm».
+ * UnifiedPropertyPaymentAccountTests.java · F01939 · docs/modules/M02.md. Bảng liên quan gồm users, property_registrations, properties, room_types.
+ */
 package org.hlrcs;
 
 import org.hlrcs.entity.*;
@@ -31,6 +38,7 @@ import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/* Kiểm thử các trường hợp của nhà trọ · thanh toán · tài khoản. */
 /**
  * End-to-end verification of the Unified Property Payment Account & Multi-Account SePay Reconciliation model:
  * - Each property uses ONE unified payment account for BOTH room deposits AND all invoices.
@@ -71,6 +79,13 @@ class UnifiedPropertyPaymentAccountTests {
 
     private final HttpClient http = HttpClient.newHttpClient();
 
+    /*
+     * Thao tác chính đi qua «users.save», «User.builder», «UUID.randomUUID», «passwordEncoder.encode», «sub.setHostId».
+     * Đầu vào gồm «name» · tên (String), «phone» · điện thoại (String).
+     * Trả về «User» với các giá trị trực tiếp như «host».
+     * Điểm gọi trong mã gồm «UnifiedPropertyPaymentAccountTests.unifiedPropertyPaymentAccountMultiAccountReconciliationSnapshotImmutabilityAndIsolation».
+     * H10109 · users.
+     */
     private User createHost(String name, String phone) {
         User host = users.save(User.builder()
                 .email("unified-" + UUID.randomUUID() + "@test.invalid")
@@ -96,8 +111,16 @@ class UnifiedPropertyPaymentAccountTests {
         return host;
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý nhà trọ. */
     private record PropertyFixture(Property property, Room vacantRoom, Room occupiedRoom, RoomTenancy tenancy) {}
 
+    /*
+     * Thao tác chính đi qua «registrations.save», «PropertyRegistration.builder», «properties.save», «Property.builder», «roomTypes.save».
+     * Đầu vào gồm «owner» (User), «name» · tên (String), «tenantPhone» (String), «monthStart» (LocalDate).
+     * Trả về «PropertyFixture».
+     * Điểm gọi trong mã gồm «UnifiedPropertyPaymentAccountTests.unifiedPropertyPaymentAccountMultiAccountReconciliationSnapshotImmutabilityAndIsolation».
+     * H10110 · property_registrations, properties, room_types.
+     */
     private PropertyFixture createApprovedProperty(User owner, String name, String tenantPhone, LocalDate monthStart) {
         var reg = registrations.save(PropertyRegistration.builder()
                 .user(owner)
@@ -153,6 +176,12 @@ class UnifiedPropertyPaymentAccountTests {
         return new PropertyFixture(prop, vacant, occupied, tenancy);
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «env.getProperty», «req.header», «headers.forEach».
+     * Đầu vào gồm «token» (String), «method» (String), «path» (String), «body» · nội dung gửi (Object), «headers» (Map<String, String>).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «UnifiedPropertyPaymentAccountTests.callJson», «UnifiedPropertyPaymentAccountTests.unifiedPropertyPaymentAccountMultiAccountReconciliationSnapshotImmutabilityAndIsolation», «UnifiedPropertyPaymentAccountTests.createAndIssueBill».
+     */
     private HttpResponse<String> callJson(String token, String method, String path, Object body, Map<String, String> headers) throws Exception {
         var req = HttpRequest.newBuilder(URI.create("http://localhost:" + env.getProperty("local.server.port") + path));
         if (token != null) req.header("Authorization", "Bearer " + token);
@@ -163,10 +192,22 @@ class UnifiedPropertyPaymentAccountTests {
                 HttpResponse.BodyHandlers.ofString());
     }
 
+    /*
+     * Thao tác chính đi qua «callJson».
+     * Đầu vào gồm «token» (String), «method» (String), «path» (String), «body» · nội dung gửi (Object).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «UnifiedPropertyPaymentAccountTests.callJson», «UnifiedPropertyPaymentAccountTests.unifiedPropertyPaymentAccountMultiAccountReconciliationSnapshotImmutabilityAndIsolation», «UnifiedPropertyPaymentAccountTests.createAndIssueBill».
+     */
     private HttpResponse<String> callJson(String token, String method, String path, Object body) throws Exception {
         return callJson(token, method, path, body, null);
     }
 
+    /*
+     * Thao tác chính đi qua «conn.setOwnerId», «host.getUserId», «UUID.randomUUID», «env.getProperty», «java.security.MessageDigest.getInstance».
+     * Đầu vào gồm «host» (User), «primarySepayAccountId» (String), «bankBin» (String), «bankCode» (String), «bankName» (String), «accNumber» (String).
+     * Trả về «String» với các giá trị trực tiếp như «rawWebhookKey».
+     * Điểm gọi trong mã gồm «UnifiedPropertyPaymentAccountTests.unifiedPropertyPaymentAccountMultiAccountReconciliationSnapshotImmutabilityAndIsolation».
+     */
     /** Seeds an encrypted SePayConnection for testing without making outbound calls to SePay. */
     private String seedLinkedSepayConnection(User host, String primarySepayAccountId, String bankBin, String bankCode, String bankName, String accNumber) throws Exception {
         var conn = new SepayConnection();
@@ -190,6 +231,12 @@ class UnifiedPropertyPaymentAccountTests {
         return rawWebhookKey;
     }
 
+    /*
+     * Thao tác chính đi qua «javax.crypto.Cipher.getInstance», «cipher.init», «cipher.doFinal», «plaintext.getBytes», «System.arraycopy».
+     * Đầu vào gồm «key» (byte[]), «plaintext» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «UnifiedPropertyPaymentAccountTests.seedLinkedSepayConnection».
+     */
     private static String encryptAesGcm(byte[] key, String plaintext) throws Exception {
         var cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
         byte[] iv = new byte[12];
@@ -202,6 +249,7 @@ class UnifiedPropertyPaymentAccountTests {
         return Base64.getEncoder().encodeToString(out);
     }
 
+    /* Thao tác chính đi qua «YearMonth.now», «ZoneId.of», «ym.atDay», «LocalDate.now», «createHost». H10115 · invoice_payment_snapshots, room_bills, deposit_logs. T01136 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test
     void unifiedPropertyPaymentAccountMultiAccountReconciliationSnapshotImmutabilityAndIsolation() throws Exception {
         YearMonth ym = YearMonth.now(ZoneId.of("Asia/Ho_Chi_Minh"));
@@ -425,6 +473,12 @@ class UnifiedPropertyPaymentAccountTests {
                 "Property 2 invoice on MB must reconcile once and stay idempotent on duplicate webhook");
     }
 
+    /*
+     * Thao tác chính đi qua «callJson», «fix.property», «fix.occupiedRoom», «fix.tenancy», «ym.toString».
+     * Đầu vào gồm «hostToken» (String), «fix» (PropertyFixture), «ym» (YearMonth), «monthStart» (LocalDate).
+     * Trả về «long» với các giá trị trực tiếp như «billId».
+     * Điểm gọi trong mã gồm «UnifiedPropertyPaymentAccountTests.unifiedPropertyPaymentAccountMultiAccountReconciliationSnapshotImmutabilityAndIsolation».
+     */
     private long createAndIssueBill(String hostToken, PropertyFixture fix, YearMonth ym, LocalDate monthStart) throws Exception {
         var draftRes = callJson(hostToken, "PUT", "/api/host/room-billing/draft", Map.of(
                 "period", Map.of(

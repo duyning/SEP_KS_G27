@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp thành phần giao diện xử lý đăng ký.
+ * Phụ thuộc nội bộ gồm «brand.js».
+ * Được tham chiếu từ «RegistrationWizard.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RegistrationHelpPanel».
+ * RegistrationHelpPanel.jsx · F00382 · docs/modules/M05.md.
+ */
 import {
   Camera,
   CheckCircle2,
@@ -68,6 +76,11 @@ const STEP_GUIDES = [
   }
 ];
 
+/*
+ * Điểm gọi chính gồm «guide.tips.map».
+ * Nhận «{ step = 0, completedSteps = 0, totalSteps = 6 }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export default function RegistrationHelpPanel({ step = 0, completedSteps = 0, totalSteps = 6 }) {
   const guide = STEP_GUIDES[step] || STEP_GUIDES[0];
   const StepIcon = guide.Icon;

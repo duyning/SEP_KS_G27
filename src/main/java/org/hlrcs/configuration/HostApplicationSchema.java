@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho chủ trọ.
+ * Điểm đọc đầu tiên gồm «HostApplicationSchema», «relaxHostApplicationLegacyFields».
+ * HostApplicationSchema.java · F01331 · docs/modules/M04.md.
+ */
 package org.hlrcs.configuration;
 
 import org.springframework.boot.ApplicationRunner;

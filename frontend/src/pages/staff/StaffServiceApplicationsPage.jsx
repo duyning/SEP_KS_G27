@@ -1,210 +1,742 @@
-import Link from '../../components/OperationsLink.jsx';
-import { hasServiceIdentity, identityLabel } from '../../services/service-registration.js';
+/*
+ * Module Dịch vụ và xét duyệt · Staff Portal · Web React.
+ * Màn hình "Xét duyệt hồ sơ cung cấp dịch vụ" (/staff/service-applications).
+ *
+ * Kiến trúc & Luồng xử lý chính:
+ *   1. Khởi tạo trạng thái mặc định (PENDING - Chờ xét duyệt):
+ *      - State `selectedStatus` luôn khởi tạo bằng DEFAULT_STAFF_STATUS ('PENDING'), KHÔNG dùng 'ALL'.
+ *      - Không lưu hay khôi phục tab từ trình duyệt hay URL query cũ; mỗi lần vào trang,
+ *        reload F5, đăng nhập lại hay bấm mục "Hồ sơ dịch vụ" trên sidebar đều mở ở tab "Chờ xét duyệt".
+ *      - Trong cùng một phiên làm việc trên trang, mọi thao tác tìm kiếm, lọc danh mục, đổi sắp xếp,
+ *        chuyển trang, mở/đóng modal xét duyệt hoặc refetch realtime đều GIỮ NGUYÊN tab Staff đang chọn.
+ *   2. Gọi API & Đếm số lượng theo trạng thái:
+ *      - Gọi song song `serviceReviewApi.list(signal)` và `serviceRegistrationApi.categories(signal)`.
+ *      - Số lượng badge trên cả 6 tab được tính bằng `computeStaffStatusCounts(rows)` từ toàn bộ dữ liệu thực tế
+ *        của backend, không tính theo danh sách đã lọc của riêng tab đang mở.
+ *   3. Mở Modal Xét duyệt hồ sơ 2 cột (StaffServiceReviewModal):
+ *      - Click hàng bảng hoặc nút "Xem hồ sơ" / "Chi tiết" -> gọi `handleOpenDetail(id)` -> set `activeModalId`.
+ *      - Sau khi Staff Phê duyệt / Từ chối / Yêu cầu bổ sung thành công trong modal:
+ *        callback `handleReviewed(updatedApp, toastMessage)` cập nhật ngay `rows` + bộ đếm 6 tab,
+ *        kích hoạt refetch danh sách, phát sự kiện `hlrcs:staff-updated`, GIỮ NGUYÊN tab đang mở,
+ *        đóng modal và hiện toast thông báo.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import {
+  AlertCircle,
+  ArrowRight,
+  Ban,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  CircleCheck,
+  CircleX,
+  ClipboardCheck,
+  Clock,
+  Eye,
+  FilePenLine,
+  Layers,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  X,
+} from 'lucide-react';
+import ServicePhoto from '../../components/ServicePhoto.jsx';
+import StaffServiceReviewModal from '../../components/staff/StaffServiceReviewModal.jsx';
 import useServiceLive from '../../hooks/useServiceLive.js';
-import { StaffListPanel, StaffListFilters, StaffListStatus, StaffListOpen, StaffListTag } from '../../components/StaffServiceListUI.jsx';
-import ServicePrice from '../../components/ServicePrice.jsx';
-import Modal from '../../components/common/Modal.jsx';
-import { serviceCategoryStyle } from '../../services/service-category.js';
-import { serviceAreaText } from '../../services/service-areas.js';
-import UIField from '../../components/common/Field.jsx';
-import UIButton from '../../components/common/Button.jsx';
-import StatusBadge from '../../components/common/StatusBadge.jsx';
-import { serviceFileName } from '../../services/service-form.js';
-import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { serviceReviewApi as api, validateServiceReview } from '../../services/service-review.js';
-import '../../styles/service-applications.css';
-import '../../styles/staff-service-application-detail.css';
-import ServiceGallery from '../../components/ServiceGallery.jsx';
-import { ArrowLeft, Download, Eye, ExternalLink, FileText, Image as ImageIcon, LoaderCircle, RefreshCw } from 'lucide-react';
+import { serviceRegistrationApi } from '../../services/service-registration.js';
+import { serviceReviewApi as api } from '../../services/service-review.js';
+import {
+  DEFAULT_STAFF_SORT,
+  DEFAULT_STAFF_STATUS,
+  STAFF_APPLICATIONS_PAGE_SIZE,
+  STAFF_STATUS_META,
+  STAFF_STATUS_TABS,
+  computeStaffStatusCounts,
+  extractServiceCategories,
+  filterServiceApplications,
+  formatStaffDateParts,
+  getApplicantInitials,
+  paginateStaffApplications,
+} from '../../services/service-applications-view.js';
+import '../../styles/service-profile-modal.css';
+import '../../styles/staff-service-approval.css';
 
-const status = { PENDING: 'Chờ xét duyệt', APPROVED: 'Đã xét duyệt', REJECTED: 'Đã từ chối', NEEDS_SUPPLEMENT: 'Cần bổ sung', CANCELLED: 'Đã hủy' };
-const statusFilters = ['ALL', 'APPROVED', 'PENDING', 'NEEDS_SUPPLEMENT', 'REJECTED', 'CANCELLED'];
-const reviewChoices = [
-  { value: 'APPROVE', label: 'Duyệt hồ sơ', description: 'Chấp nhận thông tin và tài liệu.' },
-  { value: 'SUPPLEMENT', label: 'Yêu cầu bổ sung', description: 'Trả hồ sơ để người đăng ký hoàn thiện.' },
-  { value: 'REJECT', label: 'Từ chối hồ sơ', description: 'Không chấp nhận hồ sơ, kèm lý do.' },
-];
-const statusBadge = value => <StatusBadge status={value} tone={value === 'NEEDS_SUPPLEMENT' ? 'supplement' : undefined} label={status[value] || value} />;
-const labels = { FIXED: 'Giá cố định', FROM: 'Giá từ', NEGOTIABLE: 'Thỏa thuận', CREATE: 'Thêm dịch vụ', UPDATE: 'Cập nhật dịch vụ', DELETE: 'Xóa dịch vụ', CANCELLED: 'Đã hủy hồ sơ', CHANGE_REQUESTED: 'Yêu cầu thay đổi', RESUBMITTED: 'Đã nộp lại hồ sơ', APPROVED: 'Đã duyệt', REJECTED: 'Đã từ chối', REQUESTED_SUPPLEMENT: 'Yêu cầu bổ sung', APPROVE: 'Duyệt', REJECT: 'Từ chối', ACTIVE: 'Đang công khai', DELETED: 'Đã ngừng công khai', INACTIVE: 'Ngừng hoạt động' };
-const textValue = value => labels[value] || value || '—';
-const money = value => value == null ? '—' : `${Number(value).toLocaleString('vi-VN')} VNĐ`;
-const time = value => {
-  if (!value) return '—';
-  const date = new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(value) ? value : value + '+07:00');
-  if (Number.isNaN(date.getTime())) return '—';
-  const parts = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date);
-  const get = type => parts.find(part => part.type === type)?.value;
-  return `${get('day')}/${get('month')}/${get('year')} ${get('hour')}:${get('minute')}`;
+const TAB_ICONS = {
+  PENDING: Clock,
+  NEEDS_SUPPLEMENT: FilePenLine,
+  APPROVED: CircleCheck,
+  REJECTED: CircleX,
+  CANCELLED: Ban,
+  ALL: Layers,
 };
-const comparisonValue = (record, key) => key === 'price' ? (record.pricingType === 'NEGOTIABLE' ? 'Thỏa thuận' : money(record[key]) + (record.priceUnit ? ' / ' + record.priceUnit : '')) : textValue(record[key]);
-const historyNote = note => String(note || '').replace(/\b(CREATE|UPDATE|DELETE|FIXED|FROM|NEGOTIABLE|APPROVE|REJECT)\b/g, value => labels[value]).replace(/Capability:/g, 'Quyền cung cấp dịch vụ:').replace(/Listing:/g, 'Nội dung dịch vụ:').replace(/Revision /g, 'Phiên bản ');
-function ReviewDocument({ applicationId, doc, onError }) {
-  const [file, setFile] = useState(null);
-  const [failed, setFailed] = useState(false);
-  const [loadingFile, setLoadingFile] = useState(true);
-  const [imageFailed, setImageFailed] = useState(false);
-  const [preview, setPreview] = useState(false), [previewUrl, setPreviewUrl] = useState('');
-  const label = identityLabel(doc);
-  const mime = file?.type || doc.contentType || '';
-  const isImage = ['image/png','image/jpeg','image/webp','image/gif'].includes(mime);
-  useEffect(() => { if (!file) return; const url = URL.createObjectURL(file); setPreviewUrl(url); setImageFailed(false); return () => URL.revokeObjectURL(url); }, [file]);
-  useEffect(() => {
-    let active = true;
-    api.file(applicationId, doc.documentId).then(blob => { if (active) setFile(blob); }).catch(() => { if (active) setFailed(true); })
-      .finally(() => { if (active) setLoadingFile(false); });
-    return () => { active = false; };
-  }, [applicationId, doc.documentId]);
-  async function retry() {
-    setLoadingFile(true); setFailed(false);
-    try { setFile(await api.file(applicationId, doc.documentId)); }
-    catch { setFailed(true); }
-    finally { setLoadingFile(false); }
-  }
-  async function download() {
-    try {
-      const blob = file || await api.file(applicationId, doc.documentId);
-      setFile(blob); setFailed(false);
-      const url = URL.createObjectURL(blob), link = document.createElement('a');
-      link.href = url; link.download = doc.name; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (error) { onError(error.message); }
-  }
-  const canPreview = !!file && (isImage || mime === 'application/pdf');
-  const size = file && `${(file.size / (file.size >= 1048576 ? 1048576 : 1024)).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} ${file.size >= 1048576 ? 'MB' : 'KB'}`;
-  return <article className="service-document-item" aria-label={label}>
-    <button type="button" className="service-document-thumbnail" disabled={!canPreview || imageFailed} onClick={() => setPreview(true)} aria-label={'Phóng to ảnh ' + label}>
-      {isImage && previewUrl && !imageFailed ? <img src={previewUrl} alt={'Ảnh thu nhỏ ' + label} onError={() => setImageFailed(true)} />
-        : loadingFile ? <LoaderCircle size={24} aria-hidden="true" /> : isImage ? <ImageIcon size={28} aria-hidden="true" /> : <FileText size={28} aria-hidden="true" />}
-    </button>
-    <div className="service-document-name"><strong title={doc.name}>{serviceFileName(label)}</strong>
-      <small>{loadingFile ? 'Đang tải tài liệu…' : failed ? 'Không tải được tài liệu' : imageFailed ? 'Không hiển thị được ảnh' : [mime === 'application/pdf' ? 'PDF' : mime.split('/')[1]?.toUpperCase(), size].filter(Boolean).join(' · ')}</small>
-    </div>
-    <div className="service-document-actions">
-      {failed ? <UIButton className="service-app-action" onClick={retry} disabled={loadingFile} aria-label={'Thử tải lại ' + label}><RefreshCw size={16} aria-hidden="true" />Thử lại</UIButton>
-        : (isImage || mime === 'application/pdf') && <UIButton className="service-app-action service-document-preview-action" disabled={!canPreview || imageFailed} onClick={() => setPreview(true)} aria-label={'Xem trước ' + label}><Eye size={16} aria-hidden="true" />{isImage ? 'Phóng to' : 'Xem trước'}</UIButton>}
-      <UIButton className="service-app-action" aria-label={`Tải xuống ${label}`} disabled={loadingFile} onClick={download}><Download size={16} aria-hidden="true" />Tải xuống</UIButton>
-    </div>
-    {preview && <Modal title={label} maxWidth="1000px" className="service-file-preview" onClose={() => setPreview(false)}>{previewUrl && (isImage ? <img src={previewUrl} alt={label} /> : <object data={previewUrl} type="application/pdf" aria-label={doc.name}><p>Trình duyệt không hỗ trợ xem PDF. <UIButton onClick={download}>Tải xuống để xem</UIButton></p></object>)}</Modal>}
-  </article>;
-}
+
+const OPERATION_LABELS = {
+  CREATE: 'Đăng ký mới',
+  UPDATE: 'Cập nhật dịch vụ',
+  DELETE: 'Gỡ dịch vụ',
+};
 
 export default function StaffServiceApplicationsPage() {
   const { user } = useAuth();
-  const [params, setParams] = useSearchParams(); const selected = params.get('id');
-  const activeStatus = statusFilters.includes(params.get('status')) ? params.get('status') : 'ALL';
-  const activeSelection = useRef(selected); activeSelection.current = selected;
-  const [rows, setRows] = useState([]); const [detail, setDetail] = useState(null);
-  const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
-  const pageTop = useRef(null), scrollAfterReview = useRef(false);
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Trạng thái mặc định LUÔN là PENDING (Chờ xét duyệt)
+  const [selectedStatus, setSelectedStatus] = useState(DEFAULT_STAFF_STATUS);
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [sortOrder, setSortOrder] = useState(DEFAULT_STAFF_SORT);
+  const [page, setPage] = useState(1);
+
+  // Dữ liệu danh sách hồ sơ & danh mục thực tế từ backend
+  const [rows, setRows] = useState([]);
+  const [apiCategories, setApiCategories] = useState([]);
+  const [loadingList, setLoadingList] = useState(true);
+  const [listError, setListError] = useState('');
+  const [listRevision, setListRevision] = useState(0);
+
+  // ID hồ sơ đang mở trong StaffServiceReviewModal (state nội bộ để không reset tab khi mở/đóng modal)
+  const initialDeepLinkId = useRef(searchParams.get('id'));
+  const [activeModalId, setActiveModalId] = useState(() =>
+    initialDeepLinkId.current ? String(initialDeepLinkId.current) : null
+  );
+
+  // Thông báo toast sau khi phê duyệt / từ chối / yêu cầu bổ sung thành công
+  const [toast, setToast] = useState('');
+  const toastTimerRef = useRef(null);
+  const listRequestSeqRef = useRef(0);
+  const isInitialMountRef = useRef(true);
+  const suppressNavResetRef = useRef(false);
+
+  const showToast = message => {
+    if (!message) return;
+    setToast(message);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(''), 4500);
+  };
+
+  useEffect(
+    () => () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    },
+    []
+  );
+
+  // Khi Staff bấm lại mục "Hồ sơ dịch vụ" trên sidebar trong cùng route -> đặt lại mặc định Chờ xét duyệt
   useEffect(() => {
-    if (!scrollAfterReview.current) return;
-    scrollAfterReview.current = false;
-    let parent = pageTop.current?.parentElement;
-    while (parent) { if (parent.scrollHeight > parent.clientHeight) parent.scrollTop = 0; parent = parent.parentElement; }
-    window.scrollTo({ top: 0, behavior: 'instant' }); pageTop.current?.focus({ preventScroll: true });
-  }, [detail]);
-  const [revision, setRevision] = useState(0);
-  const [decision, setDecision] = useState(''); const [reason, setReason] = useState('');
-  const [fieldErrors, setFieldErrors] = useState({}); const decisionInput = useRef(null); const reasonInput = useRef(null);
-  useEffect(() => {
-    const controller = new AbortController(); setLoading(true); setError(''); setDetail(null);
-    setDecision(''); setReason(''); setFieldErrors({});
-    (selected ? api.detail(selected, controller.signal) : api.list(controller.signal))
-      .then(data => {
-        if (controller.signal.aborted) return;
-        if (selected) setDetail(data); else setRows(data);
-      }).catch(err => { if (!controller.signal.aborted) setError(err.message); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, [selected, user.userId, revision]);
-  useServiceLive(signal => selected ? api.detail(selected, signal) : api.list(signal), fresh => { selected ? setDetail(fresh) : setRows(fresh); setError(''); setLoading(false); }, { enabled: !busy, identity: selected || 'list' });
-  const visibleRows = activeStatus === 'ALL' ? rows : rows.filter(item => item.status === activeStatus);
-  const listUrl = '/staff/service-applications' + (activeStatus === 'ALL' ? '' : `?status=${activeStatus}`);
-  const row = detail?.application;
-  const identityComplete = row?.operation === 'DELETE' || hasServiceIdentity(row?.documents);
-  const reasonLabel = decision === 'SUPPLEMENT' ? 'Nội dung cần bổ sung' : decision === 'REJECT' ? 'Lý do từ chối' : 'Nhận xét xét duyệt';
-  const submitLabel = decision === 'SUPPLEMENT' ? 'Gửi yêu cầu bổ sung' : decision === 'REJECT' ? 'Xác nhận từ chối' : decision === 'APPROVE' ? 'Xác nhận duyệt hồ sơ' : 'Xác nhận quyết định';
-  async function mutate(action) {
-    if (busy) return;
-    setBusy(true); setError('');
-    const requested = selected;
-    try { const result = await action(); if (activeSelection.current === requested) { scrollAfterReview.current = true; setDetail(result); } window.dispatchEvent(new Event('hlrcs:staff-updated')); }
-    catch (err) { if (activeSelection.current === requested) {
-      setError(err.message);
-      if (err.status === 409) { try { const fresh = await api.detail(requested); if (activeSelection.current === requested) { setDetail(fresh); setDecision(''); setReason(''); setFieldErrors({}); } } catch { /* Reload remains available. */ } }
-    } }
-    finally { setBusy(false); }
-  }
-  function review(event) {
-    event.preventDefault(); if (busy) return;
-    const errors = validateServiceReview(decision, reason);
-    if (decision === 'APPROVE' && !identityComplete) errors.decision = 'Cần đủ hai mặt CCCD. Hãy yêu cầu chủ dịch vụ bổ sung.';
-    setFieldErrors(errors);
-    if (Object.keys(errors).length) {
-      const target = errors.decision ? decisionInput.current : reasonInput.current;
-      target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return;
+    if (isInitialMountRef.current) {
+      isInitialMountRef.current = false;
+      return;
     }
-    mutate(() => decision === 'SUPPLEMENT' ? api.supplement(selected, reason.trim(), row.revision) : api.review(selected, decision, decision, decision === 'APPROVE' ? '' : reason.trim(), row.revision));
-  }
-  return <main className={selected ? "service-applications staff-service-detail-page" : "service-applications staff-service-list-page"} aria-busy={loading || busy}>
-    {selected && <nav className="service-detail-navigation" aria-label="Điều hướng hồ sơ"><Link to={listUrl}><ArrowLeft size={16} aria-hidden="true" />Danh sách hồ sơ</Link><UIButton variant="secondary" disabled={loading || busy} onClick={() => setRevision(v => v + 1)}><RefreshCw size={16} aria-hidden="true" />Làm mới</UIButton></nav>}
-    <div className="service-applications-heading"><h1 ref={pageTop} tabIndex={-1}>{selected ? `Hồ sơ dịch vụ #${selected}` : 'Xét duyệt hồ sơ cung cấp dịch vụ'}</h1></div>
-    <p>Nhân viên và quản trị viên đều có thể xem tài liệu và xét duyệt các hồ sơ chờ xử lý.</p>
-    {!selected ? <StaffListPanel title="Hồ sơ dịch vụ" description="Theo dõi và xét duyệt hồ sơ của nhà cung cấp" loading={loading || busy} onReload={() => setRevision(v => v + 1)}>
-      <StaffListFilters label="Lọc hồ sơ theo trạng thái" value={activeStatus} options={statusFilters.map(value => ({ value, label: value === 'ALL' ? 'Tất cả' : status[value], tone: ({ ALL: 'all', APPROVED: 'completed', PENDING: 'review', NEEDS_SUPPLEMENT: 'supplement', REJECTED: 'removed', CANCELLED: 'neutral' })[value], count: loading || error ? '—' : value === 'ALL' ? rows.length : rows.filter(item => item.status === value).length }))} onChange={value => setParams(previous => {
-        const next = new URLSearchParams(previous);
-        if (value === 'ALL') next.delete('status'); else next.set('status', value);
-        return next;
-      })} />
-      {error && <p role="alert" className="staff-report-error">{error}</p>}
-      {loading ? <p role="status" className="staff-report-empty">Đang tải hồ sơ...</p> : <>
-        {!visibleRows.length && !error && <p role="status" className="staff-report-empty">{rows.length ? 'Không có hồ sơ ở trạng thái này.' : 'Chưa có hồ sơ dịch vụ.'}</p>}
-        <div className="staff-list-table-wrap" role="region" aria-label="Bảng hồ sơ dịch vụ, cuộn ngang để xem đủ thông tin" tabIndex={0}><table className="staff-list-table"><thead><tr><th>Hồ sơ / Dịch vụ</th><th>Người đăng ký</th><th>Người duyệt</th><th>Trạng thái</th><th>Ngày gửi</th><th>Thao tác</th></tr></thead><tbody>{visibleRows.map(row => <tr key={row.registrationId}><td><strong>#{row.registrationId} · {row.serviceName}</strong><StaffListTag>{row.categoryName}</StaffListTag></td><td>{row.applicantName}</td><td>{row.reviewerName || 'Chưa xét duyệt'}</td><td><StaffListStatus label={status[row.status] || row.status} tone={({ APPROVED: 'completed', PENDING: 'pending', NEEDS_SUPPLEMENT: 'explanation', REJECTED: 'removed', CANCELLED: 'neutral' })[row.status]} /></td><td>{time(row.createdAt)}</td><td><StaffListOpen to={`/staff/service-applications?id=${row.registrationId}${activeStatus === "ALL" ? "" : `&status=${activeStatus}`}`}>Xem hồ sơ</StaffListOpen></td></tr>)}</tbody></table></div>
-      </>}
-    </StaffListPanel> : <>
-    {error && <p role="alert" className="service-error">{error}</p>}
-    {loading ? <p role="status">Đang tải hồ sơ...</p> : row && <>
-      <section className="service-application-detail"><header className="service-application-title"><h2>{row.serviceName}</h2><div className="service-application-category"><span>Danh mục đăng ký</span><strong style={serviceCategoryStyle(row.categoryName)}>{row.categoryName || 'Chưa có danh mục'}</strong></div><p className="service-application-meta"><StatusBadge tone="info" label={textValue(row.operation || 'CREATE')} />{statusBadge(row.status)}</p></header>
-        {row.resubmissionNote && <div className="service-change-note"><strong>Lý do thay đổi</strong><p className="service-text">{row.resubmissionNote}</p></div>}
-        <div className={`service-application-overview${row.hasImage ? '' : ' without-image'}`}>
-        {row.hasImage && <ServiceGallery key={row.registrationId + "-" + row.revision} application={row} alt={row.serviceName} />}
-        <dl className="service-application-facts">{[
-          ['Người đăng ký', <>{row.applicantName || 'Chưa cập nhật'} (tài khoản #{row.applicantId})</>],
-          ['Liên hệ', [row.contactPhone, row.contactEmail].filter(Boolean).join(' · ') || 'Chưa cập nhật'],
-          ['Khu vực', serviceAreaText(row) || 'Chưa cập nhật'],
-          ['Giá', <ServicePrice service={row} />],
-          ['Ngày gửi', time(row.createdAt)],
-          ['Mô tả', row.description || 'Chưa cập nhật'],
-        ].map(([label, value]) => <div key={label} className={label === 'Mô tả' ? 'service-fact-description' : undefined}><dt>{label}</dt><dd className={label === 'Mô tả' ? 'service-text' : undefined}>{value}</dd></div>)}</dl>
+    if (suppressNavResetRef.current) {
+      suppressNavResetRef.current = false;
+      return;
+    }
+    const nextId = searchParams.get('id');
+    if (nextId) {
+      setActiveModalId(String(nextId));
+      return;
+    }
+    setSelectedStatus(DEFAULT_STAFF_STATUS);
+    setSearchInput('');
+    setDebouncedQuery('');
+    setSelectedCategory('');
+    setSortOrder(DEFAULT_STAFF_SORT);
+    setPage(1);
+    setActiveModalId(null);
+  }, [location.key]);
+
+  // Debounce từ khóa tìm kiếm 300ms và đặt lại trang 1 khi thay đổi từ khóa
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchInput);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  // Gọi API lấy toàn bộ danh sách hồ sơ & danh mục thực tế của hệ thống (có chống request cũ ghi đè)
+  useEffect(() => {
+    const controller = new AbortController();
+    const requestSeq = ++listRequestSeqRef.current;
+    setLoadingList(true);
+    setListError('');
+
+    Promise.all([
+      api.list(controller.signal),
+      serviceRegistrationApi.categories(controller.signal).catch(() => []),
+    ])
+      .then(([applicationRows, categoryRows]) => {
+        if (controller.signal.aborted || requestSeq !== listRequestSeqRef.current) return;
+        setRows(applicationRows);
+        if (Array.isArray(categoryRows) && categoryRows.length) {
+          setApiCategories(categoryRows);
+        }
+      })
+      .catch(err => {
+        if (controller.signal.aborted || requestSeq !== listRequestSeqRef.current) return;
+        setListError(err.message || 'Không thể tải danh sách hồ sơ dịch vụ.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted && requestSeq === listRequestSeqRef.current) {
+          setLoadingList(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [user?.userId, listRevision]);
+
+  // Tự động đồng bộ realtime danh sách hồ sơ (GIỮ NGUYÊN tab, tìm kiếm, danh mục, trang hiện tại)
+  useServiceLive(
+    signal => api.list(signal),
+    freshRows => {
+      setRows(freshRows);
+      setListError('');
+      setLoadingList(false);
+    },
+    { enabled: true, identity: `staff-service-list-${user?.userId || 'anon'}` }
+  );
+
+  // Tính số lượng cho tất cả 6 tab từ toàn bộ dữ liệu backend
+  const statusCounts = useMemo(() => computeStaffStatusCounts(rows), [rows]);
+
+  // Danh sách danh mục thực tế từ API + hồ sơ
+  const categoryOptions = useMemo(
+    () => extractServiceCategories(rows, apiCategories),
+    [rows, apiCategories]
+  );
+
+  // Kết hợp lọc trạng thái + từ khóa + danh mục + sắp xếp
+  const filteredRows = useMemo(
+    () =>
+      filterServiceApplications(rows, {
+        status: selectedStatus,
+        q: debouncedQuery,
+        category: selectedCategory,
+        sort: sortOrder,
+      }),
+    [rows, selectedStatus, debouncedQuery, selectedCategory, sortOrder]
+  );
+
+  // Phân trang và tự điều chỉnh về trang hợp lệ gần nhất khi hồ sơ cuối trang vừa được xử lý
+  const pagination = useMemo(
+    () => paginateStaffApplications(filteredRows, page, STAFF_APPLICATIONS_PAGE_SIZE),
+    [filteredRows, page]
+  );
+
+  useEffect(() => {
+    if (page !== pagination.currentPage) {
+      setPage(pagination.currentPage);
+    }
+  }, [page, pagination.currentPage]);
+
+  const hasSearchOrCategoryFilter = Boolean(debouncedQuery.trim() || selectedCategory);
+
+  // Handler chuyển tab trạng thái thủ công -> reset trang 1 và áp dụng sắp xếp gợi ý
+  const handleSelectTab = tab => {
+    setSelectedStatus(tab.key);
+    setSortOrder(tab.defaultSort);
+    setPage(1);
+  };
+
+  // Handler đặt lại toàn bộ bộ lọc -> luôn quay về trạng thái mặc định Chờ xét duyệt (PENDING)
+  const handleResetFilters = () => {
+    setSelectedStatus(DEFAULT_STAFF_STATUS);
+    setSearchInput('');
+    setDebouncedQuery('');
+    setSelectedCategory('');
+    setSortOrder(DEFAULT_STAFF_SORT);
+    setPage(1);
+  };
+
+  // Handler mở modal xét duyệt hồ sơ khi nhấn Xem hồ sơ / Chi tiết / hàng dữ liệu
+  const handleOpenDetail = registrationId => {
+    setActiveModalId(String(registrationId));
+  };
+
+  // Handler đóng modal xét duyệt (giữ nguyên tab, bộ lọc, tìm kiếm, phân trang hiện tại)
+  const handleCloseDetail = () => {
+    setActiveModalId(null);
+    if (searchParams.has('id')) {
+      suppressNavResetRef.current = true;
+      setSearchParams(
+        prev => {
+          const next = new URLSearchParams(prev);
+          next.delete('id');
+          return next;
+        },
+        { replace: true }
+      );
+    }
+  };
+
+  // Handler đồng bộ dữ liệu sau khi Phê duyệt / Từ chối / Yêu cầu bổ sung thành công:
+  // Cập nhật ngay rows & bộ đếm 6 tab, GIỮ NGUYÊN tab đang chọn, đóng modal và hiện toast
+  const handleReviewed = (updatedApplication, successText) => {
+    if (updatedApplication) {
+      setRows(previous =>
+        previous.map(item =>
+          item.registrationId === updatedApplication.registrationId ? updatedApplication : item
+        )
+      );
+    }
+    handleCloseDetail();
+    showToast(successText);
+    setListRevision(v => v + 1);
+    window.dispatchEvent(new Event('hlrcs:staff-updated'));
+  };
+
+  const activeTabMeta = STAFF_STATUS_TABS.find(t => t.key === selectedStatus) || STAFF_STATUS_TABS[0];
+  const footerSummaryText = useMemo(() => {
+    if (loadingList && !rows.length) return 'Đang tải dữ liệu...';
+    if (pagination.totalItems === 0) {
+      return selectedStatus === 'ALL' ? '0 hồ sơ' : `0 hồ sơ ${activeTabMeta.label.toLowerCase()}`;
+    }
+    if (pagination.totalPages <= 1) {
+      return selectedStatus === 'ALL'
+        ? `${pagination.totalItems} hồ sơ`
+        : `${pagination.totalItems} hồ sơ ${activeTabMeta.label.toLowerCase()}`;
+    }
+    return `Hiển thị ${pagination.startIndex}–${pagination.endIndex} trên ${pagination.totalItems} hồ sơ`;
+  }, [loadingList, rows.length, pagination, selectedStatus, activeTabMeta.label]);
+
+  return (
+    <main className="sra-page" aria-busy={loadingList}>
+      {/* Thông báo Toast sau khi xét duyệt thành công */}
+      {toast && (
+        <div className="svc-floating-toast" role="status" aria-live="polite">
+          <CheckCircle2 size={18} aria-hidden="true" />
+          <span>{toast}</span>
+          <button
+            type="button"
+            className="svc-floating-toast-close"
+            aria-label="Đóng thông báo"
+            onClick={() => setToast('')}
+          >
+            <X size={15} aria-hidden="true" />
+          </button>
         </div>
-        {row.targetServiceId && row.publicEligible && <Link className="service-app-action service-public-compare" to={'/services/detail?id=' + row.targetServiceId} target="_blank"><Eye size={16} aria-hidden="true" />Xem bản đang công khai để đối chiếu</Link>}
-        <div className="service-documents-header"><h3 className="service-documents-heading">CCCD và tài liệu xác minh</h3>{row.operation !== 'DELETE' && <span className={`service-identity-receipt${identityComplete ? '' : ' is-incomplete'}`}>{identityComplete ? 'Đã nhận đủ 2 mặt' : 'Cần bổ sung CCCD'}</span>}</div>{row.operation !== 'DELETE' && <p className="service-documents-hint" role="note">{identityComplete ? 'Đã có đủ hai mặt CCCD. Mở ảnh, đối chiếu thông tin chủ dịch vụ trước khi duyệt.' : 'Thiếu ảnh hai mặt CCCD. Hồ sơ chưa thể được duyệt; hãy yêu cầu bổ sung.'}</p>}{!row.documents.length && <p>Hồ sơ không có tài liệu.</p>}<div className="service-review-documents">{row.documents.map(doc => <ReviewDocument key={row.registrationId + '-' + row.revision + '-' + doc.documentId} applicationId={row.registrationId} doc={doc} onError={setError} />)}</div>
+      )}
+
+      {/* Tiêu đề trang tối giản */}
+      <header className="sra-page-header">
+        <h1>Xét duyệt hồ sơ cung cấp dịch vụ</h1>
+      </header>
+
+      {/* Container chính duy nhất: Tabs + Toolbar + Bảng 5 cột + Phân trang */}
+      <section className="sra-surface-card" aria-label="Danh sách hồ sơ cung cấp dịch vụ">
+        {/* 1. Thanh 6 tab trạng thái nằm ngang theo thứ tự chuẩn */}
+        <div className="sra-tabs-bar" role="tablist" aria-label="Lọc hồ sơ theo trạng thái">
+          {STAFF_STATUS_TABS.map(tab => {
+            const TabIcon = TAB_ICONS[tab.key];
+            const isActive = selectedStatus === tab.key;
+            const countValue = loadingList && !rows.length ? '—' : statusCounts[tab.key];
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                className={`sra-tab-item${isActive ? ' is-active' : ''}`}
+                onClick={() => handleSelectTab(tab)}
+              >
+                <TabIcon size={17} aria-hidden="true" />
+                <span>{tab.label}</span>
+                <span className="sra-tab-count">{countValue}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 2. Thanh tìm kiếm, lọc danh mục và sắp xếp trên cùng một hàng */}
+        <div className="sra-toolbar">
+          <div className="sra-search-box">
+            <Search size={17} className="sra-search-icon" aria-hidden="true" />
+            <input
+              type="search"
+              className="sra-search-input"
+              value={searchInput}
+              onChange={event => setSearchInput(event.target.value)}
+              placeholder="Tìm mã hồ sơ, dịch vụ, người đăng ký..."
+              aria-label="Tìm mã hồ sơ, dịch vụ, người đăng ký"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                className="sra-search-clear"
+                aria-label="Xóa từ khóa tìm kiếm"
+                onClick={() => {
+                  setSearchInput('');
+                  setDebouncedQuery('');
+                  setPage(1);
+                }}
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          <div className="sra-filter-selects">
+            <select
+              className="sra-select"
+              value={selectedCategory}
+              aria-label="Lọc theo danh mục dịch vụ"
+              onChange={event => {
+                setSelectedCategory(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">Tất cả danh mục</option>
+              {categoryOptions.map(categoryName => (
+                <option key={categoryName} value={categoryName}>
+                  {categoryName}
+                </option>
+              ))}
+            </select>
+
+            <select
+              className="sra-select"
+              value={sortOrder}
+              aria-label="Sắp xếp theo ngày gửi"
+              onChange={event => {
+                setSortOrder(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="OLDEST">Cũ nhất trước</option>
+              <option value="NEWEST">Mới nhất trước</option>
+            </select>
+
+            {hasSearchOrCategoryFilter && (
+              <button
+                type="button"
+                className="sra-reset-btn"
+                onClick={handleResetFilters}
+                title="Đặt lại bộ lọc về mặc định Chờ xét duyệt"
+              >
+                <RotateCcw size={15} aria-hidden="true" />
+                <span>Đặt lại</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* 3. Nội dung bảng dữ liệu / Skeleton / Error State / Empty State */}
+        <div className="sra-table-section">
+          {listError ? (
+            <div className="sra-state-box is-error" role="alert">
+              <span className="sra-state-icon is-error" aria-hidden="true">
+                <AlertCircle size={26} />
+              </span>
+              <h3>Không thể tải danh sách hồ sơ</h3>
+              <p>{listError}</p>
+              <button
+                type="button"
+                className="sra-outline-btn"
+                onClick={() => setListRevision(v => v + 1)}
+              >
+                <RefreshCw size={15} aria-hidden="true" />
+                <span>Thử lại</span>
+              </button>
+            </div>
+          ) : loadingList && !rows.length ? (
+            <div className="sra-skeleton-table" role="status" aria-label="Đang tải danh sách hồ sơ">
+              {[0, 1, 2, 3].map(idx => (
+                <div className="sra-skeleton-row" key={idx}>
+                  <div className="sra-skeleton-thumb" />
+                  <div className="sra-skeleton-lines">
+                    <div className="sra-skeleton-line is-wide" />
+                    <div className="sra-skeleton-line is-short" />
+                  </div>
+                  <div className="sra-skeleton-line is-mid" />
+                  <div className="sra-skeleton-line is-short" />
+                  <div className="sra-skeleton-pill" />
+                  <div className="sra-skeleton-btn" />
+                </div>
+              ))}
+            </div>
+          ) : pagination.totalItems === 0 ? (
+            hasSearchOrCategoryFilter ? (
+              <div className="sra-state-box" role="status">
+                <span className="sra-state-icon" aria-hidden="true">
+                  <Search size={26} />
+                </span>
+                <h3>Không tìm thấy hồ sơ phù hợp</h3>
+                <p>Không có hồ sơ nào khớp với từ khóa hoặc danh mục bạn đang lọc.</p>
+                <button type="button" className="sra-outline-btn" onClick={handleResetFilters}>
+                  <RotateCcw size={15} aria-hidden="true" />
+                  <span>Đặt lại bộ lọc</span>
+                </button>
+              </div>
+            ) : selectedStatus === 'PENDING' ? (
+              <div className="sra-state-box" role="status">
+                <span className="sra-state-icon is-teal" aria-hidden="true">
+                  <ClipboardCheck size={28} />
+                </span>
+                <h3>Không có hồ sơ nào đang chờ xét duyệt</h3>
+                <p>Bạn đã xử lý hết các hồ sơ đang chờ.</p>
+                {statusCounts.APPROVED > 0 && (
+                  <button
+                    type="button"
+                    className="sra-outline-btn"
+                    onClick={() => handleSelectTab(STAFF_STATUS_TABS.find(t => t.key === 'APPROVED'))}
+                  >
+                    <span>Xem hồ sơ đã xét duyệt</span>
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="sra-state-box" role="status">
+                <span className="sra-state-icon" aria-hidden="true">
+                  <Layers size={26} />
+                </span>
+                <h3>Chưa có hồ sơ nào</h3>
+                <p>
+                  {selectedStatus === 'ALL'
+                    ? 'Hệ thống chưa ghi nhận hồ sơ đăng ký cung cấp dịch vụ nào.'
+                    : `Hiện không có hồ sơ nào ở trạng thái "${activeTabMeta.label}".`}
+                </p>
+              </div>
+            )
+          ) : (
+            <>
+              {/* Bảng 5 cột chuẩn Desktop & Tablet */}
+              <div className="sra-table-wrap">
+                <table className="sra-table">
+                  <colgroup>
+                    <col style={{ width: '35%' }} />
+                    <col style={{ width: '20%' }} />
+                    <col style={{ width: '15%' }} />
+                    <col style={{ width: '15%' }} />
+                    <col style={{ width: '15%' }} />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th scope="col">Dịch vụ</th>
+                      <th scope="col">Người đăng ký</th>
+                      <th scope="col">Ngày gửi</th>
+                      <th scope="col">Trạng thái</th>
+                      <th scope="col" className="is-actions-col">
+                        Thao tác
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pagination.items.map(item => {
+                      const badgeMeta = STAFF_STATUS_META[item.status] || {
+                        label: item.status,
+                        tone: 'cancelled',
+                      };
+                      const dateParts = formatStaffDateParts(item.createdAt);
+                      const isPending = item.status === 'PENDING';
+                      const isSupplement = item.status === 'NEEDS_SUPPLEMENT';
+
+                      return (
+                        <tr
+                          key={item.registrationId}
+                          className="sra-table-row"
+                          onClick={() => handleOpenDetail(item.registrationId)}
+                        >
+                          <td>
+                            <div className="sra-service-cell">
+                              <div className="sra-service-thumb">
+                                <ServicePhoto application={item} alt={item.serviceName} />
+                              </div>
+                              <div className="sra-service-info">
+                                <strong className="sra-service-name" title={item.serviceName}>
+                                  {item.serviceName}
+                                </strong>
+                                <span className="sra-service-sub">
+                                  #{item.registrationId} · {item.categoryName || 'Chưa phân loại'}
+                                  {item.operation && item.operation !== 'CREATE' && (
+                                    <span className="sra-op-tag">
+                                      {OPERATION_LABELS[item.operation] || item.operation}
+                                    </span>
+                                  )}
+                                </span>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td>
+                            <div className="sra-applicant-cell">
+                              <span className="sra-avatar" aria-hidden="true">
+                                {item.applicantAvatarUrl ? (
+                                  <img src={item.applicantAvatarUrl} alt="" />
+                                ) : (
+                                  getApplicantInitials(item.applicantName)
+                                )}
+                              </span>
+                              <span className="sra-applicant-name" title={item.applicantName}>
+                                {item.applicantName || 'Chưa cập nhật'}
+                              </span>
+                            </div>
+                          </td>
+
+                          <td>
+                            <div className="sra-date-cell">
+                              <span className="sra-date-day">{dateParts.date}</span>
+                              {dateParts.time && <span className="sra-date-time">{dateParts.time}</span>}
+                            </div>
+                          </td>
+
+                          <td>
+                            <span className={`sra-status-pill is-${badgeMeta.tone}`}>
+                              <span className="sra-status-dot" aria-hidden="true" />
+                              <span>{badgeMeta.label}</span>
+                            </span>
+                          </td>
+
+                          <td className="is-actions-col">
+                            <button
+                              type="button"
+                              className={isPending ? 'sra-action-primary' : 'sra-action-outline'}
+                              onClick={event => {
+                                event.stopPropagation();
+                                handleOpenDetail(item.registrationId);
+                              }}
+                            >
+                              {isPending || isSupplement ? (
+                                <>
+                                  <span>Xem hồ sơ</span>
+                                  <ArrowRight size={15} aria-hidden="true" />
+                                </>
+                              ) : (
+                                <>
+                                  <Eye size={15} aria-hidden="true" />
+                                  <span>Chi tiết</span>
+                                </>
+                              )}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Giao diện thẻ Service Profile Card trên Mobile (< 768px) */}
+              <div className="sra-mobile-cards">
+                {pagination.items.map(item => {
+                  const badgeMeta = STAFF_STATUS_META[item.status] || {
+                    label: item.status,
+                    tone: 'cancelled',
+                  };
+                  const dateParts = formatStaffDateParts(item.createdAt);
+                  const isPending = item.status === 'PENDING';
+                  const isSupplement = item.status === 'NEEDS_SUPPLEMENT';
+
+                  return (
+                    <article
+                      key={`m-${item.registrationId}`}
+                      className="sra-mobile-card"
+                      onClick={() => handleOpenDetail(item.registrationId)}
+                    >
+                      <div className="sra-mobile-card-top">
+                        <div className="sra-service-thumb">
+                          <ServicePhoto application={item} alt={item.serviceName} />
+                        </div>
+                        <div className="sra-service-info">
+                          <strong className="sra-service-name">{item.serviceName}</strong>
+                          <span className="sra-service-sub">
+                            #{item.registrationId} · {item.categoryName || 'Chưa phân loại'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="sra-mobile-card-meta">
+                        <div className="sra-applicant-cell">
+                          <span className="sra-avatar is-sm" aria-hidden="true">
+                            {getApplicantInitials(item.applicantName)}
+                          </span>
+                          <span className="sra-applicant-name">{item.applicantName || 'Chưa cập nhật'}</span>
+                        </div>
+                        <span className="sra-mobile-date">
+                          {dateParts.date} {dateParts.time && `· ${dateParts.time}`}
+                        </span>
+                      </div>
+
+                      <div className="sra-mobile-card-bottom">
+                        <span className={`sra-status-pill is-${badgeMeta.tone}`}>
+                          <span className="sra-status-dot" aria-hidden="true" />
+                          <span>{badgeMeta.label}</span>
+                        </span>
+                        <button
+                          type="button"
+                          className={isPending ? 'sra-action-primary' : 'sra-action-outline'}
+                          onClick={event => {
+                            event.stopPropagation();
+                            handleOpenDetail(item.registrationId);
+                          }}
+                        >
+                          {isPending || isSupplement ? (
+                            <>
+                              <span>Xem hồ sơ</span>
+                              <ArrowRight size={15} aria-hidden="true" />
+                            </>
+                          ) : (
+                            <>
+                              <Eye size={15} aria-hidden="true" />
+                              <span>Chi tiết</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* 4. Thanh chân bảng & Phân trang */}
+        <footer className="sra-table-footer">
+          <span className="sra-footer-summary">{footerSummaryText}</span>
+
+          {pagination.totalPages > 1 && (
+            <div className="sra-pagination" role="navigation" aria-label="Phân trang danh sách hồ sơ">
+              <button
+                type="button"
+                className="sra-page-btn"
+                disabled={pagination.currentPage <= 1}
+                onClick={() => setPage(prev => Math.max(1, prev - 1))}
+                aria-label="Trang trước"
+              >
+                <ChevronLeft size={16} aria-hidden="true" />
+                <span>Trước</span>
+              </button>
+              <span className="sra-page-indicator">
+                Trang {pagination.currentPage} / {pagination.totalPages}
+              </span>
+              <button
+                type="button"
+                className="sra-page-btn"
+                disabled={pagination.currentPage >= pagination.totalPages}
+                onClick={() => setPage(prev => Math.min(pagination.totalPages, prev + 1))}
+                aria-label="Trang sau"
+              >
+                <span>Sau</span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </footer>
       </section>
-      {row.operation === 'DELETE' ? <section className="service-delete-banner" role="note"><span className="service-delete-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" /></svg></span><div><h2>Yêu cầu xóa dịch vụ</h2><p>Dịch vụ sẽ ngừng hiển thị công khai sau khi bạn phê duyệt.</p></div></section> : detail.currentListing && row.operation !== 'CREATE' && <section><h2>Đối chiếu nội dung đề nghị</h2><p>Bản dịch vụ hiện tại: phiên bản {detail.currentListing.revision}. Các ô thay đổi được tô vàng nhạt.</p><div className="service-table-wrap" role="region" aria-label="Đối chiếu nội dung dịch vụ, cuộn ngang để xem đủ thông tin" tabIndex={0}><table className="service-comparison"><colgroup><col style={{ width: '20%' }} /><col style={{ width: '40%' }} /><col style={{ width: '40%' }} /></colgroup><thead><tr><th>Thông tin</th><th>Hiện tại</th><th>Đề nghị</th></tr></thead><tbody>{[['serviceName','Tên dịch vụ'],['pricingType','Loại giá'],['price','Giá'],['priceUnit','Đơn vị tính'],['description','Mô tả'],['serviceArea','Khu vực chuẩn'],['customServiceAreas','Khu vực khác']].map(([key,label]) => { const before = comparisonValue(detail.currentListing, key), after = comparisonValue(row, key); return <tr key={key}><th scope="row">{label}</th><td className={`service-text${before !== after ? ' is-changed' : ''}`}>{key === 'price' ? <ServicePrice service={detail.currentListing} /> : before}</td><td className={`service-text${before !== after ? ' is-changed' : ''}`}>{key === 'price' ? <ServicePrice service={row} /> : after}</td></tr>; })}</tbody></table></div></section>}
-      {row.status === 'PENDING' && row.applicantId === user.userId && <p>Hồ sơ của bạn cần được một nhân viên hoặc quản trị viên khác xét duyệt.</p>}
-      {row.status === 'PENDING' && row.applicantId !== user.userId && <section className={`service-review-panel${row.operation === 'DELETE' ? ' service-delete-review' : ''}`}><h2>{row.operation === 'DELETE' ? 'Duyệt yêu cầu xóa' : 'Quyết định xét duyệt'}</h2><p className="service-review-intro">{row.operation === 'DELETE' ? 'Kiểm tra yêu cầu và xác nhận bên dưới để hoàn tất.' : 'Chọn cách xử lý hồ sơ. Nhận xét của bạn sẽ được hiển thị cho người đăng ký.'}</p><form noValidate onSubmit={review}><fieldset disabled={busy}>
-        <fieldset className="service-review-choices" aria-describedby={fieldErrors.decision ? 'service-decision-error' : undefined}><legend>{row.operation === 'DELETE' ? 'Xác nhận xử lý' : 'Hướng xử lý'} <span className="service-required">*</span></legend>
-          {reviewChoices.map(({ value, label, description }) => <UIField key={value} className={`service-review-choice${decision === value ? ' is-selected' : ''}`}>
-            <input ref={value === (identityComplete ? 'APPROVE' : 'SUPPLEMENT') ? decisionInput : undefined} type="radio" name="reviewDecision" value={value} disabled={value === 'APPROVE' && !identityComplete} checked={decision === value} aria-invalid={!!fieldErrors.decision} aria-describedby={fieldErrors.decision ? 'service-decision-error' : undefined} onChange={() => { setDecision(value); setFieldErrors({}); }} /><span><strong>{row.operation === 'DELETE' && value === 'APPROVE' ? 'Đồng ý duyệt yêu cầu xóa' : label}</strong><small>{row.operation === 'DELETE' && value === 'APPROVE' ? 'Chấp nhận yêu cầu xóa và ngừng công khai dịch vụ.' : description}</small></span>
-          </UIField>)}
-        </fieldset>
-        {fieldErrors.decision && <p id="service-decision-error" className="service-review-error" role="alert">{fieldErrors.decision}</p>}
-        {decision && <>
-          {decision !== 'APPROVE' && <UIField className="service-review-reason"><span>{reasonLabel} <span className="service-required">*</span></span><textarea ref={reasonInput} required minLength={10} maxLength={2000} rows={4} value={reason} aria-invalid={!!fieldErrors.reason} aria-describedby="service-reason-hint" placeholder={decision === 'SUPPLEMENT' ? 'Ví dụ: Bổ sung giấy phép kinh doanh rõ nét và cập nhật khu vực phục vụ cụ thể.' : decision === 'REJECT' ? 'Nêu rõ thông tin hoặc tài liệu không đáp ứng và lý do hồ sơ bị từ chối.' : 'Ghi nhận nội dung và tài liệu đã kiểm tra, căn cứ chấp nhận hồ sơ.'} onChange={e => { setReason(e.target.value); setFieldErrors(previous => ({ ...previous, reason: validateServiceReview(decision, e.target.value).reason })); }} /><small id="service-reason-hint" className={fieldErrors.reason ? 'service-review-error' : 'service-review-hint'} role={fieldErrors.reason ? 'alert' : undefined}>{fieldErrors.reason || `${decision === 'SUPPLEMENT' ? 'Nêu rõ phần thông tin cần sửa, tài liệu cần bổ sung. ' : ''}Từ 10 đến 2000 ký tự · Đã nhập: ${reason.trim().length}/2000`}</small></UIField>}
-          <p className="service-review-effect">{decision === 'SUPPLEMENT' ? 'Hồ sơ chuyển sang “Cần bổ sung”. Người đăng ký có thể chỉnh sửa và nộp lại trên cùng hồ sơ.' : decision === 'REJECT' ? 'Hồ sơ bị từ chối và người đăng ký sẽ nhận được lý do bên trên. Các dịch vụ đang công khai được giữ nguyên.' : row.operation === 'DELETE' ? 'Duyệt sẽ ngừng công khai dịch vụ này. Các dịch vụ khác được giữ nguyên.' : row.operation === 'UPDATE' ? 'Thông tin mới sẽ thay thế bản dịch vụ đang công khai sau khi duyệt.' : 'Duyệt sẽ cấp quyền cung cấp dịch vụ và công khai dịch vụ đủ điều kiện.'}</p>
-        </>}
-        <div className="service-review-actions"><UIButton className={`service-review-submit${decision === 'REJECT' ? ' is-reject' : ''}`} type="submit" disabled={busy || Object.keys(validateServiceReview(decision, reason)).length > 0} aria-busy={busy}>{busy && <LoaderCircle className="service-review-spinner" size={16} aria-hidden="true" />}{busy ? 'Đang lưu...' : row.operation === 'DELETE' && decision === 'APPROVE' ? 'Xác nhận duyệt xóa' : submitLabel}</UIButton></div>
-      </fieldset></form></section>}
-      {row.requestedChanges && <section><h2>Yêu cầu bổ sung</h2><p className="service-text">{row.requestedChanges}</p><p>Phiên bản {row.revision} · Yêu cầu lúc {time(row.supplementRequestedAt)}</p>{row.resubmittedAt && <><p>Lần nộp lại gần nhất: {time(row.resubmittedAt)}</p><p className="service-text">{row.resubmissionNote}</p></>}</section>}
-      {(row.reviewedAt || row.status === 'NEEDS_SUPPLEMENT') && <section className="service-review-result" role="status">
-<h2>Kết quả xét duyệt</h2><div className="service-result-heading">{statusBadge(row.status === 'APPROVED' && row.listingDecision === 'REJECT' ? 'REJECTED' : row.status)}<span>{row.reviewerName || detail.history[0]?.actor || 'Nhân viên xét duyệt'} · {time(row.status === 'NEEDS_SUPPLEMENT' ? row.supplementRequestedAt : row.reviewedAt)}</span></div>
-<div className="service-result-note"><strong>Nhận xét</strong><p className="service-text">{(row.status === 'NEEDS_SUPPLEMENT' ? row.requestedChanges : row.reasonNote) || 'Không có nhận xét.'}</p>{row.status === 'APPROVED' && row.listingDecision === 'REJECT' && <p>Đã duyệt quyền cung cấp dịch vụ; nội dung dịch vụ chưa được chấp nhận.</p>}</div>
-<dl className="service-result-facts"><dt>Nhà cung cấp <small>#{row.providerId}</small></dt><dd><StatusBadge status={row.capabilityActive ? 'ACTIVE' : 'INACTIVE'} label={row.capabilityActive ? 'Quyền đang hoạt động' : 'Chưa có / Đã ngừng quyền'} /></dd><dt>Dịch vụ {row.serviceId && <small>#{row.serviceId}</small>}</dt><dd><StatusBadge status={row.serviceState || 'DRAFT'} label={row.serviceId ? textValue(row.serviceState) : 'Chưa tạo dịch vụ công khai'} /></dd></dl>
-{row.publicEligible && <Link className="service-app-action service-public-link" to={'/services/detail?id=' + row.serviceId} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" />Xem dịch vụ công khai</Link>}
-</section>}
-      <section><h2>Lịch sử xử lý</h2>{!detail.history.length && <p>Chưa có lịch sử xử lý.</p>}<ol className="service-review-timeline">{detail.history.map(item => <li key={item.id}><div><strong>{item.actor || 'Hệ thống'}</strong><span>{textValue(item.action)}</span></div><time>{time(item.time)}</time>{item.reason && <p className="service-text">{historyNote(item.reason)}</p>}</li>)}</ol></section>
-    </>}
-    </>}
-  </main>;
+
+      {/* Modal xét duyệt hồ sơ dịch vụ 2 cột 1200px dành riêng cho Staff */}
+      <StaffServiceReviewModal
+        applicationId={activeModalId}
+        currentUser={user}
+        onClose={handleCloseDetail}
+        onReviewed={handleReviewed}
+        onListRefreshNeeded={() => setListRevision(v => v + 1)}
+      />
+    </main>
+  );
 }

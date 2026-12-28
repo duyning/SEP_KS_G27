@@ -1,10 +1,25 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «community-images.js».
+ * Điểm đọc đầu tiên gồm «dimensions», «file».
+ * community-images.test.js · F00831 · docs/modules/M08.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_POST_IMAGE_BYTES, validatePostImages } from '../src/services/community-images.js';
 
 const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 const jpeg = new Uint8Array([255, 216, 255, 224, 0, 16]);
+/*
+ * Xử lý «dimensions» trong phạm vi cộng đồng.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 const dimensions = async () => ({ width: 1200, height: 800 });
+/*
+ * Xử lý «file» trong phạm vi tệp.
+ * Nhận «name = 'anh.png'», «bytes = png», «type = 'image/png'» từ bên gọi.
+ */
 const file = (name = 'anh.png', bytes = png, type = 'image/png') => new File([bytes], name, { type });
 
 test('accepts JPG, JPEG and PNG with matching extension, MIME and content', async () => {

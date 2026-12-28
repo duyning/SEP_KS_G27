@@ -1,5 +1,26 @@
+/*
+ * Module Bản đồ và địa chỉ · Web React.
+ * Cung cấp các thao tác vị trí cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «property-registration.js».
+ * Được tham chiếu từ «PropertyAddressLookup.jsx», «location-lookup.test.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «normalize», «parseLocationInput», «locationFromGoogle».
+ * location-lookup.js · F00573 · docs/modules/M09.md.
+ */
 import {AREAS,parsePropertyCoordinates} from './property-registration.js';
+/*
+ * Điểm gọi chính gồm «toLowerCase», «replace», «value.normalize».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «locationFromGoogle».
+ * H02859 được tham chiếu từ locationFromGoogle.
+ */
 const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').toLowerCase();
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «text.length<5||text.length>1500», «links?.length», «!url».
+ * Nhận «raw» từ bên gọi.
+ * Điểm gọi chính gồm «raw.trim», «text.match», «find», «links.map», «includes», «match».
+ * Xử lý lỗi qua «Error».
+ * H02860 được tham chiếu từ apply.
+ */
 export function parseLocationInput(raw) {
   const text=raw.trim();
   if(text.length<5||text.length>1500)throw new Error('Nhập địa chỉ hoặc liên kết từ 5 đến 1500 ký tự.');
@@ -22,6 +43,12 @@ export function parseLocationInput(raw) {
   const labelled=text.match(/(?:địa chỉ|dia chi|address)\s*[:\-]\s*([^\n]+)/i);
   return {address:(labelled?.[1]||text).replace(/\s+/g,' ').trim(),region:'vn'};
 }
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof position?.lat==='function'», «typeof position?.lng==='function'», «!point||!result.formatted_address».
+ * Nhận «result» từ bên gọi.
+ * Điểm gọi chính gồm «position.lat», «position.lng», «parsePropertyCoordinates», «result.formatted_address.trim», «normalize», «join».
+ * Xử lý lỗi qua «Error».
+ */
 export function locationFromGoogle(result) {
   const position=result.geometry?.location;
   const lat=typeof position?.lat==='function'?position.lat():position?.lat;

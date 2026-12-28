@@ -1,3 +1,10 @@
+/*
+ * Module Dịch vụ và xét duyệt · Kiểm thử.
+ * Bao phủ các hành vi của dịch vụ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «Capability.java», «ModerationLog.java», «Service.java», «ServiceDocument.java», «ServiceRegistration.java», «User.java», «UserCapability.java».
+ * Điểm đọc đầu tiên gồm «ServiceReviewUnitTests», «setUp», «reviewsApplication», «prepare», «attachTarget», «assertSuccess», «ExpectedFailure».
+ * ServiceReviewUnitTests.java · F01991 · docs/modules/M12.md. Bảng liên quan gồm service_registrations, users, service_documents, capabilities.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.entity.Capability;
@@ -40,6 +47,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.http.HttpStatus.*;
 
+/* Kiểm thử các trường hợp của dịch vụ. */
 class ServiceReviewUnitTests {
     private static final int ID = 30;
     private static final int OWNER_ID = 7;
@@ -73,6 +81,7 @@ class ServiceReviewUnitTests {
     private final Capability type = Capability.builder().code("MANAGE_SERVICE").build();
     private final UserCapability revoked = UserCapability.builder().capability(type).user(owner).status("REVOKED").build();
 
+    /* Thao tác chính đi qua «when», «auth.getCurrentUser», «registrations.findForReview», «Optional.of», «users.findForRegistrationUpdate». H10410 · service_registrations, users, service_documents. */
     @BeforeEach
     void setUp() {
         when(auth.getCurrentUser()).thenReturn(reviewer);
@@ -88,6 +97,11 @@ class ServiceReviewUnitTests {
         doReturn(detail).when(service).detail(ID);
     }
 
+    /*
+     * Thao tác chính đi qua «prepare», «row.getStatus», «reasonSize.equals», «Integer.parseInt», «expected.equals».
+     * Đầu vào gồm «id» · định danh (int), «action» (String), «capability» (String), «listing» (String), «reasonSize» (String), «revision» (int), «fixture» (String), «expected» (String), «caseType» (String).
+     * T01290 đối chiếu qua expected.equals, expectedFailure, assertThrowsExactly.
+     */
     @ParameterizedTest(name = "UTCID{0}")
     @CsvFileSource(resources = "/service-review-cases.csv", numLinesToSkip = 1)
     void reviewsApplication(int id, String action, String capability, String listing, String reasonSize,
@@ -122,6 +136,12 @@ class ServiceReviewUnitTests {
         verifyNoInteractions(logs, notices);
     }
 
+    /*
+     * Thao tác chính đi qua «UserCapability.builder», «Capability.builder», «when», «capabilities.findByUser_UserId», «attachTarget».
+     * Đầu vào gồm «fixture» (String).
+     * Điểm gọi trong mã gồm «ServiceReviewUnitTests.reviewsApplication».
+     * H10412 · user_capabilities, services, service_registrations.
+     */
     private void prepare(String fixture) {
         switch (fixture) {
             case "New application" -> { }
@@ -204,12 +224,22 @@ class ServiceReviewUnitTests {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «row.setOperation», «row.setTargetService», «row.setServiceRevision», «target.getRevision».
+     * Đầu vào gồm «operation» (String).
+     * Điểm gọi trong mã gồm «ServiceReviewUnitTests.prepare».
+     */
     private void attachTarget(String operation) {
         row.setOperation(operation);
         row.setTargetService(target);
         row.setServiceRevision(target.getRevision());
     }
 
+    /*
+     * Thao tác chính đi qua «assertEquals», «row.getStatus», «assertSame», «row.getReviewer», «assertNotNull».
+     * Đầu vào gồm «expected» (String), «fixture» (String), «capability» (String), «listing» (String), «note» (String).
+     * Điểm gọi trong mã gồm «ServiceReviewUnitTests.reviewsApplication».
+     */
     private void assertSuccess(String expected, String fixture, String capability, String listing, String note) {
         var status = switch (expected) {
             case "REJECT" -> REJECTED;
@@ -295,8 +325,16 @@ class ServiceReviewUnitTests {
         }
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ExpectedFailure». */
     private record ExpectedFailure(Class<? extends AppException> type, HttpStatus status, String message) {}
 
+    /*
+     * Thao tác chính đi qua «badRequest», «conflict».
+     * Đầu vào gồm «expected» (String).
+     * Trả về «ExpectedFailure».
+     * Có nhánh phát sinh «AssertionError».
+     * Điểm gọi trong mã gồm «ServiceReviewUnitTests.reviewsApplication».
+     */
     private static ExpectedFailure expectedFailure(String expected) {
         return switch (expected) {
             case "DECISIONS" -> badRequest("Cần quyết định duyệt hoặc từ chối cho capability và nội dung dịch vụ.");
@@ -323,14 +361,31 @@ class ServiceReviewUnitTests {
         };
     }
 
+    /*
+     * Xử lý «badRequest» trong phạm vi dịch vụ.
+     * Đầu vào gồm «message» (String).
+     * Trả về «ExpectedFailure».
+     * Điểm gọi trong mã gồm «ServiceReviewUnitTests.expectedFailure».
+     */
     private static ExpectedFailure badRequest(String message) {
         return new ExpectedFailure(BadRequestException.class, BAD_REQUEST, message);
     }
 
+    /*
+     * Xử lý «conflict» trong phạm vi dịch vụ.
+     * Đầu vào gồm «message» (String).
+     * Trả về «ExpectedFailure».
+     * Điểm gọi trong mã gồm «ServiceReviewUnitTests.expectedFailure».
+     */
     private static ExpectedFailure conflict(String message) {
         return new ExpectedFailure(AppException.class, CONFLICT, message);
     }
 
+    /*
+     * Thao tác chính đi qua «System.getProperty», «Files.createDirectories», «Path.of», «Files.writeString», «output.resolve».
+     * Đầu vào gồm «id» · định danh (int), «actual» (AppException).
+     * Điểm gọi trong mã gồm «ServiceReviewUnitTests.reviewsApplication».
+     */
     private static void recordMessage(int id, AppException actual) throws IOException {
         String evidence = System.getProperty("test.messageEvidenceDir");
         if (evidence != null) {

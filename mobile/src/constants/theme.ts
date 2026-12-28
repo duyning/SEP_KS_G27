@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp các định danh và thao tác dùng cho «theme».
+ * Phụ thuộc nội bộ gồm «global.css».
+ * Được tham chiếu từ «app-tabs.tsx», «hint-row.tsx», «themed-text.tsx», «themed-view.tsx», «collapsible.tsx», «web-badge.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ThemeColor».
+ * theme.ts · F01121 · docs/modules/M04.md.
+ */
 /**
  * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
  * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://unistyl.es/), etc.
@@ -24,6 +32,7 @@ export const Colors = {
   },
 } as const;
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
 export const Fonts = Platform.select({

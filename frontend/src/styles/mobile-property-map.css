@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho nhà trọ · bản đồ.
+ * Được tham chiếu từ «mobile-property-map.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * mobile-property-map.css · F00732 · docs/modules/M05.md.
+ */
 html, body, #root {
   height: 100%;
   margin: 0;

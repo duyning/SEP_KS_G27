@@ -1,10 +1,9 @@
-import PublicFooter from '../../components/layout/PublicFooter.jsx';
 import HomeFilterSelect from '../../components/HomeFilterSelect.jsx';
 import { MotionButton } from '../../components/motion/MotionUI.jsx';
 // Layout and static content preserved from Code/giao_dien/html/home.html.
 import {Link} from 'react-router-dom';
-import {ChevronDown} from 'lucide-react';
-export default function HomePrototype({listings,more,filters,onClick,onSubmit,onChange}) {
+import {ArrowRight, ChevronDown} from 'lucide-react';
+export default function HomePrototype({heroBanner,listings,more,filters,onClick,onSubmit,onChange}) {
  return <div className="prototype-home home-mobile" onClick={onClick} onSubmit={onSubmit} onChange={onChange}>
 
 
@@ -112,12 +111,12 @@ export default function HomePrototype({listings,more,filters,onClick,onSubmit,on
 
   <section className="section-wrapper" id="explore">
     <div className="container">
-      <div className="section-header">
-        <div>
-          <span className="section-eyebrow">Dữ liệu kiểm duyệt 2026</span>
-          <h2 className="section-title" id="home-results-heading" tabIndex={-1}>Khám phá phòng trọ tại Hòa Lạc</h2>
-          <p className="section-desc">Tất cả phòng đều được xác minh hình ảnh, tiện nghi và tình trạng thực tế trước khi hiển thị.</p>
-        </div>
+      <div className="nh-home-featured-head">
+        <h2 className="nh-home-featured-title" id="home-results-heading" tabIndex={-1}>Nhà trọ nổi bật</h2>
+        <Link className="nh-home-featured-more" to="/search">
+          <span>Xem tất cả</span>
+          <ArrowRight size={17} aria-hidden="true" />
+        </Link>
       </div>
       <div className="home-listing-controls">
         <div className="filter-tabs" role="tablist" aria-label="Lọc phòng theo khu vực">
@@ -128,8 +127,9 @@ export default function HomePrototype({listings,more,filters,onClick,onSubmit,on
         <label className="home-price-sort" htmlFor="homePriceSort"><span>Sắp xếp giá</span><select id="homePriceSort" aria-label="Sắp xếp giá" value={filters.sort}><option value="default">Mặc định</option><option value="price-asc">Giá thấp đến cao</option><option value="price-desc">Giá cao đến thấp</option></select></label>
       </div>
 
+      {heroBanner}
 
-      <div className="rooms-grid" id="roomsContainer">{listings}</div>
+      <div className="nh-prop-grid" id="roomsContainer">{listings}</div>
 
 
       <div className="load-more-wrap">{more}</div>
@@ -378,7 +378,77 @@ export default function HomePrototype({listings,more,filters,onClick,onSubmit,on
   </section>
 
 
-  <PublicFooter />
+  <footer className="footer-wrapper">
+    <div className="container footer-grid">
+
+      <div className="footer-col col-brand">
+        <Link className="nav-brand white" to="/">
+          <div className="brand-logo-icon">
+            <svg width="22" height="22" viewBox="0 0 48 48" fill="none"><path d="M16.5 40H11.5C9.29 40 7.5 38.21 7.5 36V21.2C7.5 19.82 8.15 18.52 9.26 17.69L21.66 8.43C23.05 7.39 24.95 7.39 26.34 8.43L38.74 17.69C39.85 18.52 40.5 19.82 40.5 21.2V36C40.5 38.21 38.71 40 36.5 40H31.5" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round"/><path d="M17.4 33.2V27.4C17.4 23.75 20.35 20.8 24 20.8C27.65 20.8 30.6 23.75 30.6 27.4V33.2" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+          </div>
+          <div className="brand-title-wrap">
+            <span className="brand-name">NestHub</span>
+            <span className="brand-sub">Kết nối &amp; quản lý nhà trọ</span>
+          </div>
+        </Link>
+        <p className="footer-desc">
+          Nền tảng công nghệ kết nối trực tiếp người thuê và chủ nhà trọ tại khu vực ĐH FPT và Khu Công nghệ cao Hòa Lạc. Minh bạch thông tin, cam kết không môi giới.
+        </p>
+        <div className="footer-socials">
+          <a href="https://zalo.me/0912345678" target="_blank" rel="noopener noreferrer" className="social-link" aria-label="Zalo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></a>
+          <a href="tel:0912345678" className="social-link" aria-label="Hotline"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg></a>
+        </div>
+      </div>
+
+
+      <div className="footer-col">
+        <h4 className="footer-col-title">Khu vực phòng trọ</h4>
+        <ul className="footer-links">
+          <li><Link to="/search?location=tan-xa">Phòng trọ Tân Xã (Gần ĐH FPT)</Link></li>
+          <li><Link to="/search?location=thach-hoa">Phòng trọ Thạch Hòa</Link></li>
+          <li><Link to="/search?location=binh-yen">Căn hộ mini Bình Yên</Link></li>
+          <li><Link to="/search?location=cnc">Phòng gần Khu Công nghệ cao</Link></li>
+          <li><Link to="/search?price=under-15">Phòng trọ giá rẻ sinh viên &lt; 2tr</Link></li>
+        </ul>
+      </div>
+
+
+      <div className="footer-col">
+        <h4 className="footer-col-title">Tiện ích hệ thống</h4>
+        <ul className="footer-links">
+          <li><Link to="/login">Đăng nhập tài khoản</Link></li>
+          <li><Link to="/register">Đăng ký thành viên mới</Link></li>
+          <li><a href="#host-section">Hợp tác cho thuê nhà trọ</a></li>
+          <li><a href="#features">Quy trình xác minh chính chủ</a></li>
+          <li><a href="tel:0912345678">Báo cáo tin đăng sai sự thật</a></li>
+        </ul>
+      </div>
+
+
+      <div className="footer-col">
+        <h4 className="footer-col-title">Trụ sở hỗ trợ sinh viên</h4>
+        <p className="footer-contact-item">
+          📍 Văn phòng hỗ trợ: Đường D1, Khu CNC Hòa Lạc, Thạch Thất, Hà Nội
+        </p>
+        <p className="footer-contact-item">
+          📞 Hotline: <strong>0912 345 678</strong> (8:00 - 21:00)
+        </p>
+        <p className="footer-contact-item">
+          ✉️ Email: support@nesthub.vn
+        </p>
+        <div className="verified-badge-footer">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+          <span>Bảo vệ quyền lợi người thuê phòng trọ</span>
+        </div>
+      </div>
+    </div>
+
+    <div className="footer-bottom">
+      <div className="container footer-bottom-inner">
+        <p>© 2026 NestHub. Bản quyền thuộc về nền tảng NestHub.</p>
+      </div>
+    </div>
+  </footer>
 
 
 </div>;

@@ -1,3 +1,9 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Định nghĩa kiểu hiển thị cho thanh toán · cấu hình với nhóm bộ chọn như «.ps-page», «.ps-drawer-form», «.ps-modal», «.ps-header».
+ * Được tham chiếu từ «ReceivingAccountsSection.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * payment-settings.css · F00739 · docs/modules/M02.md.
+ */
 /* Tài khoản nhận tiền hóa đơn */
 .ps-page,
 .ps-drawer-form,

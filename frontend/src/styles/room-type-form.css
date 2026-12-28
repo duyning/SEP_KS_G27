@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho phòng · loại với nhóm bộ chọn như «.portal-modal», «.rtc-dialog», «.rtc-s2-workspace», «.rtc-s2-summary».
+ * Được tham chiếu từ «RoomTypeCreateModal.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * room-type-form.css · F00769 · docs/modules/M05.md.
+ */
 .portal-modal.rt-create-modal.rtc-dialog {
   --rtc-text: #0f172a;
   --rtc-muted: #64748b;

@@ -1,8 +1,21 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-service-feedback.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «main», «details», «complaintDetail».
+ * check-service-feedback.cjs · F00116 · docs/modules/M04.md.
+ */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «window === window.top && location.origin === origin», «/\/images\/\d+$/.test(p)», «['/api/community/events', '/api/viewings/updates'].includes(p)».
+ * Điểm gọi chính gồm «chromium.launch», «path.resolve», «fs.mkdirSync», «browser.newPage», «page.on», «errors.push».
+ * Các lời gọi cập nhật gồm «setInputFiles».
+ * Xử lý lỗi qua «Error», «error», «throw».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function main() {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   const output = path.resolve(__dirname, '../../target/service-feedback-browser'); fs.mkdirSync(output, { recursive: true });
@@ -17,7 +30,18 @@ async function main() {
   let reviews = [{ ratingId: 1, authorId: 10, authorName: 'Trần Bảo Ngọc', stars: 5, content: 'Đến đúng giờ, phòng được dọn rất sạch và gọn gàng.', createdAt: '2026-11-18T01:00:00Z', imageUrls: [], reply: null }];
   let complaint = null; let history = []; let writes = [];
   let removeAttempts = 0;
+  /*
+   * Điểm gọi chính gồm «split», «toString», «req.postDataBuffer».
+   * Nhận «req» từ bên gọi.
+   * Điểm gọi trong mã gồm «main».
+   * H00302 được tham chiếu từ main.
+   */
   const details = req => JSON.parse(req.postDataBuffer().toString().split('Content-Type: application/json\r\n\r\n')[1].split('\r\n')[0]);
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «actor === 'staff'».
+   * Điểm gọi trong mã gồm «main».
+   * H00303 được tham chiếu từ main.
+   */
   const complaintDetail = () => ({ complaint, imageUrls: ['/api/service-complaints/1/images/0'], history,
     reporterName: actor === 'staff' ? users.customer.fullName : null, canReview: actor === 'staff' && complaint.status === 'PENDING', canExplain: actor === 'owner' && complaint.responseRequested === true });
   await page.addInitScript(origin => {

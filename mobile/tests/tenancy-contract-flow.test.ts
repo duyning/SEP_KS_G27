@@ -1,3 +1,9 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Kiểm thử.
+ * Bao phủ các hành vi của đợt thuê · hợp đồng qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «compile», «getApiBase», «requestJson», «require».
+ * tenancy-contract-flow.test.ts · F01236 · docs/modules/M03.md.
+ */
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,6 +13,10 @@ import { runInNewContext } from 'node:vm';
 
 const ts = createRequire(import.meta.url)('typescript');
 
+/*
+ * Điểm gọi chính gồm «runInNewContext», «ts.transpileModule», «readFileSync».
+ * Nhận «file: string», «bindings: Record<string, unknown>» từ bên gọi.
+ */
 function compile(file: string, bindings: Record<string, unknown>) {
   const module = { exports: {} };
   runInNewContext(
@@ -23,28 +33,53 @@ function compile(file: string, bindings: Record<string, unknown>) {
 }
 
 const accommodationsStub = {
+  /* Đọc hoặc tra cứu «getApiBase» trong phạm vi đợt thuê · hợp đồng. */
   getApiBase: () => 'https://api.hlrcs.example',
+  /*
+   * Xử lý «requestJson» trong phạm vi đợt thuê · hợp đồng.
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   */
   requestJson: async () => ({ response: { ok: false, status: 500 }, result: null }),
 };
 
 const hostMod = compile('../src/services/host.ts', {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «name === './accommodations'».
+   * Nhận «name: string» từ bên gọi.
+   */
   require: (name: string) => (name === './accommodations' ? accommodationsStub : {}),
 }) as typeof import('../src/services/host');
 
 const roomTypesMod = compile('../src/services/host-room-types.ts', {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «name === './host'».
+   * Nhận «name: string» từ bên gọi.
+   */
   require: (name: string) => (name === './host' ? hostMod : {}),
 }) as typeof import('../src/services/host-room-types');
 
 const contractsMod = compile('../src/services/rental-contracts.ts', {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «name === './accommodations'», «name === './host'».
+   * Nhận «name: string» từ bên gọi.
+   */
   require: (name: string) =>
     name === './accommodations' ? accommodationsStub : name === './host' ? hostMod : {},
 }) as typeof import('../src/services/rental-contracts');
 
 const tenancyMod = compile('../src/services/room-tenancy.ts', {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «name === './host'».
+   * Nhận «name: string» từ bên gọi.
+   */
   require: (name: string) => (name === './host' ? hostMod : {}),
 }) as typeof import('../src/services/room-tenancy');
 
 const wizardMod = compile('../src/services/contract-wizard.ts', {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «name === './host'», «name === './host-room-types'», «name === './rental-contracts'».
+   * Nhận «name: string» từ bên gọi.
+   */
   require: (name: string) => {
     if (name === './host') return hostMod;
     if (name === './host-room-types') return roomTypesMod;

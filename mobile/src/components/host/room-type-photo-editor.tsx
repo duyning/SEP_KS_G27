@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý phòng · loại.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «room-type-editor-sheets.tsx», «motion.ts», «accommodations.ts», «host-room-type-editor.ts», «registration-upload.ts».
+ * Được tham chiếu từ «room-type.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «GridPhotoTile», «RoomTypePhotoEditor», «summary», «tiles», «previewItems», «validateAndProcessPicked», «handleRetryNewPhoto».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * room-type-photo-editor.tsx · F01080 · docs/modules/M05.md.
+ */
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -29,6 +38,7 @@ import {
   type EditorPreviewPhotoItem,
 } from './room-type-editor-sheets';
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 interface GridPhotoTile {
   key: string;
   kind: 'existing' | 'new';
@@ -41,6 +51,13 @@ interface GridPhotoTile {
   fileName?: string;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «roomTypeId», «gridWidth > 0», «picking».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [draft]», «useMemo [roomTypeId, summary]», «useMemo [tiles]».
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useState», «activeRoomTypePhotos», «getApiBase», «list.push», «summary.newPhotos.forEach».
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomTypePhotoEditor({
   roomTypeId,
   draft,
@@ -65,14 +82,26 @@ export function RoomTypePhotoEditor({
   ) => void;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Trạng thái «gridWidth» được cập nhật qua «setGridWidth». */
   const [gridWidth, setGridWidth] = useState(0);
+  /* Trạng thái «picking» được cập nhật qua «setPicking». K04669 · Nơi đặt lại gồm validateAndProcessPicked. */
   const [picking, setPicking] = useState(false);
+  /* Trạng thái «localNotice» được cập nhật qua «setLocalNotice». K04670 · Nơi đặt lại gồm validateAndProcessPicked, handleRetryNewPhoto, pickFromLibrary. */
   const [localNotice, setLocalNotice] = useState<string | null>(null);
+  /* Trạng thái «viewerIndex» được cập nhật qua «setViewerIndex». */
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  /* Trạng thái «menuTile» được cập nhật qua «setMenuTile». */
   const [menuTile, setMenuTile] = useState<GridPhotoTile | null>(null);
 
+  /* Tính lại «summary» khi phụ thuộc thay đổi, gồm «draft». */
+  /* Điểm gọi chính gồm «activeRoomTypePhotos». */
   const summary = useMemo(() => activeRoomTypePhotos(draft), [draft]);
 
+  /* Tính lại «tiles» khi phụ thuộc thay đổi, gồm «roomTypeId», «summary». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «roomTypeId».
+   * Điểm gọi chính gồm «getApiBase», «list.push», «summary.newPhotos.forEach».
+   */
   const tiles = useMemo<GridPhotoTile[]>(() => {
     const base = getApiBase();
     const list: GridPhotoTile[] = [];
@@ -113,6 +142,8 @@ export function RoomTypePhotoEditor({
     return list;
   }, [roomTypeId, summary]);
 
+  /* Tính lại «previewItems» khi phụ thuộc thay đổi, gồm «tiles». */
+  /* Điểm gọi chính gồm «tiles.map». */
   const previewItems = useMemo<EditorPreviewPhotoItem[]>(
     () =>
       tiles.map(t => ({
@@ -127,6 +158,16 @@ export function RoomTypePhotoEditor({
     [tiles]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!assets.length», «replaceTarget», «!replaceTarget && assets.length > maxToAdd».
+   * Nhận «assets: ImagePicker.ImagePickerAsset[]», «replaceTarget?: GridPhotoTile» từ bên gọi.
+   * Điểm gọi chính gồm «assets.slice», «warnings.push», «batch.map», «Date.now», «slice», «toString».
+   * Các lời gọi cập nhật gồm «setPicking», «setLocalNotice».
+   * Xử lý lỗi qua «err».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * Điểm gọi trong mã gồm «pickFromLibrary», «takePhoto».
+   * H04706 được tham chiếu từ pickFromLibrary, takePhoto.
+   */
   const validateAndProcessPicked = async (
     assets: ImagePicker.ImagePickerAsset[],
     replaceTarget?: GridPhotoTile
@@ -247,6 +288,14 @@ export function RoomTypePhotoEditor({
     setPicking(false);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «p.id === photo.id», «err instanceof Error».
+   * Nhận «photo: NewRoomTypePhoto» từ bên gọi.
+   * Điểm gọi chính gồm «onChangeImages», «prev.newPhotos.map», «checkRegistrationAsset».
+   * Các lời gọi cập nhật gồm «setLocalNotice».
+   * Xử lý lỗi qua «err».
+   * H04707 nhận thao tác từ E05521.
+   */
   const handleRetryNewPhoto = async (photo: NewRoomTypePhoto) => {
     onChangeImages(prev => ({
       existingImages: prev.existingImages,
@@ -295,6 +344,14 @@ export function RoomTypePhotoEditor({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «disabled || picking», «!replaceTarget && summary.remainingSlots <= 0», «!perm.granted».
+   * Nhận «replaceTarget?: GridPhotoTile» từ bên gọi.
+   * Điểm gọi chính gồm «ImagePicker.requestMediaLibraryPermissionsAsync», «ImagePicker.launchImageLibraryAsync», «validateAndProcessPicked».
+   * Các lời gọi cập nhật gồm «setLocalNotice».
+   * Xử lý lỗi qua «catch».
+   * H04708 nhận thao tác từ E05516, E05525, E05531.
+   */
   const pickFromLibrary = async (replaceTarget?: GridPhotoTile) => {
     if (disabled || picking) return;
     if (!replaceTarget && summary.remainingSlots <= 0) {
@@ -322,6 +379,14 @@ export function RoomTypePhotoEditor({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «disabled || picking», «!replaceTarget && summary.remainingSlots <= 0», «!perm.granted».
+   * Nhận «replaceTarget?: GridPhotoTile» từ bên gọi.
+   * Điểm gọi chính gồm «ImagePicker.requestCameraPermissionsAsync», «ImagePicker.launchCameraAsync», «validateAndProcessPicked».
+   * Các lời gọi cập nhật gồm «setLocalNotice».
+   * Xử lý lỗi qua «catch».
+   * H04709 nhận thao tác từ E05515, E05532.
+   */
   const takePhoto = async (replaceTarget?: GridPhotoTile) => {
     if (disabled || picking) return;
     if (!replaceTarget && summary.remainingSlots <= 0) {
@@ -347,6 +412,13 @@ export function RoomTypePhotoEditor({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «tile.kind === 'existing' && tile.existing», «img.imageId === tile.existing!.imageId», «tile.kind === 'new' && tile.added».
+   * Nhận «tile: GridPhotoTile» từ bên gọi.
+   * Điểm gọi chính gồm «triggerHaptic», «onChangeImages», «prev.existingImages.map», «prev.newPhotos.filter».
+   * Các lời gọi cập nhật gồm «setLocalNotice».
+   * H04710 nhận thao tác từ E05520, E05526, E05533.
+   */
   const handleRemoveTile = (tile: GridPhotoTile) => {
     triggerHaptic('selection');
     setLocalNotice(null);
@@ -368,6 +440,12 @@ export function RoomTypePhotoEditor({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «tile.kind !== 'new' || !tile.added || !tile.canMakeCover».
+   * Nhận «tile: GridPhotoTile» từ bên gọi.
+   * Điểm gọi chính gồm «triggerHaptic», «onChangeImages», «promoteNewPhotoToFront».
+   * H04711 nhận thao tác từ E05524, E05530.
+   */
   const handleMakeCoverTile = (tile: GridPhotoTile) => {
     if (tile.kind !== 'new' || !tile.added || !tile.canMakeCover) return;
     triggerHaptic('selection');
@@ -377,6 +455,12 @@ export function RoomTypePhotoEditor({
     }));
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «canRestore <= 0», «idsToRestore.has(img.imageId)».
+   * Điểm gọi chính gồm «map», «summary.markedRemoved.slice», «onChangeImages», «prev.existingImages.map», «idsToRestore.has».
+   * Các lời gọi cập nhật gồm «setLocalNotice».
+   * H04712 nhận thao tác từ E05522.
+   */
   const handleRestoreAllRemoved = () => {
     const canRestore = Math.min(summary.markedRemoved.length, summary.remainingSlots);
     if (canRestore <= 0) {
@@ -433,7 +517,7 @@ export function RoomTypePhotoEditor({
             s.pickBtn,
             (disabled || picking || summary.remainingSlots <= 0) && { opacity: 0.48 },
           ]}
-          onPress={() => {
+          /* khóa khi disabled || picking || summary.remainingSlots <= 0 · xét disabled || picking · cập nhật qua setLocalNotice. E05515 → H04709. */ onPress={() => {
             void takePhoto();
           }}
         >
@@ -450,7 +534,7 @@ export function RoomTypePhotoEditor({
             s.pickBtnPrimary,
             (disabled || picking || summary.remainingSlots <= 0) && { opacity: 0.48 },
           ]}
-          onPress={() => {
+          /* khóa khi disabled || picking || summary.remainingSlots <= 0 · xét disabled || picking · cập nhật qua setLocalNotice. E05516 → H04708. */ onPress={() => {
             void pickFromLibrary();
           }}
         >
@@ -468,7 +552,7 @@ export function RoomTypePhotoEditor({
       {/* 3-Column Photo Grid */}
       <View
         style={s.gridContainer}
-        onLayout={e => {
+        /* cập nhật qua setGridWidth. E05517. */ onLayout={e => {
           const w = Math.floor(e.nativeEvent.layout.width);
           if (w > 0 && w !== gridWidth) setGridWidth(w);
         }}
@@ -491,10 +575,10 @@ export function RoomTypePhotoEditor({
                 size={tileSize}
                 imageToken={imageToken}
                 disabled={disabled}
-                onPressPreview={() => setViewerIndex(idx)}
-                onPressMenu={() => setMenuTile(tile)}
-                onPressRemove={() => handleRemoveTile(tile)}
-                onRetryNew={
+                /* khóa khi disabled · hiển thị phụ thuộc nhánh của tiles.length === 0 · cập nhật qua setViewerIndex. E05518. Setter cục bộ, xem effect khi giá trị đổi. */ onPressPreview={() => setViewerIndex(idx)}
+                /* khóa khi disabled · hiển thị phụ thuộc nhánh của tiles.length === 0 · cập nhật qua setMenuTile. E05519. Setter cục bộ, xem effect khi giá trị đổi. */ onPressMenu={() => setMenuTile(tile)}
+                /* khóa khi disabled · hiển thị phụ thuộc nhánh của tiles.length === 0 · xét tile.kind === 'existing' && tile.existing · cập nhật qua setLocalNotice. E05520 → H04710. Tra nơi truyền E04268. */ onPressRemove={() => handleRemoveTile(tile)}
+                /* khóa khi disabled · hiển thị phụ thuộc nhánh của tiles.length === 0. E05521 → H04707. */ onRetryNew={
                   tile.added
                     ? () => {
                         void handleRetryNewPhoto(tile.added!);
@@ -523,7 +607,7 @@ export function RoomTypePhotoEditor({
             disabled={disabled}
             accessibilityLabel="Khôi phục ảnh đã đánh dấu xóa"
             style={s.restoreBtn}
-            onPress={handleRestoreAllRemoved}
+            /* khóa khi disabled · hiển thị phụ thuộc summary.markedRemoved.length > 0 · xét canRestore <= 0 · cập nhật qua setLocalNotice. E05522 → H04712. Tra nơi truyền E04268. */ onPress={handleRestoreAllRemoved}
           >
             <Feather name="rotate-ccw" size={13} color={c.primary} />
             <Text style={s.restoreBtnText}>Hoàn tác</Text>
@@ -553,16 +637,16 @@ export function RoomTypePhotoEditor({
           initialIndex={viewerIndex}
           imageToken={imageToken}
           disabled={disabled}
-          onClose={() => setViewerIndex(null)}
-          onMakeCover={item => {
+          /* khóa khi disabled · hiển thị phụ thuộc viewerIndex !== null · cập nhật qua setViewerIndex. E05523. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setViewerIndex(null)}
+          /* khóa khi disabled · hiển thị phụ thuộc viewerIndex !== null · xét tile.kind !== 'new' || !tile.added || !tile.canMakeCover. E05524 → H04711. Tra nơi truyền E04268. */ onMakeCover={item => {
             const tile = tiles.find(t => t.key === item.key);
             if (tile) handleMakeCoverTile(tile);
           }}
-          onReplace={item => {
+          /* khóa khi disabled · hiển thị phụ thuộc viewerIndex !== null · xét disabled || picking · cập nhật qua setLocalNotice. E05525 → H04708. */ onReplace={item => {
             const tile = tiles.find(t => t.key === item.key);
             if (tile) void pickFromLibrary(tile);
           }}
-          onRemove={item => {
+          /* khóa khi disabled · hiển thị phụ thuộc viewerIndex !== null · xét tile.kind === 'existing' && tile.existing · cập nhật qua setLocalNotice. E05526 → H04710. Tra nơi truyền E04268. */ onRemove={item => {
             const tile = tiles.find(t => t.key === item.key);
             if (tile) handleRemoveTile(tile);
           }}
@@ -574,10 +658,10 @@ export function RoomTypePhotoEditor({
         <Modal
           transparent
           animationType={reduced ? 'none' : 'fade'}
-          onRequestClose={() => setMenuTile(null)}
+          /* hiển thị phụ thuộc menuTile · cập nhật qua setMenuTile. E05527. Setter cục bộ, xem effect khi giá trị đổi. */ onRequestClose={() => setMenuTile(null)}
         >
           <View style={s.sheetBackdrop}>
-            <Pressable style={{ flex: 1 }} onPress={() => setMenuTile(null)} />
+            <Pressable style={{ flex: 1 }} /* hiển thị phụ thuộc menuTile · cập nhật qua setMenuTile. E05528. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setMenuTile(null)} />
             <SafeAreaView edges={['bottom', 'left', 'right']} style={s.photoMenuSheet}>
               <View style={s.sheetHandle} />
               <Text style={s.photoMenuTitle} numberOfLines={1}>
@@ -587,7 +671,7 @@ export function RoomTypePhotoEditor({
               <AnimatedPressable
                 scaleTo={0.99}
                 style={s.photoMenuRow}
-                onPress={() => {
+                /* hiển thị phụ thuộc menuTile · cập nhật qua setMenuTile, setViewerIndex. E05529. */ onPress={() => {
                   const idx = tiles.findIndex(t => t.key === menuTile.key);
                   setMenuTile(null);
                   if (idx >= 0) setViewerIndex(idx);
@@ -601,7 +685,7 @@ export function RoomTypePhotoEditor({
                 <AnimatedPressable
                   scaleTo={0.99}
                   style={s.photoMenuRow}
-                  onPress={() => {
+                  /* hiển thị phụ thuộc menuTile.canMakeCover · xét tile.kind !== 'new' || !tile.added || !tile.canMakeCover · cập nhật qua setMenuTile. E05530 → H04711. Tra nơi truyền E04268. */ onPress={() => {
                     const target = menuTile;
                     setMenuTile(null);
                     handleMakeCoverTile(target);
@@ -615,7 +699,7 @@ export function RoomTypePhotoEditor({
               <AnimatedPressable
                 scaleTo={0.99}
                 style={s.photoMenuRow}
-                onPress={() => {
+                /* hiển thị phụ thuộc menuTile · xét disabled || picking · cập nhật qua setMenuTile, setLocalNotice. E05531 → H04708. */ onPress={() => {
                   const target = menuTile;
                   setMenuTile(null);
                   void pickFromLibrary(target);
@@ -628,7 +712,7 @@ export function RoomTypePhotoEditor({
               <AnimatedPressable
                 scaleTo={0.99}
                 style={s.photoMenuRow}
-                onPress={() => {
+                /* hiển thị phụ thuộc menuTile · xét disabled || picking · cập nhật qua setMenuTile, setLocalNotice. E05532 → H04709. */ onPress={() => {
                   const target = menuTile;
                   setMenuTile(null);
                   void takePhoto(target);
@@ -641,7 +725,7 @@ export function RoomTypePhotoEditor({
               <AnimatedPressable
                 scaleTo={0.99}
                 style={[s.photoMenuRow, s.photoMenuRowDanger]}
-                onPress={() => {
+                /* hiển thị phụ thuộc menuTile · xét tile.kind === 'existing' && tile.existing · cập nhật qua setMenuTile, setLocalNotice. E05533 → H04710. Tra nơi truyền E04268. */ onPress={() => {
                   const target = menuTile;
                   setMenuTile(null);
                   handleRemoveTile(target);
@@ -664,6 +748,12 @@ export function RoomTypePhotoEditor({
 /* Individual 3-Col Thumbnail Tile                                             */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «tile.isCover», «isProcessing || isError», «isProcessing».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState».
+ * Trả về cây giao diện cho React render.
+ */
 function PhotoGridItem({
   tile,
   index,
@@ -685,7 +775,9 @@ function PhotoGridItem({
   onPressRemove: () => void;
   onRetryNew?: () => void;
 }) {
+  /* Trạng thái «imgFailed» được cập nhật qua «setImgFailed». */
   const [imgFailed, setImgFailed] = useState(false);
+  /* Trạng thái «attempt» được cập nhật qua «setAttempt». */
   const [attempt, setAttempt] = useState(0);
 
   const isProcessing = tile.kind === 'new' && tile.added?.status === 'loading';
@@ -697,7 +789,7 @@ function PhotoGridItem({
         scaleTo={0.98}
         accessibilityLabel={`Ảnh loại phòng ${index + 1}${tile.isCover ? ', ảnh đại diện' : ''}`}
         style={[s.tileFrame, { width: size, height: size }]}
-        onPress={isProcessing || isError ? undefined : onPressPreview}
+        /* onPress của AnimatedPressable chuyển tới isProcessing || isError ? undefined : onPressPreview. E05534. */ onPress={isProcessing || isError ? undefined : onPressPreview}
       >
         {isProcessing ? (
           <View style={s.tileOverlayState}>
@@ -711,7 +803,7 @@ function PhotoGridItem({
               <AnimatedPressable
                 accessibilityLabel="Thử lại xử lý ảnh"
                 style={s.retryMiniBtn}
-                onPress={onRetryNew}
+                /* hiển thị phụ thuộc onRetryNew. E05535. */ onPress={onRetryNew}
               >
                 <Text style={s.retryMiniText}>Thử lại</Text>
               </AnimatedPressable>
@@ -724,7 +816,7 @@ function PhotoGridItem({
               <AnimatedPressable
                 accessibilityLabel="Thử tải lại ảnh"
                 style={s.retryMiniBtn}
-                onPress={() => {
+                /* hiển thị phụ thuộc imgFailed · cập nhật qua setAttempt, setImgFailed. E05536. */ onPress={() => {
                   setAttempt(v => v + 1);
                   setImgFailed(false);
                 }}
@@ -744,7 +836,7 @@ function PhotoGridItem({
             contentFit="cover"
             cachePolicy={tile.requiresAuth ? 'none' : 'memory-disk'}
             style={s.tileImg}
-            onError={() => setImgFailed(true)}
+            /* hiển thị phụ thuộc nhánh của (tile.requiresAuth && !imageToken) || imgFailed · cập nhật qua setImgFailed. E05537. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setImgFailed(true)}
           />
         )}
 
@@ -764,7 +856,7 @@ function PhotoGridItem({
           disabled={disabled}
           accessibilityLabel={`Xóa ảnh ${index + 1}`}
           style={s.tileRemoveBtn}
-          onPress={onPressRemove}
+          /* khóa khi disabled. E05538. */ onPress={onPressRemove}
         >
           <Feather name="x" size={13} color="#FFFFFF" />
         </AnimatedPressable>
@@ -775,7 +867,7 @@ function PhotoGridItem({
             disabled={disabled}
             accessibilityLabel={`Tùy chọn cho ảnh ${index + 1}`}
             style={s.tileMenuBtn}
-            onPress={onPressMenu}
+            /* khóa khi disabled · hiển thị phụ thuộc !isProcessing && !isError. E05539. */ onPress={onPressMenu}
           >
             <Feather name="more-horizontal" size={13} color="#FFFFFF" />
           </AnimatedPressable>

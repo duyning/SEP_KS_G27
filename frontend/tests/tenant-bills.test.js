@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của người thuê qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «tenant-billing-helpers.js».
+ * Điểm đọc đầu tiên gồm «readSrc».
+ * tenant-bills.test.js · F00921 · docs/modules/M04.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,6 +20,10 @@ import {
 } from '../src/components/tenant-billing/tenant-billing-helpers.js';
 
 const root = path.resolve(import.meta.dirname, '..');
+/*
+ * Điểm gọi chính gồm «fs.readFileSync», «path.join».
+ * Nhận «rel» từ bên gọi.
+ */
 const readSrc = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
 test('tenant billing sorts overdue first, then upcoming due, then remaining unpaid', () => {

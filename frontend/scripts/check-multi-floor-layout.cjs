@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-multi-floor-layout.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «ok», «label», «button», «type», «review», «floor», «assign».
+ * check-multi-floor-layout.cjs · F00075 · docs/modules/M04.md.
+ */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -25,6 +31,10 @@ const setupPath = '/host/room-types?propertyId=4&layout=1';
     await page.route(base + '/api/**', async route => {
       const req = route.request();
       const resource = new URL(req.url()).pathname;
+      /*
+       * Điểm gọi chính gồm «route.fulfill».
+       * Nhận «data» từ bên gọi.
+       */
       const ok = data => route.fulfill({ json: { success: true, data } });
       if (resource === '/api/auth/me') return ok({ userId: 8, role: 'ROOM_HOST', fullName: 'Chủ trọ kiểm thử' });
       if (resource === '/api/host/room-types') return ok({ properties: [property], pendingRegistrationCount: 0,
@@ -52,16 +62,42 @@ const setupPath = '/host/room-types?propertyId=4&layout=1';
     });
 
     const setup = page.locator('.ml-page');
+    /*
+     * Điểm gọi chính gồm «page.getByLabel».
+     * Nhận «name» · tên từ bên gọi.
+     * Điểm gọi trong mã gồm «type», «floor», «assign».
+     * H00217 được tham chiếu từ type, floor.
+     */
     const label = name => page.getByLabel(name, { exact: true });
+    /*
+     * Điểm gọi chính gồm «page.getByRole».
+     * Nhận «name» · tên từ bên gọi.
+     * Điểm gọi trong mã gồm «review», «assign».
+     * H00218 được tham chiếu từ review, assign.
+     */
     const button = name => page.getByRole('button', { name, exact: true });
+    /*
+     * Điểm gọi chính gồm «label».
+     * Nhận «name» · tên từ bên gọi.
+     */
     const type = name => label('Loại phòng ' + name);
     const dialog = page.getByRole('dialog', { name: 'Kiểm tra trước khi lưu' });
+    /* Điểm gọi chính gồm «click», «button». */
     const review = () => button('Kiểm tra trước khi lưu').click();
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «await list.isVisible()».
+     * Nhận «name» · tên từ bên gọi.
+     * Điểm gọi chính gồm «label», «list.isVisible», «list.selectOption», «click», «page.getByRole».
+     */
     const floor = async name => {
       const list = label('Tầng đang xem');
       if (await list.isVisible()) await list.selectOption(name);
       else await page.getByRole('button', { name: new RegExp('^' + name + ' [0-9]+$') }).click();
     };
+    /*
+     * Điểm gọi chính gồm «selectOption», «label», «String», «click», «button».
+     * Nhận «group», «value» từ bên gọi.
+     */
     const assign = async (group, value) => {
       await label('Chọn nhanh').selectOption(group);
       await label('Loại phòng cần gán').selectOption(String(value));

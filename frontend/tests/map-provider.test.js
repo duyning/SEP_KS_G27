@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của bản đồ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «map-provider.js».
+ * map-provider.test.js · F00862 · docs/modules/M05.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { selectMapProvider, vietmapStyleUrl, vietmapSatelliteUrl, vietmapFailureMessage } from '../src/services/map-provider.js';

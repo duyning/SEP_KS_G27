@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-search.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «input», «visibleText», «open».
+ * check-search.cjs · F00944 · docs/modules/M04.md.
+ */
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const output = path.resolve(__dirname, '../.expo/search-review'); fs.mkdirSync(output, { recursive: true });
@@ -26,7 +32,12 @@ const rooms = Array.from({ length: 24 }, (_, index) => ({ roomTypeId: index + 1,
       return route.fulfill({json:{success:true,data:{items:[],total:0}},headers:{'access-control-allow-origin':'*'}});
     });
     await page.goto('http://127.0.0.1:8092/explore');
+    /* Điểm gọi chính gồm «filter», «page.getByLabel». */
     const input = () => page.getByLabel('Ô tìm kiếm phòng trọ',{exact:true}).filter({visible:true});
+    /*
+     * Điểm gọi chính gồm «filter», «page.getByText».
+     * Nhận «text» từ bên gọi.
+     */
     const visibleText = text => page.getByText(text,{exact:true}).filter({visible:true});
     await visibleText('24 loại phòng phù hợp').waitFor({timeout:120000});
     assert.equal(await page.getByRole('tab',{name:'Tìm phòng',exact:true}).getAttribute('aria-selected'),'true');
@@ -35,6 +46,10 @@ const rooms = Array.from({ length: 24 }, (_, index) => ({ roomTypeId: index + 1,
     await input().fill('An Khang'); await page.waitForTimeout(500); await visibleText('24 loại phòng phù hợp').waitFor();
     await input().fill('chậm'); await page.waitForTimeout(450); await input().fill('Khép kín'); await page.waitForTimeout(1800); await visibleText('24 loại phòng phù hợp').waitFor();
     await page.getByRole('button',{name:'Xóa tìm kiếm',exact:true}).click(); await page.waitForTimeout(450);
+    /*
+     * Điểm gọi chính gồm «click», «page.getByRole».
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     const open = async()=>page.getByRole('button',{name:'Mở bộ lọc tìm kiếm',exact:true}).click();
     await open(); for(const width of [320,430]){await page.setViewportSize({width,height:844}); await page.waitForTimeout(350); await page.screenshot({path:path.join(output,'sheet-'+width+'.png')}); const footer=await page.getByRole('button',{name:'Xem kết quả',exact:true}).boundingBox(); assert.ok(footer&&footer.y+footer.height<=844); } await page.getByRole('button',{name:'Dưới 1,5 triệu',exact:true}).click(); await page.getByRole('button',{name:'Đóng',exact:true}).click(); assert.equal(calls.at(-1).price,undefined);
     await open(); await page.getByRole('button',{name:'Dưới 1,5 triệu',exact:true}).click(); await page.getByRole('button',{name:'Xem kết quả',exact:true}).click(); await visibleText('Không tìm thấy phòng phù hợp').waitFor(); assert.equal(calls.at(-1).price,'under-15');

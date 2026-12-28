@@ -1,3 +1,9 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ · tổng quan với nhóm bộ chọn như «.hd-start-page», «.hd-start-heading», «.hd-start-refresh», «.hd-start».
+ * Được tham chiếu từ «main.jsx», «HostDashboardPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-dashboard.css · F00687 · docs/modules/M07.md.
+ */
 /* Empty dashboard: onboarding and pending applications, scoped to this view. */
 .hd-start-page { --hd-ink:#142b35; --hd-muted:#526573; --hd-action:#0f766e; --hd-line:#dce7e9; max-width:1280px; margin:auto; }
 .hd-start-heading { display:flex; justify-content:space-between; align-items:center; gap:24px; margin-bottom:28px; }

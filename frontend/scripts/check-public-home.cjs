@@ -1,8 +1,26 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-public-home.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «main», «chooseLocation», «checkQuickFilter».
+ * check-public-home.cjs · F00096 · docs/modules/M04.md.
+ */
 const assert=require('node:assert/strict');const path=require('node:path');const os=require('node:os');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const baseUrl=process.env.HOME_TEST_URL||'http://127.0.0.1:5173';
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «i%2», «i===7», «url.pathname==='/api/auth/me'».
+ * Điểm gọi chính gồm «chromium.launch», «browser.newPage», «page.on», «errors.push», «page.route», «url».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function main(){const browser=await chromium.launch({channel:'msedge',headless:true});try{
  const page=await browser.newPage({viewport:{width:1536,height:1000}});const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ /*
+  * Các điều kiện ảnh hưởng đến kết quả gồm «value==='all'».
+  * Nhận «value» từ bên gọi.
+  * Điểm gọi chính gồm «click», «page.locator», «page.getByRole».
+  * Điểm gọi trong mã gồm «main».
+  * H00259 được tham chiếu từ main.
+  */
  const chooseLocation=async value=>{await page.locator('#filterLocation').click();await page.getByRole('option',{name:value==='all'?'Tất cả khu vực Hòa Lạc':'Tân Xã (Gần ĐH FPT)',exact:true}).click();};
  let mode='data';const listings=Array.from({length:8},(_,i)=>({propertyId:i+1,name:`Nhà trọ kiểm tra ${i+1}`,address:i%2?'Số 8, Bình Yên':'Số 12, Tân Xã',commune:i%2?'Bình Yên':'Tân Xã',propertyType:'Chung cư mini',description:'Mô tả đã lưu của nhà trọ',photos:[],amenities:['wifi'],rules:['quietHours'],minPrice:i%2?3200000:2200000,totalRooms:3,vacantRooms:i===7?0:2,roomTypes:[{roomTypeId:i+1,name:'Studio đã lưu',price:i%2?3200000:2200000,area:25,capacity:2,electricityPrice:3500,waterPrice:30000,amenities:i%2?['balcony']:['airConditioner'],totalRooms:3,vacantRooms:2}]}));
  await page.route(`${baseUrl}/api/**`,async route=>{const url=new URL(route.request().url());assert.equal(route.request().method(),'GET');if(url.pathname==='/api/auth/me')return route.fulfill({status:401,json:{success:false}});
@@ -17,6 +35,13 @@ async function main(){const browser=await chromium.launch({channel:'msedge',head
  const cards=page.locator('.room-card');
  await cards.first().waitFor();
  const resultsHeading=page.locator('#home-results-heading');
+ /*
+  * Điểm gọi chính gồm «click», «page.getByRole», «assert.deepEqual», «cards.evaluateAll», «nodes.map», «Number».
+  * Nhận «name» · tên, «ids» từ bên gọi.
+  * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+  * Điểm gọi trong mã gồm «main».
+  * H00260 được tham chiếu từ main.
+  */
  const checkQuickFilter=async(name,ids)=>{
    await page.getByRole('button',{name,exact:true}).click();
    assert.deepEqual(await cards.evaluateAll(nodes=>nodes.map(node=>Number(node.dataset.propertyId))),ids);

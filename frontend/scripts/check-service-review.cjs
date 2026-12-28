@@ -1,8 +1,20 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-service-review.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «main», «open».
+ * check-service-review.cjs · F00120 · docs/modules/M04.md.
+ */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «window === window.top && location.origin === origin», «['/api/viewings/updates', '/api/community/events'].includes(url)», «url.endsWith('/image')».
+ * Điểm gọi chính gồm «chromium.launch», «path.resolve», «fs.mkdirSync», «browser.newPage», «page.on», «errors.push».
+ * Xử lý lỗi qua «Error».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function main() {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   const base = process.env.FRONTEND_URL || 'http://127.0.0.1:5187';
@@ -48,6 +60,12 @@ async function main() {
       else throw new Error('Unexpected mocked API: ' + url);
       await route.fulfill({ status: 200, json: { success: true, data } });
     });
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «row.operation === 'DELETE'».
+     * Điểm gọi chính gồm «page.goto», «waitFor», «page.getByRole».
+     * Điểm gọi trong mã gồm «main».
+     * H00309 được tham chiếu từ main.
+     */
     const open = async () => {
       await page.goto(base + '/staff/service-applications?id=12');
       const heading = row.operation === 'DELETE' ? 'Duyệt yêu cầu xóa' : 'Quyết định xét duyệt';

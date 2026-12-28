@@ -1,3 +1,9 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ với nhóm bộ chọn như «.portal-app», «.hmsg-page», «.hmsg-subbar», «.hmsg-subbar-left».
+ * Được tham chiếu từ «HostMessagesPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-messages.css · F00691 · docs/modules/M13.md.
+ */
 /* ============================================================================
  * NestHub Room Host Portal — Host Messaging Center V2 (/host/messages)
  * Modern SaaS Messaging Dashboard (Messenger / Slack / Linear inspired)

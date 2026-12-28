@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Màn hình hoặc route cho vận hành · chủ trọ · đăng ký.
+ * Phụ thuộc nội bộ gồm «PortalUI.jsx», «MotionUI.jsx», «StaffHostDetailTemplate.jsx», «StaffHostModalTemplate.jsx», «StaffHostShell.jsx», «staff-host-applications.js».
+ * Được tham chiếu từ «PortalScreens.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «supplementNote», «DecisionDialog», «StaffHostRegistrationDetailPage», «copyText», «renderCopyButton», «openModal», «onClick».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * StaffHostRegistrationDetailPage.jsx · F00527 · docs/modules/M04.md. Mở qua /staff/host-registrations/detail, /admin/host-registrations/detail. STAFF, ADMIN, ADMIN. Các thao tác có thể đi qua A00105.
+ */
 import { MotionButton, AnimatePresence, MotionDialog } from '../../components/motion/MotionUI.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
@@ -16,12 +25,23 @@ const fields = [
  ['accEmail','Email tài khoản','Liên hệ hỗ trợ nếu cần cập nhật email.']
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «commonNote.trim()».
+ * Nhận «selected», «commonNote» từ bên gọi.
+ * Điểm gọi chính gồm «join», «concat», «map», «fields.find», «selected.key.trim», «commonNote.trim».
+ * Điểm gọi trong mã gồm «StaffHostRegistrationDetailPage», «submit».
+ * H02540 được tham chiếu từ StaffHostRegistrationDetailPage, submit.
+ */
 const supplementNote = (selected, commonNote) =>
   Object.keys(selected)
     .map((key) => `${fields.find(([id]) => id === key)[1]}: ${selected[key].trim()}`)
     .concat(commonNote.trim() ? [`Ghi chú chung: ${commonNote.trim()}`] : [])
     .join('\n\n');
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ children, modal, busy, onClose }» từ bên gọi.
+ */
 function DecisionDialog({ children, modal, busy, onClose }) {
   return (
     <MotionDialog
@@ -32,7 +52,8 @@ function DecisionDialog({ children, modal, busy, onClose }) {
         reject: 'modalRejectTitle',
         supplement: 'modalReqChangesTitle'
       }[modal]}
-      onCancel={(event) => {
+      /* onCancel của MotionDialog chuyển tới event.preventDefault, onClose. E03546. */ onCancel={(event) => {
+        /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
         event.preventDefault();
         if (!busy) onClose();
       }}
@@ -42,8 +63,16 @@ function DecisionDialog({ children, modal, busy, onClose }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ», «!Number.isSafeInteger(id) || id < 1», «!controller.signal.aborted».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [id, revision]».
+ * Điểm gọi chính gồm «useLocation», «useRef», «location.state.hostRegistrationSearch.startsWith», «useSearchParams», «Number», «params.get».
+ * Các lời gọi cập nhật gồm «setLoading», «setError», «setStale», «setData».
+ * Trả về cây giao diện cho React render.
+ */
 export default function StaffHostRegistrationDetailPage() {
   const location = useLocation();
+  /* Giữ «pendingRequest» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const pendingRequest = useRef(false);
   const backQuery =
     typeof location.state?.hostRegistrationSearch === 'string' && location.state.hostRegistrationSearch.startsWith('?')
@@ -53,23 +82,35 @@ export default function StaffHostRegistrationDetailPage() {
   const id = Number(params.get('id'));
   const notify = useToast();
 
+  /* Trạng thái «data» được cập nhật qua «setData» trong «StaffHostRegistrationDetailPage». K03188 · Nơi đặt lại gồm submit. */
   const [data, setData] = useState(null);
+  /* Trạng thái «loading» được cập nhật qua «setLoading» trong «StaffHostRegistrationDetailPage». K03189 · Ban đầu true. true là đang chờ dữ liệu, false là đã ra khỏi trạng thái chờ. */
   const [loading, setLoading] = useState(true);
+  /* Trạng thái «error» được cập nhật qua «setError» trong «StaffHostRegistrationDetailPage». */
   const [error, setError] = useState('');
+  /* Trạng thái «revision» được cập nhật qua «setRevision». K03191 · Nơi đặt lại gồm submit. */
   const [revision, setRevision] = useState(0);
+  /* Trạng thái «modal» được cập nhật qua «setModal». K03192 · Nơi đặt lại gồm openModal, submit, modalClick. */
   const [modal, setModal] = useState(null);
+  /* Trạng thái «values» được cập nhật qua «setValues». K03193 · Nơi đặt lại gồm openModal, onChange. */
   const [values, setValues] = useState({
     approveNote: '',
     rejectReason: '',
     commonNote: '',
     allowResubmit: true
   });
+  /* Trạng thái «selected» được cập nhật qua «setSelected». K03194 · Nơi đặt lại gồm openModal. */
   const [selected, setSelected] = useState({});
+  /* Trạng thái «modalError» được cập nhật qua «setModalError». K03195 · Nơi đặt lại gồm openModal, submit, onChange. */
   const [modalError, setModalError] = useState('');
+  /* Trạng thái «busy» được cập nhật qua «setBusy». K03196 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm submit. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «stale» được cập nhật qua «setStale» trong «StaffHostRegistrationDetailPage». K03197 · Nơi đặt lại gồm submit. */
   const [stale, setStale] = useState(false);
+  /* Trạng thái «copiedKey» được cập nhật qua «setCopiedKey». K03198 · Nơi đặt lại gồm copyText. */
   const [copiedKey, setCopiedKey] = useState('');
 
+  /* Hiệu ứng liên quan đến «setLoading», «setError», «setStale» khi phụ thuộc thay đổi, gồm «id», «revision». Hàm trả về phụ trách dọn dẹp. K03199 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
@@ -94,6 +135,14 @@ export default function StaffHostRegistrationDetailPage() {
     return () => controller.abort();
   }, [id, revision]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!value», «current === key».
+   * Nhận «key», «value», «label» từ bên gọi.
+   * Điểm gọi chính gồm «navigator.clipboard.writeText», «notify».
+   * Các lời gọi cập nhật gồm «setCopiedKey», «setTimeout».
+   * Xử lý lỗi qua «catch».
+   * H02543 nhận thao tác từ E03547.
+   */
   async function copyText(key, value, label) {
     if (!value) return;
     try {
@@ -106,6 +155,11 @@ export default function StaffHostRegistrationDetailPage() {
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «isCopied».
+   * Nhận «key», «value», «label» từ bên gọi.
+   * Trả về cây giao diện cho React render.
+   */
   function renderCopyButton(key, value, label) {
     const isCopied = copiedKey === key;
     return (
@@ -114,7 +168,8 @@ export default function StaffHostRegistrationDetailPage() {
         className={`shr-copy-btn ${isCopied ? 'is-copied' : ''}`}
         title={`Sao chép ${label}`}
         aria-label={`Sao chép ${label}`}
-        onClick={(event) => {
+        /* xét !value · cập nhật qua setCopiedKey, setTimeout. E03547 → H02543. */ onClick={(event) => {
+          /* Chặn sự kiện lan lên phần tử cha để tránh chạy thêm thao tác của vùng bao ngoài. */
           event.stopPropagation();
           copyText(key, value, label);
         }}
@@ -130,7 +185,7 @@ export default function StaffHostRegistrationDetailPage() {
         <section className="staff-content">
           <StateView kind={loading ? 'loading' : 'error'} message={error}>
             {!loading && (
-              <MotionButton className="p-button" onClick={() => setRevision((value) => value + 1)}>
+              <MotionButton className="p-button" /* «Thử lại» · hiển thị phụ thuộc !loading · cập nhật qua setRevision. E03548. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setRevision((value) => value + 1)}>
                 Thử lại
               </MotionButton>
             )}
@@ -142,6 +197,13 @@ export default function StaffHostRegistrationDetailPage() {
 
   const a = data.application;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «a.status !== 'PENDING_REVIEW' || busy».
+   * Nhận «kind» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setValues», «setSelected», «setModalError», «setModal».
+   * Điểm gọi trong mã gồm «onClick».
+   * H02545 được tham chiếu từ onClick.
+   */
   function openModal(kind) {
     if (a.status !== 'PENDING_REVIEW' || busy) return;
     setValues({ approveNote: '', rejectReason: '', commonNote: '', allowResubmit: true });
@@ -150,6 +212,11 @@ export default function StaffHostRegistrationDetailPage() {
     setModal(kind);
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «target.closest('#btnTriggerApprove')», «target.closest('#btnTriggerReject')», «target.closest('#btnTriggerRequestChanges')».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «target.closest», «openModal».
+   */
   const onClick = (event) => {
     const target = event.target;
     if (target.closest('#btnTriggerApprove')) openModal('approve');
@@ -157,6 +224,14 @@ export default function StaffHostRegistrationDetailPage() {
     if (target.closest('#btnTriggerRequestChanges')) openModal('supplement');
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy || pendingRequest.current», «modal === 'approve'», «modal === 'reject'».
+   * Điểm gọi chính gồm «values.approveNote.trim», «values.rejectReason.trim», «requestedFields.some», «selected.key.trim», «supplementNote», «staffHostApi.review».
+   * Các lời gọi cập nhật gồm «setModalError», «setBusy», «setData», «setModal», «setRevision», «setStale».
+   * Xử lý lỗi qua «err».
+   * Điểm gọi trong mã gồm «modalClick».
+   * H02547 được tham chiếu từ modalClick.
+   */
   async function submit() {
     if (busy || pendingRequest.current) return;
     let note = '';
@@ -222,11 +297,24 @@ export default function StaffHostRegistrationDetailPage() {
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «event.target.closest('.btn-close-modal,.btn-modal-secondary') && !busy», «event.target.closest('#btnConfirmApprove,#btnConfirmReject,#btnConfirmReqChanges')».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «event.target.closest», «submit».
+   * Các lời gọi cập nhật gồm «setModal».
+   * H02548 nhận thao tác từ E03553.
+   */
   function modalClick(event) {
     if (event.target.closest('.btn-close-modal,.btn-modal-secondary') && !busy) setModal(null);
     if (event.target.closest('#btnConfirmApprove,#btnConfirmReject,#btnConfirmReqChanges')) submit();
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!name», «type === 'checkbox'».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Các lời gọi cập nhật gồm «setValues», «setModalError».
+   * H02549 nhận thao tác từ E03554.
+   */
   function onChange(event) {
     const { name, value, type, checked } = event.target;
     if (!name) return;
@@ -234,6 +322,12 @@ export default function StaffHostRegistrationDetailPage() {
     setModalError('');
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «key==='identityImage'», «a.hasIdentityImage».
+   * Nhận «key» từ bên gọi.
+   * Điểm gọi trong mã gồm «StaffHostRegistrationDetailPage».
+   * H02550 được tham chiếu từ StaffHostRegistrationDetailPage.
+   */
   const currentValue=key=>key==='identityImage'?(a.hasIdentityImage?'Đã có ảnh mặt trước':'Chưa có ảnh định danh'):a[{accPhone:'userPhone',accFullName:'userName',accEmail:'userEmail'}[key]||key]||'Chưa cung cấp';
 
   const checklist = (
@@ -255,7 +349,7 @@ export default function StaffHostRegistrationDetailPage() {
                     type="checkbox"
                     checked={Object.hasOwn(selected, key)}
                     disabled={busy || key === 'accEmail'}
-                    onChange={(event) => {
+                    /* khóa khi busy || key === 'accEmail' · cập nhật qua setSelected, setModalError. E03549. */ onChange={(event) => {
                       const checked = event.target.checked;
                       setSelected((previous) => {
                         const next = { ...previous };
@@ -285,7 +379,7 @@ export default function StaffHostRegistrationDetailPage() {
                       value={selected[key]}
                       maxLength={600}
                       disabled={busy}
-                      onChange={(event) => {
+                      /* khóa khi busy · hiển thị phụ thuộc Object.hasOwn(selected, key) · cập nhật qua setSelected, setModalError. E03550. */ onChange={(event) => {
                         const value = event.target.value;
                         setSelected((previous) => ({ ...previous, [key]: value }));
                         setModalError('');
@@ -356,7 +450,7 @@ export default function StaffHostRegistrationDetailPage() {
         <p className="hr-stale" role="alert">
           Hồ sơ đã được nhân viên khác xử lý hoặc vừa thay đổi trạng thái.{' '}
           <MotionButton
-            onClick={() => {
+            /* «Tải lại dữ liệu» · hiển thị phụ thuộc stale · cập nhật qua setModal, setRevision. E03551. */ onClick={() => {
               setModal(null);
               setRevision((value) => value + 1);
             }}
@@ -367,15 +461,15 @@ export default function StaffHostRegistrationDetailPage() {
       )}
       <AnimatePresence>
         {modal && (
-          <DecisionDialog {...{ modal, busy }} onClose={() => setModal(null)}>
+          <DecisionDialog {...{ modal, busy }} /* hiển thị phụ thuộc modal · cập nhật qua setModal. E03552. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setModal(null)}>
             <StaffHostModalTemplate
               {...{ modal, values, busy, checklist }}
               application={a}
               selectedCount={Object.keys(selected).length}
               error={modalError}
               totalCharacters={supplementNote(selected, values.commonNote).length}
-              onClick={modalClick}
-              onChange={onChange}
+              /* hiển thị phụ thuộc modal · xét event.target.closest('.btn-close-modal,.btn-modal-secondary') && !busy · cập nhật qua setModal. E03553 → H02548. Đích có thể có A00105. */ onClick={modalClick}
+              /* hiển thị phụ thuộc modal · xét !name · cập nhật qua setValues, setModalError. E03554 → H02549. */ onChange={onChange}
             />
           </DecisionDialog>
         )}

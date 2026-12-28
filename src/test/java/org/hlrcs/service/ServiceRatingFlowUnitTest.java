@@ -1,3 +1,10 @@
+/*
+ * Module Dịch vụ và xét duyệt · Kiểm thử.
+ * Bao phủ các hành vi của dịch vụ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «AppException.java», «BadRequestException.java», «RealtimeDeliveryTests.java».
+ * Điểm đọc đầu tiên gồm «ServiceRatingFlowUnitTest», «Scenario», «toString», «scenarios», «str», «flag», «value».
+ * ServiceRatingFlowUnitTest.java · F01989 · docs/modules/M12.md.
+ */
 package org.hlrcs.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -23,13 +30,23 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+/* Kiểm thử các trường hợp của dịch vụ. */
 /** Direct service invocation only: no Spring context, controller, HTTP, database or transaction proxy.
  * UTC IDs map one-to-one to service-rating-unit-cases.json and the workbook columns.
  */
 class ServiceRatingFlowUnitTest {
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Scenario». */
     record Scenario(JsonNode data) {
+        /*
+         * Thao tác chính đi qua «data.path».
+         * Trả về «String».
+         */
         @Override public String toString() { return data.path("id").asText() + " " + data.path("op").asText() + " " + data.path("label").asText(); }
     }
+    /*
+     * Thao tác chính đi qua «ServiceRatingFlowUnitTest.class.getResourceAsStream», «result.add», «result.stream».
+     * Trả về «Stream<Scenario>».
+     */
     static Stream<Scenario> scenarios() throws IOException {
         try (var in = ServiceRatingFlowUnitTest.class.getResourceAsStream("/service-rating-unit-cases.json")) {
             var result = new ArrayList<Scenario>();
@@ -37,9 +54,33 @@ class ServiceRatingFlowUnitTest {
             return result.stream();
         }
     }
+    /*
+     * Thao tác chính đi qua «n.path».
+     * Đầu vào gồm «n» (JsonNode), «key» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «ServiceRatingFlowUnitTest.value», «ServiceRatingFlowUnitTest.files», «ServiceRatingFlowUnitTest.execute».
+     */
     static String str(JsonNode n, String key) { return n.path(key).isNull() ? null : n.path(key).asText(); }
+    /*
+     * Thao tác chính đi qua «n.has», «n.get».
+     * Đầu vào gồm «n» (JsonNode), «key» (String), «fallback» (boolean).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «ServiceRatingFlowUnitTest.execute».
+     */
     static boolean flag(JsonNode n, String key, boolean fallback) { return n.has(key) ? n.get(key).asBoolean() : fallback; }
+    /*
+     * Thao tác chính đi qua «n.has», «str».
+     * Đầu vào gồm «n» (JsonNode), «key» (String), «fallback» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «ServiceRatingFlowUnitTest.execute».
+     */
     static String value(JsonNode n, String key, String fallback) { return n.has(key) ? str(n,key) : fallback; }
+    /*
+     * Thao tác chính đi qua «f.path», «System.arraycopy», «f.has», «f.get».
+     * Đầu vào gồm «f» (JsonNode).
+     * Trả về «byte[]» với các giá trị trực tiếp như «result».
+     * Điểm gọi trong mã gồm «ServiceRatingFlowUnitTest.files».
+     */
     static byte[] bytes(JsonNode f) {
         byte[] result = new byte[f.path("size").asInt()];
         byte[] header = switch (f.path("signature").asText()) {
@@ -52,6 +93,13 @@ class ServiceRatingFlowUnitTest {
         if(f.has("corrupt")) result[f.get("corrupt").asInt()] ^= 1;
         return result;
     }
+    /*
+     * Thao tác chính đi qua «input.isNull», «mock», «when», «file.isEmpty», «f.path».
+     * Đầu vào gồm «input» (JsonNode).
+     * Trả về «List<MultipartFile>» với các giá trị trực tiếp như «null», «list».
+     * Điểm dừng trong thân hàm gồm «(input.isNull()) → trả về sớm».
+     * Điểm gọi trong mã gồm «ServiceRatingFlowUnitTest.execute».
+     */
     static List<MultipartFile> files(JsonNode input) throws IOException {
         if(input.isNull()) return null;
         var list = new ArrayList<MultipartFile>();
@@ -66,11 +114,21 @@ class ServiceRatingFlowUnitTest {
         }
         return list;
     }
+    /*
+     * Thao tác chính đi qua «SecurityContextHolder.clearContext», «mockStatic», «execute», «scenario.data».
+     * Đầu vào gồm «scenario» (Scenario).
+     */
     @ParameterizedTest(name="{0}") @MethodSource("scenarios")
     void serviceCase(Scenario scenario) throws Exception {
         SecurityContextHolder.clearContext();
         try (var helpers = mockStatic(ServiceFeedbackImages.class)) { execute(scenario.data(), helpers); } finally { SecurityContextHolder.clearContext(); }
     }
+    /*
+     * Thao tác chính đi qua «c.get», «pre.path», «mock», «User.builder», «ServiceRegistration.builder».
+     * Đầu vào gồm «c» (JsonNode), «helpers» (org.mockito.MockedStatic<ServiceFeedbackImages>).
+     * Có nhánh phát sinh «AssertionError».
+     * Điểm gọi trong mã gồm «ServiceRatingFlowUnitTest.serviceCase».
+     */
     void execute(JsonNode c, org.mockito.MockedStatic<ServiceFeedbackImages> helpers) throws Exception {
         var in=c.get("input"); var pre=c.get("fixture"); var expected=c.get("expected");
         String op=c.get("op").asText(), failure=pre.path("failure").asText();

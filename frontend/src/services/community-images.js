@@ -1,8 +1,20 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Web React.
+ * Cung cấp các thao tác cộng đồng cho component, hook hoặc màn hình gọi đến.
+ * Được tham chiếu từ «CommunityPage.jsx», «messaging-media.js», «community-images.test.js», «community-post-form-fields.test.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «decodeImage», «validatePostImages».
+ * community-images.js · F00555 · docs/modules/M08.md.
+ */
 export const POST_IMAGE_ACCEPT = '.jpg,.jpeg,.png,image/jpeg,image/png';
 export const MAX_POST_IMAGES = 6;
 export const MAX_POST_IMAGE_BYTES = 5 * 1024 * 1024;
 export const MAX_POST_IMAGE_PIXELS = 20_000_000;
 
+/*
+ * Điểm gọi chính gồm «URL.createObjectURL», «image.decode», «URL.revokeObjectURL».
+ * Nhận «file» · tệp từ bên gọi.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function decodeImage(file) {
   const url = URL.createObjectURL(file);
   try {
@@ -13,6 +25,14 @@ async function decodeImage(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «files.length + retainedCount > MAX_POST_IMAGES», «!file.size», «file.size > MAX_POST_IMAGE_BYTES».
+ * Nhận «files» · các tệp, «retainedCount = 0», «decode = decodeImage» từ bên gọi.
+ * Điểm gọi chính gồm «toLowerCase», «pop», «file.name.split», «includes», «arrayBuffer», «file.slice».
+ * Xử lý lỗi qua «catch».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H02697 được tham chiếu từ addPhotos, handleCreatePost.
+ */
 export async function validatePostImages(files, retainedCount = 0, decode = decodeImage) {
   if (files.length + retainedCount > MAX_POST_IMAGES) return 'Mỗi bài viết được tối đa 6 ảnh. Vui lòng bỏ bớt ảnh.';
   for (const file of files) {

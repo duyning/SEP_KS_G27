@@ -1,9 +1,20 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-staff-workspace.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «main», «capture».
+ * check-staff-workspace.cjs · F00130 · docs/modules/M04.md.
+ */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.FRONTEND_URL || 'http://127.0.0.1:5173';
 const output = process.env.CHECK_OUTPUT || path.resolve(__dirname, '../migration/staff-check');
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reviewMode==='error'», «actualList.length», «actualDetail.submission?.description».
+ * Điểm gọi chính gồm «fs.mkdirSync», «assert.doesNotMatch», «fs.readFileSync», «path.resolve», «chromium.launch», «browser.newPage».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function main() {
   fs.mkdirSync(output,{recursive:true});
   for(const file of ['StaffDashboardPage.jsx','StaffPropertyVerificationsPage.jsx','StaffPropertyVerificationDetailPage.jsx']) assert.doesNotMatch(fs.readFileSync(path.resolve(__dirname,'../src/pages/staff',file),'utf8'),/MOCK_|fixtures\/|INITIAL_QUEUE|DemoNoticeBanner/);
@@ -20,6 +31,12 @@ async function main() {
       if(reviewMode==='error')return route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({success:false,message:'Test-only review failure'})});
       return route.fulfill({contentType:'application/json',body:JSON.stringify({success:true,data:reviewReply})});
     });
+    /*
+     * Điểm gọi chính gồm «page.evaluate», «document.activeElement.blur», «window.scrollTo», «page.screenshot», «path.join».
+     * Nhận «name» · tên từ bên gọi.
+     * Điểm gọi trong mã gồm «main».
+     * H00321 được tham chiếu từ main.
+     */
     const capture=async name=>{
       await page.evaluate(()=>{document.activeElement?.blur();window.scrollTo({top:0,behavior:'instant'});});
       await page.screenshot({path:path.join(output,name),fullPage:true,animations:'disabled'});

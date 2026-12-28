@@ -1,3 +1,11 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho cộng đồng · dịch vụ.
+ * Phụ thuộc nội bộ gồm «Post.java», «PostMedia.java», «Service.java», «MediaType.java», «FieldValidationException.java», «PostMediaRepository.java», «PublicPropertyService.java».
+ * Được tham chiếu từ «CommunityService.java», «MessagingMediaService.java», «PropertyGroupService.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «CommunityVideoService», «metadata», «replace», «validate», «validateContainer», «invalid».
+ * CommunityVideoService.java · F01756 · docs/modules/M08.md. Bảng liên quan gồm post_media.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -25,6 +33,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
+/* Cung cấp «CommunityVideoService» trong phạm vi cộng đồng · dịch vụ. */
 @Service
 @RequiredArgsConstructor
 public class CommunityVideoService {
@@ -32,11 +41,26 @@ public class CommunityVideoService {
     public static final double MAX_SECONDS = 180;
     private final PostMediaRepository media;
 
+    /*
+     * Thao tác chính đi qua «media.findByPost_PostIdAndMediaTypeAndFileContentIsNotNullOrderByMediaIdAsc», «row.getMediaId», «row.getFileName».
+     * Đầu vào gồm «postId» (Integer).
+     * Trả về «List<Image>».
+     * Điểm gọi trong mã gồm «CommunityService.hasRevisionChanges», «CommunityService.response», «CommunityVideoService.replace».
+     * H07901 · post_media.
+     */
     public List<Image> metadata(Integer postId) {
         return media.findByPost_PostIdAndMediaTypeAndFileContentIsNotNullOrderByMediaIdAsc(postId, MediaType.VIDEO)
                 .stream().map(row -> new Image(row.getMediaId(), row.getFileName())).toList();
     }
 
+    /*
+     * Thao tác chính đi qua «metadata», «post.getPostId», «existing.stream», «keep.size», «keep.stream».
+     * Đầu vào gồm «post» (Post), «retainedIds» (List<Integer>), «uploads» (List<MultipartFile>).
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(keep.size() + files.size() > 1) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityService.submit», «CommunityService.resubmit».
+     * H07902 · post_media.
+     */
     @Transactional
     public void replace(Post post, List<Integer> retainedIds, List<MultipartFile> uploads) {
         var existing = metadata(post.getPostId());
@@ -53,6 +77,13 @@ public class CommunityVideoService {
         media.flush();
     }
 
+    /*
+     * Thao tác chính đi qua «file.getOriginalFilename», «name.substring», «name.length», «file.isEmpty», «invalid».
+     * Đầu vào gồm «file» · tệp (MultipartFile).
+     * Trả về «CommunityImageService.ImageContent».
+     * Điểm dừng trong thân hàm gồm «(file.isEmpty()) → dừng bằng ngoại lệ», «(file.getSize() > MAX_BYTES) → dừng bằng ngoại lệ», «(!name.toLowerCase(Locale.ROOT).endsWith(…) || !….equalsIgnoreCase(file.getContentType())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «MessagingMediaService.validate», «PropertyGroupService.validateUploads».
+     */
     CommunityImageService.ImageContent validate(MultipartFile file) {
         String name = Objects.toString(file.getOriginalFilename(), "video").replaceAll("[\\p{Cntrl}\\\\/]", "_");
         name = name.substring(0, Math.min(name.length(), 200));
@@ -99,6 +130,13 @@ public class CommunityVideoService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «ByteBuffer.wrap», «buffer.remaining», «buffer.position», «Integer.toUnsignedLong», «buffer.getInt».
+     * Đầu vào gồm «bytes» (byte[]).
+     * Có nhánh phát sinh «IllegalArgumentException».
+     * Điểm dừng trong thân hàm gồm «(buffer.remaining() < 8) → dừng bằng ngoại lệ», «(length < header || length > bytes.length - start) → dừng bằng ngoại lệ», «(buffer.hasRemaining() || !ftyp || !moov || !mdat) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityVideoService.validate».
+     */
     private void validateContainer(byte[] bytes) {
         boolean ftyp = false, moov = false, mdat = false;
         var buffer = ByteBuffer.wrap(bytes);
@@ -122,5 +160,11 @@ public class CommunityVideoService {
         if (buffer.hasRemaining() || !ftyp || !moov || !mdat) throw new IllegalArgumentException();
     }
 
+    /*
+     * Xử lý «invalid» trong phạm vi cộng đồng · dịch vụ.
+     * Đầu vào gồm «message» (String).
+     * Trả về «FieldValidationException».
+     * Điểm gọi trong mã gồm «CommunityVideoService.replace», «CommunityVideoService.validate».
+     */
     private FieldValidationException invalid(String message) { return new FieldValidationException("videos", message); }
 }

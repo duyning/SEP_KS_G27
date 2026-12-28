@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý tìm kiếm · phòng.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «motion.ts».
+ * Được tham chiếu từ «explore.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SearchRoomSkeleton».
+ * search-room-skeleton.tsx · F01103 · docs/modules/M05.md.
+ */
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
@@ -10,10 +18,18 @@ import Animated, {
 import { authColors as c } from '@/components/auth/tokens';
 import { useReducedMotionPreference } from '@/constants/motion';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced».
+ * Nhận «{ count = 3 }: { count?: number }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [opacity, reduced]».
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useSharedValue», «withRepeat», «withSequence», «withTiming», «useAnimatedStyle».
+ * Trả về cây giao diện cho React render.
+ */
 export function SearchRoomSkeleton({ count = 3 }: { count?: number }) {
   const reduced = useReducedMotionPreference();
   const opacity = useSharedValue(0.55);
 
+  /* Hiệu ứng liên quan đến «withRepeat», «withSequence», «withTiming» khi phụ thuộc thay đổi, gồm «opacity», «reduced». */
   useEffect(() => {
     if (reduced) {
       opacity.value = 0.7;

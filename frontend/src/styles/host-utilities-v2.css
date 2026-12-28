@@ -1,3 +1,9 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ · điện nước với nhóm bộ chọn như «.ut-page», «.ut-btn-primary», «.ut-btn-secondary», «.ut-btn-tonal-teal».
+ * Được tham chiếu từ «ElectricityManagementPage.jsx», «ElectricitySettingsPage.jsx», «UtilityConfigurationPage.jsx», «WaterManagementPage.jsx», «WaterSettingsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-utilities-v2.css · F00719 · docs/modules/M01.md.
+ */
 /* ==========================================================================
    NESTHUB — ELECTRICITY & WATER MODULE (Visual Reference Implementation)
    Modern Property Management SaaS · Teal Primary (#0D9488)

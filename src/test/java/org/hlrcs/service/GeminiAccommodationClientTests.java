@@ -1,3 +1,10 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của tìm phòng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «AppException.java», «GeminiAccommodationClient.java».
+ * Điểm đọc đầu tiên gồm «GeminiAccommodationClientTests», «aTemporaryProviderFailureUsesTheFallbackAndReadsTheCompleteAnswer», «aSecondTemporaryProviderFailureReturnsServiceUnavailable», «aPrimaryTimeoutTriesTheFallbackInTheSameRequestWithABoundedWait», «rateLimitsDoNotTriggerAnotherRequest», «response».
+ * GeminiAccommodationClientTests.java · F01971 · docs/modules/M05.md.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.exception.AppException;
@@ -23,6 +30,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/* Kiểm thử các trường hợp của tìm phòng. */
 class GeminiAccommodationClientTests {
     private static final String RESULT = """
             {"candidates":[{"finishReason":"STOP","content":{"parts":[
@@ -36,6 +44,7 @@ class GeminiAccommodationClientTests {
     private final GeminiAccommodationClient client = new GeminiAccommodationClient(
             new ObjectMapper(), "test-key", "test-model", "backup-model", http);
 
+    /* Thao tác chính đi qua «response», «when», «http.send», «any», «ArgumentMatchers.any». T01197 đối chiếu qua assertEquals, verify. Thiết lập phụ thuộc qua when. */
     @Test
     void aTemporaryProviderFailureUsesTheFallbackAndReadsTheCompleteAnswer() throws Exception {
         var overloaded = response(503, "");
@@ -54,6 +63,7 @@ class GeminiAccommodationClientTests {
                 requests.getAllValues().stream().map(request -> request.uri().getPath()).toList());
     }
 
+    /* Thao tác chính đi qua «response», «when», «http.send», «any», «ArgumentMatchers.any». T01198 đối chiếu qua assertThrows, assertEquals, verify. Thiết lập phụ thuộc qua when. */
     @Test
     void aSecondTemporaryProviderFailureReturnsServiceUnavailable() throws Exception {
         var overloaded = response(503, "");
@@ -66,6 +76,7 @@ class GeminiAccommodationClientTests {
         verify(http, times(2)).send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
     }
 
+    /* Thao tác chính đi qua «response», «when», «http.send», «any», «ArgumentMatchers.any». T01199 đối chiếu qua assertEquals, verify. Thiết lập phụ thuộc qua when. */
     @Test
     void aPrimaryTimeoutTriesTheFallbackInTheSameRequestWithABoundedWait() throws Exception {
         var recovered = response(200, RESULT);
@@ -82,6 +93,7 @@ class GeminiAccommodationClientTests {
                 requests.getAllValues().stream().map(request -> request.timeout().orElseThrow()).toList());
     }
 
+    /* Thao tác chính đi qua «response», «when», «http.send», «any», «ArgumentMatchers.any». T01200 đối chiếu qua assertThrows, assertEquals, verify. Thiết lập phụ thuộc qua when. */
     @Test
     void rateLimitsDoNotTriggerAnotherRequest() throws Exception {
         var rateLimited = response(429, "");
@@ -94,6 +106,12 @@ class GeminiAccommodationClientTests {
         verify(http).send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
     }
 
+    /*
+     * Thao tác chính đi qua «mock», «when», «response.statusCode», «response.body».
+     * Đầu vào gồm «status» · trạng thái (int), «body» · nội dung gửi (String).
+     * Trả về «HttpResponse<String>» với các giá trị trực tiếp như «response».
+     * Điểm gọi trong mã gồm «GeminiAccommodationClientTests.aTemporaryProviderFailureUsesTheFallbackAndReadsTheCompleteAnswer», «GeminiAccommodationClientTests.aSecondTemporaryProviderFailureReturnsServiceUnavailable», «GeminiAccommodationClientTests.aPrimaryTimeoutTriesTheFallbackInTheSameRequestWithABoundedWait».
+     */
     private static HttpResponse<String> response(int status, String body) {
         HttpResponse<String> response = mock();
         when(response.statusCode()).thenReturn(status);

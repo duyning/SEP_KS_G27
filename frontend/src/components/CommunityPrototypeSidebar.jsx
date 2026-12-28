@@ -1,15 +1,108 @@
-import {ShieldCheck,MapPin,Phone,MessageCircle} from 'lucide-react';
-import {CommunitySupportLinks} from './CommunityFooter.jsx';
-export default function CommunityPrototypeSidebar({onZone}){
- return <aside className="community-sidebar-column" aria-label="Hướng dẫn cộng đồng">
-  <div className="sidebar-card rules-card"><div className="sidebar-card-header"><div className="sidebar-header-icon rule-icon"><ShieldCheck size={20}/></div><div><h3 className="sidebar-card-title">Quy tắc đăng bài văn minh</h3><p className="sidebar-card-sub">Bảo vệ quyền lợi sinh viên Hòa Lạc</p></div></div><ul className="community-rules-list">
-   <li><span className="rule-bullet">✓</span><span><strong>Thông tin trung thực:</strong> Đăng ảnh thật, giá thuê và tình trạng thực tế không khai phóng đại.</span></li>
-   <li><span className="rule-bullet">✓</span><span><strong>An toàn đặt cọc:</strong> Tuyệt đối không chuyển khoản cọc khi chưa đến xem phòng trực tiếp và kiểm tra giấy tờ.</span></li>
-   <li><span className="rule-bullet">✓</span><span><strong>Tôn trọng lẫn nhau:</strong> Trao đổi lịch sự, không spam tin nhắn hay quấy rầy người đăng.</span></li>
-   <li><span className="rule-bullet">✓</span><span><strong>Gỡ bài khi hoàn tất:</strong> Vui lòng xóa bài hoặc cập nhật trạng thái khi đã nhượng/bán xong.</span></li>
-  </ul></div>
-  <div className="sidebar-card zones-card"><div className="sidebar-card-header"><div className="sidebar-header-icon zone-icon"><MapPin size={20}/></div><div><h3 className="sidebar-card-title">Khu vực sinh viên sôi động</h3><p className="sidebar-card-sub">Lọc nhanh theo điểm nóng</p></div></div><div className="zone-quick-list">{[['tan-xa','Tân Xã','Sát cổng ĐH FPT (400m - 1km)','Điểm nóng 🔥'],['thach-hoa','Thạch Hòa','Gần ĐHQG, chợ & trạm xe bus','Sôi động'],['binh-yen','Bình Yên','Yên tĩnh, giá mềm, thoáng mát','Tiết kiệm'],['cnc','Khu CNC Hòa Lạc','Gần Viettel, FPT Software','Công sở']].map(([key,name,description,badge])=><button className="zone-quick-item" type="button" key={key} onClick={()=>onZone(key)}><div className="zone-item-info"><span className="zone-item-name">{name}</span><span className="zone-item-desc">{description}</span></div><span className="zone-item-badge">{badge}</span></button>)}</div></div>
-  <div className="sidebar-card support-card"><div className="sidebar-card-header"><div className="sidebar-header-icon support-icon"><Phone size={20}/></div><div><h3 className="sidebar-card-title">Cần trợ giúp tại Hòa Lạc?</h3><p className="sidebar-card-sub">Đội ngũ hỗ trợ NestHub</p></div></div><p className="sidebar-support-text">Nếu bạn phát hiện bài đăng nghi vấn lừa đảo cọc phòng, hoặc cần tư vấn pháp lý hợp đồng thuê nhà:</p><div className="support-hotline-box"><span className="hotline-label">Hotline phản ánh:</span><a href="tel:0522974794" className="hotline-number">0522974794</a></div><a href="https://zalo.me/0522974794" target="_blank" rel="noopener noreferrer" className="btn-sidebar-zalo"><MessageCircle size={18}/><span>Chat Zalo hỗ trợ sinh viên</span></a></div>
-  <nav className="community-sidebar-links" aria-label="Liên hệ cộng đồng"><CommunitySupportLinks /><small>© {new Date().getFullYear()} NestHub</small></nav>
- </aside>;
+/*
+ * Module Cộng đồng và kiểm duyệt · Web React.
+ * Sidebar thông tin cộng đồng gọn gàng (Sticky desktop):
+ *   - Card 1: Khu vực nổi bật (Tân Xã, Thạch Hòa, Bình Yên, Khu CNC Hòa Lạc) với icon MapPin teal + ChevronRight.
+ *   - Card 2: Quy tắc cộng đồng (4 nguyên tắc trọng tâm với icon Lucide rõ ràng, không dùng emoji).
+ * CommunityPrototypeSidebar.jsx · F00165 · docs/modules/M08.md.
+ */
+import {
+  ChevronRight,
+  Handshake,
+  MapPin,
+  ShieldAlert,
+  ShieldCheck,
+  UsersRound,
+} from 'lucide-react';
+import { CommunitySupportLinks } from './CommunityFooter.jsx';
+
+const FEATURED_ZONES = [
+  { key: 'tan-xa', name: 'Tân Xã' },
+  { key: 'thach-hoa', name: 'Thạch Hòa' },
+  { key: 'binh-yen', name: 'Bình Yên' },
+  { key: 'cnc', name: 'Khu CNC Hòa Lạc' },
+];
+
+const COMMUNITY_RULES = [
+  {
+    icon: ShieldCheck,
+    title: 'Đăng bài đúng chủ đề,',
+    body: 'liên quan đến phòng trọ, ở ghép hoặc đồ dùng sinh viên.',
+  },
+  {
+    icon: Handshake,
+    title: 'Thông tin rõ ràng, trung thực,',
+    body: 'có địa điểm, giá cả và hình ảnh thực tế.',
+  },
+  {
+    icon: UsersRound,
+    title: 'Giao tiếp văn minh,',
+    body: 'tôn trọng mọi thành viên trong cộng đồng.',
+  },
+  {
+    icon: ShieldAlert,
+    title: 'An toàn khi đặt cọc,',
+    body: 'không chuyển khoản khi chưa xem phòng và kiểm tra giấy tờ trực tiếp.',
+  },
+];
+
+export default function CommunityPrototypeSidebar({ onZone, activeZone = 'all' }) {
+  return (
+    <aside className="cm-sidebar" aria-label="Thông tin cộng đồng Hòa Lạc">
+      <section className="cm-side-card" aria-labelledby="cmSideZonesTitle">
+        <h3 id="cmSideZonesTitle" className="cm-side-title">Khu vực nổi bật</h3>
+        <div className="cm-zone-list">
+          {FEATURED_ZONES.map(zone => {
+            const selected = activeZone === zone.key;
+            return (
+              <button
+                key={zone.key}
+                type="button"
+                className={`cm-zone-item${selected ? ' is-active' : ''}`}
+                aria-pressed={selected}
+                onClick={() => onZone(selected ? 'all' : zone.key)}
+              >
+                <span className="cm-zone-item-left">
+                  <MapPin size={17} strokeWidth={2} aria-hidden="true" />
+                  <span>{zone.name}</span>
+                </span>
+                <ChevronRight size={16} className="cm-zone-chevron" aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="cm-side-card" aria-labelledby="cmSideRulesTitle">
+        <h3 id="cmSideRulesTitle" className="cm-side-title">Quy tắc cộng đồng</h3>
+        <ul className="cm-rules-list">
+          {COMMUNITY_RULES.map(rule => {
+            const Icon = rule.icon;
+            return (
+              <li key={rule.title}>
+                <span className="cm-rule-icon" aria-hidden="true">
+                  <Icon size={18} strokeWidth={1.9} />
+                </span>
+                <span>
+                  <strong>{rule.title}</strong> {rule.body}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <div className="cm-side-footer">
+        <div>
+          Hotline hỗ trợ:{' '}
+          <a href="tel:0522974794" className="cm-side-hotline">
+            0522974794
+          </a>
+        </div>
+        <nav className="community-sidebar-links" aria-label="Liên hệ cộng đồng">
+          <CommunitySupportLinks />
+          <small>© {new Date().getFullYear()} NestHub</small>
+        </nav>
+      </div>
+    </aside>
+  );
 }

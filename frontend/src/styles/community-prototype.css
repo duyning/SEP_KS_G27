@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Web React.
+ * Định nghĩa kiểu hiển thị cho cộng đồng với nhóm bộ chọn như «.prototype-community».
+ * Được tham chiếu từ «CommunityPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * community-prototype.css · F00666 · docs/modules/M08.md.
+ */
 /* Original Code/giao_dien/css/community.css, scoped for React. */
 /**
  * HL_RCS | Community Styles (community.css)
@@ -231,6 +237,28 @@
 .prototype-community .btn-my-posts-quick:hover {
   background: rgba(255, 255, 255, 0.2);
   border-color: rgba(255, 255, 255, 0.35);
+  transform: translateY(-2px);
+}
+
+.prototype-community .btn-community-ads-quick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(254, 243, 199, 0.16);
+  color: #fde68a;
+  border: 1px solid rgba(252, 211, 77, 0.45);
+  padding: 12px 18px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.prototype-community .btn-community-ads-quick:hover {
+  background: rgba(254, 243, 199, 0.28);
+  border-color: rgba(252, 211, 77, 0.8);
+  color: #fef3c7;
   transform: translateY(-2px);
 }
 

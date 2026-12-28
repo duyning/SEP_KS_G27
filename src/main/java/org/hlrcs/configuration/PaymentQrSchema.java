@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho thanh toán · mã QR.
+ * Phụ thuộc nội bộ gồm «HostPlanPurchaseService.java».
+ * Điểm đọc đầu tiên gồm «PaymentQrSchema», «upgradePaymentQrSchema», «upgradeExistingMysqlSchema».
+ * PaymentQrSchema.java · F01335 · docs/modules/M02.md.
+ */
 package org.hlrcs.configuration;
 
 import org.springframework.boot.ApplicationRunner;
@@ -13,6 +20,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.StringJoiner;
 
+/*
+ * Cung cấp «PaymentQrSchema» trong phạm vi thanh toán · mã QR.
+ * Spring đọc cấu hình này khi dựng application context.
+ */
 /** Aligns legacy MySQL columns with the optional bank fields for uploaded QR payments. */
 @Configuration
 public class PaymentQrSchema {
@@ -24,6 +35,11 @@ public class PaymentQrSchema {
             "account_holder", 150
     );
 
+    /*
+     * Thao tác chính đi qua «dataSource.getConnection», «upgradeExistingMysqlSchema».
+     * Đầu vào gồm «dataSource» (DataSource).
+     * Trả về «ApplicationRunner».
+     */
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE)
     ApplicationRunner upgradePaymentQrSchema(DataSource dataSource) {
@@ -34,6 +50,12 @@ public class PaymentQrSchema {
         };
     }
 
+    /*
+     * Thao tác chính đi qua «connection.getMetaData», «connection.prepareStatement», «columns.setString», «columns.executeQuery», «rows.next».
+     * Đầu vào gồm «connection» (Connection).
+     * Điểm dừng trong thân hàm gồm «(!….equalsIgnoreCase(connection.getMetaData().getDatabaseProductName())) → trả về sớm».
+     * Điểm gọi trong mã gồm «PaymentQrSchema.upgradePaymentQrSchema».
+     */
     static void upgradeExistingMysqlSchema(Connection connection) throws SQLException {
         if (!"MySQL".equalsIgnoreCase(connection.getMetaData().getDatabaseProductName())) return;
 

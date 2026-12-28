@@ -1,3 +1,5 @@
+# Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành. stop-local-mysql.ps1 · F01257 · docs/modules/M04.md.
+# Thực thi tác vụ chạy local hoặc kiểm tra tích hợp cho «stop-local-mysql».
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $runtimeRoot = Join-Path $projectRoot '.local'

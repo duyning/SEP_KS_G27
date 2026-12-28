@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý đăng ký mới · bảng tính.
+ * Phụ thuộc nội bộ gồm «auth-input.tsx», «inline-error.tsx», «primary-button.tsx», «tokens.ts», «animated-pressable.tsx», «registration-assist.tsx», «registration-pickers.tsx».
+ * Được tham chiếu từ «become-host.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «OnboardingSupplementSheetProps», «OnboardingSupplementSheet», «OnboardingSupplementSheetContent», «load», «canEdit», «updateField», «pickSupplementPhotos».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * onboarding-supplement-sheet.tsx · F01061 · docs/modules/M04.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { Image } from 'expo-image';
@@ -45,6 +54,7 @@ import {
 } from '@/services/property-registration';
 import { checkRegistrationAsset } from '@/services/registration-upload';
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký mới · bảng tính. */
 interface OnboardingSupplementSheetProps {
   visible: boolean;
   registrationId: number;
@@ -52,37 +62,70 @@ interface OnboardingSupplementSheetProps {
   onResubmitted: (updated: OnboardingRegistrationView) => void;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!props.visible».
+ * Nhận «props: OnboardingSupplementSheetProps» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function OnboardingSupplementSheet(props: OnboardingSupplementSheetProps) {
   if (!props.visible) return null;
   return <OnboardingSupplementSheetContent {...props} />;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «snapshot && values», «loading», «loadError || !snapshot || !values».
+ * Nhận «{ registrationId, onClose, onResubmitted, }: OnboardingSupplementSheetProps» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [registrationId]».
+ * Điểm gọi chính gồm «useState», «useRef», «load», «canEdit», «docLabels.filter», «join».
+ * Trả về cây giao diện cho React render.
+ */
 function OnboardingSupplementSheetContent({
   registrationId,
   onClose,
   onResubmitted,
 }: OnboardingSupplementSheetProps) {
+  /* Trạng thái «loading» được cập nhật qua «setLoading». K04455 · Ban đầu true. true là đang chờ dữ liệu, false là đã ra khỏi trạng thái chờ. Nơi đặt lại gồm load. */
   const [loading, setLoading] = useState(true);
+  /* Trạng thái «loadError» được cập nhật qua «setLoadError». K04456 · Nơi đặt lại gồm load. */
   const [loadError, setLoadError] = useState<string | null>(null);
+  /* Trạng thái «snapshot» được cập nhật qua «setSnapshot». K04457 · Nơi đặt lại gồm load. */
   const [snapshot, setSnapshot] = useState<OnboardingEditSnapshot | null>(null);
+  /* Trạng thái «token» được cập nhật qua «setToken». K04458 · Nơi đặt lại gồm load. */
   const [token, setToken] = useState('');
 
+  /* Trạng thái «values» được cập nhật qua «setValues». K04459 · Nơi đặt lại gồm load, updateField. */
   const [values, setValues] = useState<RegistrationValues | null>(null);
+  /* Trạng thái «retainedPhotoIds» được cập nhật qua «setRetainedPhotoIds». K04460 · Nơi đặt lại gồm load. */
   const [retainedPhotoIds, setRetainedPhotoIds] = useState<number[]>([]);
+  /* Trạng thái «newPhotos» được cập nhật qua «setNewPhotos». K04461 · Nơi đặt lại gồm pickSupplementPhotos. */
   const [newPhotos, setNewPhotos] = useState<RegistrationAsset[]>([]);
+  /* Trạng thái «docs» được cập nhật qua «setDocs». K04462 · Nơi đặt lại gồm pickSupplementDoc. */
   const [docs, setDocs] = useState<Omit<SupplementFiles, 'photos'>>({});
+  /* Trạng thái «submitting» được cập nhật qua «setSubmitting». K04463 · Ban đầu false. true là đang gửi biểu mẫu, false là biểu mẫu không trong lượt gửi. Nơi đặt lại gồm handleSubmit. */
   const [submitting, setSubmitting] = useState(false);
+  /* Trạng thái «submitError» được cập nhật qua «setSubmitError». K04464 · Nơi đặt lại gồm updateField, pickSupplementPhotos, pickSupplementDoc. */
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  /* Trạng thái «picker» được cập nhật qua «setPicker». */
   const [picker, setPicker] = useState<'type' | 'area' | 'amenities' | 'rules' | 'map' | null>(
     null
   );
+  /* Giữ «submitLock» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const submitLock = useRef(false);
 
+  /* Hiệu ứng liên quan đến «tokenStore.get», «fetchOnboardingEditSnapshot», «setToken» khi phụ thuộc thay đổi, gồm «registrationId». Hàm trả về phụ trách dọn dẹp. K04467 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     let ignore = false;
     const controller = new AbortController();
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «!authToken», «ignore», «data.details.latitude != null».
+     * Điểm gọi chính gồm «tokenStore.get», «fetchOnboardingEditSnapshot», «String», «data.photos.map».
+     * Các lời gọi cập nhật gồm «setToken», «setSnapshot», «setValues», «setRetainedPhotoIds», «setLoadError», «setLoading».
+     * Xử lý lỗi qua «Error», «cause».
+     * Điểm gọi trong mã gồm «OnboardingSupplementSheetContent».
+     * H04554 được tham chiếu từ OnboardingSupplementSheetContent.
+     */
     async function load() {
       try {
         const authToken = await tokenStore.get();
@@ -120,14 +163,33 @@ function OnboardingSupplementSheetContent({
   }, [registrationId]);
 
   const editable = new Set(snapshot?.editableFields || []);
+  /*
+   * Điểm gọi chính gồm «editable.has».
+   * Nhận «field: string» từ bên gọi.
+   * Điểm gọi trong mã gồm «OnboardingSupplementSheetContent», «handleSubmit».
+   * H04555 được tham chiếu từ OnboardingSupplementSheetContent, handleSubmit.
+   */
   const canEdit = (field: string) =>
     !snapshot || snapshot.legacyScope || editable.size === 0 || editable.has(field);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «prev».
+   * Nhận «key: K», «val: RegistrationValues[K]» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setValues», «setSubmitError».
+   * H04556 nhận thao tác từ E05130, E05132, E05133.
+   */
   const updateField = <K extends keyof RegistrationValues>(key: K, val: RegistrationValues[K]) => {
     setValues(prev => (prev ? { ...prev, [key]: val } : prev));
     setSubmitError(null);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «remaining <= 0», «result.canceled», «cause instanceof Error».
+   * Điểm gọi chính gồm «ImagePicker.launchImageLibraryAsync», «result.assets.slice», «checked.push», «checkRegistrationAsset», «slice».
+   * Các lời gọi cập nhật gồm «setSubmitError», «setNewPhotos».
+   * Xử lý lỗi qua «cause».
+   * H04557 nhận thao tác từ E05143.
+   */
   const pickSupplementPhotos = async () => {
     const remaining = 10 - (retainedPhotoIds.length + newPhotos.length);
     if (remaining <= 0) {
@@ -158,6 +220,14 @@ function OnboardingSupplementSheetContent({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «isIdentity», «result.canceled», «checked.mimeType !== 'image/jpeg' && checked.mimeType !== 'image/png'».
+   * Nhận «key: 'ownership' | 'fireSafety' | 'idCard' | 'idCardBack'» từ bên gọi.
+   * Điểm gọi chính gồm «ImagePicker.launchImageLibraryAsync», «checkRegistrationAsset», «DocumentPicker.getDocumentAsync».
+   * Các lời gọi cập nhật gồm «setDocs», «setSubmitError».
+   * Xử lý lỗi qua «Error», «cause».
+   * H04558 nhận thao tác từ E05147.
+   */
   const pickSupplementDoc = async (key: 'ownership' | 'fireSafety' | 'idCard' | 'idCardBack') => {
     try {
       const isIdentity = key === 'idCard' || key === 'idCardBack';
@@ -195,6 +265,13 @@ function OnboardingSupplementSheetContent({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «submitLock.current || !snapshot || !values», «canEdit('photos') && totalPhotos < 1», «!authToken».
+   * Điểm gọi chính gồm «canEdit», «tokenStore.get», «resubmitOnboardingSupplement», «onResubmitted».
+   * Các lời gọi cập nhật gồm «setSubmitError», «setSubmitting».
+   * Xử lý lỗi qua «Error», «cause».
+   * H04559 nhận thao tác từ E05128.
+   */
   const handleSubmit = async () => {
     if (submitLock.current || !snapshot || !values) return;
     const totalPhotos = retainedPhotoIds.length + newPhotos.length;
@@ -260,14 +337,14 @@ function OnboardingSupplementSheetContent({
   return (
     <RegistrationSheet
       title="Bổ sung hồ sơ thẩm định"
-      onClose={() => !submitting && onClose()}
+      /* «Bổ sung hồ sơ thẩm định» · điểm xử lý onClose. E05127. */ onClose={() => !submitting && onClose()}
       footer={
         snapshot && values ? (
           <PrimaryButton
             title="Gửi bổ sung xét duyệt"
             loading={submitting}
             disabled={submitting}
-            onPress={() => {
+            /* «Gửi bổ sung xét duyệt» · khóa khi submitting · hiển thị phụ thuộc nhánh của snapshot && values · xét submitLock.current || !snapshot || !values · cập nhật qua setSubmitError, setSubmitting. E05128 → H04559. */ onPress={() => {
               void handleSubmit();
             }}
           />
@@ -282,7 +359,7 @@ function OnboardingSupplementSheetContent({
       ) : loadError || !snapshot || !values ? (
         <View style={s.centerBox}>
           <InlineError message={loadError || 'Không tìm thấy dữ liệu hồ sơ.'} />
-          <PrimaryButton title="Đóng" onPress={onClose} />
+          <PrimaryButton title="Đóng" /* «Đóng» · hiển thị phụ thuộc nhánh của loadError || !snapshot || !values. E05129. */ onPress={onClose} />
         </View>
       ) : (
         <View style={{ gap: 16 }}>
@@ -307,7 +384,7 @@ function OnboardingSupplementSheetContent({
                 <AuthInput
                   label="Tên nhà trọ"
                   value={values.name}
-                  onChangeText={t => updateField('name', t)}
+                  /* «Tên nhà trọ» · hiển thị phụ thuộc nhánh của canEdit('name') · xét prev · cập nhật qua setValues, setSubmitError. E05130 → H04556. */ onChangeText={t => updateField('name', t)}
                   editable={!submitting}
                 />
               ) : null}
@@ -316,7 +393,7 @@ function OnboardingSupplementSheetContent({
                   label="Loại hình"
                   value={values.propertyType}
                   placeholder="Chọn loại hình"
-                  onPress={() => setPicker('type')}
+                  /* «Loại hình» · hiển thị phụ thuộc nhánh của canEdit('propertyType') · cập nhật qua setPicker. E05131. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setPicker('type')}
                 />
               ) : null}
               {canEdit('description') ? (
@@ -327,7 +404,7 @@ function OnboardingSupplementSheetContent({
                     multiline
                     textAlignVertical="top"
                     value={values.description}
-                    onChangeText={t => updateField('description', t)}
+                    /* hiển thị phụ thuộc nhánh của canEdit('description') · xét prev · cập nhật qua setValues, setSubmitError. E05132 → H04556. */ onChangeText={t => updateField('description', t)}
                     editable={!submitting}
                     maxLength={2000}
                   />
@@ -337,7 +414,7 @@ function OnboardingSupplementSheetContent({
                 <AuthInput
                   label="Người đón khách"
                   value={values.managerName}
-                  onChangeText={t => updateField('managerName', t)}
+                  /* «Người đón khách» · hiển thị phụ thuộc nhánh của canEdit('managerName') · xét prev · cập nhật qua setValues, setSubmitError. E05133 → H04556. */ onChangeText={t => updateField('managerName', t)}
                   editable={!submitting}
                 />
               ) : null}
@@ -345,7 +422,7 @@ function OnboardingSupplementSheetContent({
                 <AuthInput
                   label="Số hotline"
                   value={values.contactPhone}
-                  onChangeText={t => updateField('contactPhone', t)}
+                  /* «Số hotline» · hiển thị phụ thuộc nhánh của canEdit('contactPhone') · xét prev · cập nhật qua setValues, setSubmitError. E05134 → H04556. */ onChangeText={t => updateField('contactPhone', t)}
                   keyboardType="phone-pad"
                   editable={!submitting}
                 />
@@ -354,7 +431,7 @@ function OnboardingSupplementSheetContent({
                 <AuthInput
                   label="Số Zalo (tùy chọn)"
                   value={values.zaloPhone}
-                  onChangeText={t => updateField('zaloPhone', t)}
+                  /* «Số Zalo (tùy chọn)» · hiển thị phụ thuộc nhánh của canEdit('zaloPhone') · xét prev · cập nhật qua setValues, setSubmitError. E05135 → H04556. */ onChangeText={t => updateField('zaloPhone', t)}
                   keyboardType="phone-pad"
                   editable={!submitting}
                 />
@@ -369,7 +446,7 @@ function OnboardingSupplementSheetContent({
                 <AuthInput
                   label="Địa chỉ chi tiết"
                   value={values.addressDetail}
-                  onChangeText={t => updateField('addressDetail', t)}
+                  /* «Địa chỉ chi tiết» · hiển thị phụ thuộc nhánh của canEdit('addressDetail') · xét prev · cập nhật qua setValues, setSubmitError. E05136 → H04556. */ onChangeText={t => updateField('addressDetail', t)}
                   editable={!submitting}
                 />
               ) : null}
@@ -378,21 +455,21 @@ function OnboardingSupplementSheetContent({
                   label="Khu vực Hòa Lạc"
                   value={values.commune}
                   placeholder="Chọn khu vực"
-                  onPress={() => setPicker('area')}
+                  /* «Khu vực Hòa Lạc» · hiển thị phụ thuộc nhánh của canEdit('commune') · cập nhật qua setPicker. E05137. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setPicker('area')}
                 />
               ) : null}
               {canEdit('nearby') ? (
                 <AuthInput
                   label="Địa điểm lân cận"
                   value={values.nearby}
-                  onChangeText={t => updateField('nearby', t)}
+                  /* «Địa điểm lân cận» · hiển thị phụ thuộc nhánh của canEdit('nearby') · xét prev · cập nhật qua setValues, setSubmitError. E05138 → H04556. */ onChangeText={t => updateField('nearby', t)}
                   editable={!submitting}
                 />
               ) : null}
               <AnimatedPressable
                 scaleTo={0.98}
                 style={s.outlineBtn}
-                onPress={() => setPicker('map')}
+                /* hiển thị phụ thuộc nhánh của showLocation · cập nhật qua setPicker. E05139. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setPicker('map')}
               >
                 <Feather name="map-pin" size={16} color={c.primary} />
                 <Text style={s.outlineBtnText}>
@@ -416,7 +493,7 @@ function OnboardingSupplementSheetContent({
                       : ''
                   }
                   placeholder="Chọn tiện ích nhà trọ"
-                  onPress={() => setPicker('amenities')}
+                  /* «Tiện ích» · hiển thị phụ thuộc nhánh của canEdit('amenities') · cập nhật qua setPicker. E05140. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setPicker('amenities')}
                 />
               ) : null}
               {canEdit('rules') || canEdit('selectedRules') ? (
@@ -429,7 +506,7 @@ function OnboardingSupplementSheetContent({
                         : ''
                     }
                     placeholder="Chọn quy định"
-                    onPress={() => setPicker('rules')}
+                    /* «Quy định nhà trọ» · hiển thị phụ thuộc nhánh của canEdit('rules') || canEdit('selectedRules') · cập nhật qua setPicker. E05141. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setPicker('rules')}
                   />
                   <TextInput
                     style={s.textArea}
@@ -437,7 +514,7 @@ function OnboardingSupplementSheetContent({
                     textAlignVertical="top"
                     placeholder="Quy định bổ sung khác (tùy chọn)"
                     value={values.rules}
-                    onChangeText={t => updateField('rules', t)}
+                    /* «Quy định bổ sung khác (tùy chọn)» · hiển thị phụ thuộc nhánh của canEdit('rules') || canEdit('selectedRules') · xét prev · cập nhật qua setValues, setSubmitError. E05142 → H04556. */ onChangeText={t => updateField('rules', t)}
                     editable={!submitting}
                     maxLength={2000}
                   />
@@ -455,7 +532,7 @@ function OnboardingSupplementSheetContent({
                 <AnimatedPressable
                   scaleTo={0.97}
                   style={s.smallAction}
-                  onPress={() => {
+                  /* hiển thị phụ thuộc nhánh của canEdit('photos') · xét remaining <= 0 · cập nhật qua setSubmitError, setNewPhotos. E05143 → H04557. */ onPress={() => {
                     void pickSupplementPhotos();
                   }}
                 >
@@ -477,7 +554,7 @@ function OnboardingSupplementSheetContent({
                       <AnimatedPressable
                         accessibilityLabel="Xóa ảnh đã tải"
                         style={s.removeBadge}
-                        onPress={() =>
+                        /* hiển thị phụ thuộc nhánh của canEdit('photos') · cập nhật qua setRetainedPhotoIds. E05144. */ onPress={() =>
                           setRetainedPhotoIds(prev => prev.filter(id => id !== item.documentId))
                         }
                       >
@@ -491,8 +568,8 @@ function OnboardingSupplementSheetContent({
                     asset={asset}
                     index={retainedPhotoIds.length + idx}
                     disabled={submitting}
-                    onMakeCover={() => undefined}
-                    onRemove={() => setNewPhotos(prev => prev.filter((_, i) => i !== idx))}
+                    /* khóa khi submitting · hiển thị phụ thuộc nhánh của canEdit('photos'). E05145. */ onMakeCover={() => undefined}
+                    /* khóa khi submitting · hiển thị phụ thuộc nhánh của canEdit('photos') · cập nhật qua setNewPhotos. E05146. */ onRemove={() => setNewPhotos(prev => prev.filter((_, i) => i !== idx))}
                   />
                 ))}
               </View>
@@ -519,7 +596,7 @@ function OnboardingSupplementSheetContent({
                     <AnimatedPressable
                       scaleTo={0.97}
                       style={s.smallAction}
-                      onPress={() => {
+                      /* hiển thị phụ thuộc nhánh của editableDocs.length > 0 · xét isIdentity · cập nhật qua setDocs, setSubmitError. E05147 → H04558. */ onPress={() => {
                         void pickSupplementDoc(key);
                       }}
                     >
@@ -537,16 +614,16 @@ function OnboardingSupplementSheetContent({
             title="Chọn loại hình nhà trọ"
             options={PROPERTY_TYPES.map(item => ({ key: item, label: item }))}
             selectedValue={values.propertyType}
-            onClose={() => setPicker(null)}
-            onSelect={val => updateField('propertyType', val)}
+            /* «Chọn loại hình nhà trọ» · hiển thị phụ thuộc nhánh của loadError || !snapshot || !values · cập nhật qua setPicker. E05148. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setPicker(null)}
+            /* «Chọn loại hình nhà trọ» · hiển thị phụ thuộc nhánh của loadError || !snapshot || !values · xét prev · cập nhật qua setValues, setSubmitError. E05149 → H04556. */ onSelect={val => updateField('propertyType', val)}
           />
           <SingleSelectSheet
             visible={picker === 'area'}
             title="Chọn khu vực Hòa Lạc"
             options={PROPERTY_AREAS.map(item => ({ key: item, label: item }))}
             selectedValue={values.commune}
-            onClose={() => setPicker(null)}
-            onSelect={val => updateField('commune', val)}
+            /* «Chọn khu vực Hòa Lạc» · hiển thị phụ thuộc nhánh của loadError || !snapshot || !values · cập nhật qua setPicker. E05150. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setPicker(null)}
+            /* «Chọn khu vực Hòa Lạc» · hiển thị phụ thuộc nhánh của loadError || !snapshot || !values · xét prev · cập nhật qua setValues, setSubmitError. E05151 → H04556. */ onSelect={val => updateField('commune', val)}
           />
           <MultiSelectChecklistSheet
             visible={picker === 'amenities'}
@@ -554,7 +631,7 @@ function OnboardingSupplementSheetContent({
             items={AMENITIES}
             selectedCount={values.amenities.length}
             isSelected={key => values.amenities.includes(key)}
-            onToggle={key =>
+            /* «Chọn tiện ích» · hiển thị phụ thuộc nhánh của loadError || !snapshot || !values · xét prev · cập nhật qua setValues, setSubmitError. E05152 → H04556. */ onToggle={key =>
               updateField(
                 'amenities',
                 values.amenities.includes(key)
@@ -562,7 +639,7 @@ function OnboardingSupplementSheetContent({
                   : [...values.amenities, key]
               )
             }
-            onClose={() => setPicker(null)}
+            /* «Chọn tiện ích» · hiển thị phụ thuộc nhánh của loadError || !snapshot || !values · cập nhật qua setPicker. E05153. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setPicker(null)}
           />
           <MultiSelectChecklistSheet
             visible={picker === 'rules'}
@@ -574,7 +651,7 @@ function OnboardingSupplementSheetContent({
                 ? values.selectedRules.some(item => quietHours.test(item))
                 : values.selectedRules.includes(key)
             }
-            onToggle={key => {
+            /* «Chọn quy định» · hiển thị phụ thuộc nhánh của loadError || !snapshot || !values · xét prev · cập nhật qua setValues, setSubmitError. E05154 → H04556. */ onToggle={key => {
               if (key === 'quietHours') {
                 const exists = values.selectedRules.some(item => quietHours.test(item));
                 updateField(
@@ -592,14 +669,14 @@ function OnboardingSupplementSheetContent({
                 );
               }
             }}
-            onClose={() => setPicker(null)}
+            /* «Chọn quy định» · hiển thị phụ thuộc nhánh của loadError || !snapshot || !values · cập nhật qua setPicker. E05155. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setPicker(null)}
           />
           {picker === 'map' ? (
             <LocationSheet
               values={values}
               lookupPath="/host-onboarding/location/resolve-mobile"
-              onClose={() => setPicker(null)}
-              onApply={location => {
+              /* hiển thị phụ thuộc nhánh của picker === 'map' · cập nhật qua setPicker. E05156. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setPicker(null)}
+              /* hiển thị phụ thuộc nhánh của picker === 'map' · cập nhật qua setValues, setPicker. E05157. */ onApply={location => {
                 setValues(prev => (prev ? { ...prev, ...location } : prev));
                 setPicker(null);
               }}

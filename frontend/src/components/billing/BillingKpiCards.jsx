@@ -1,7 +1,22 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý hóa đơn và công nợ.
+ * Phụ thuộc nội bộ gồm «room-billing.js», «room-types.js».
+ * Được tham chiếu từ «RoomBillingPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «BillingKpiCards».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * BillingKpiCards.jsx · F00286 · docs/modules/M02.md.
+ */
 import { CheckCircle2, ClipboardList, Receipt, Wallet } from 'lucide-react';
 import { vndValue } from '../../services/room-billing.js';
 import { money } from '../../services/room-types.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «stats», «unbilledDueRooms > 0», «missingRooms > 0».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «vndValue», «money».
+ * Trả về cây giao diện cho React render.
+ */
 export default function BillingKpiCards({
   totals,
   stats = null,
@@ -48,7 +63,7 @@ export default function BillingKpiCards({
       <button
         type="button"
         className="hb-kpi-card-v2 is-clickable"
-        onClick={() => onSelectReady?.(unbilledDueRooms > 0 ? 'READY' : missingRooms > 0 ? 'MISSING_DATA' : 'ALL')}
+        /* onClick của button chuyển tới onSelectReady. E01370. Tra nơi truyền E00670. */ onClick={() => onSelectReady?.(unbilledDueRooms > 0 ? 'READY' : missingRooms > 0 ? 'MISSING_DATA' : 'ALL')}
       >
         <div className="hb-kpi-head-v2">
           <span className="hb-kpi-title-v2">Cần lập hóa đơn</span>
@@ -101,7 +116,7 @@ export default function BillingKpiCards({
       <button
         type="button"
         className="hb-kpi-card-v2 is-clickable"
-        onClick={() => onSelectDebt?.(overdueInMonthCount > 0 ? 'OVERDUE' : isUtilitiesTab ? 'UNPAID' : 'HAS_DEBT')}
+        /* onClick của button chuyển tới onSelectDebt. E01371. Tra nơi truyền E00671. */ onClick={() => onSelectDebt?.(overdueInMonthCount > 0 ? 'OVERDUE' : isUtilitiesTab ? 'UNPAID' : 'HAS_DEBT')}
       >
         <div className="hb-kpi-head-v2">
           <span className="hb-kpi-title-v2">Công nợ phát sinh tháng</span>

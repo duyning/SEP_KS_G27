@@ -1,0 +1,1124 @@
+/*
+ * Module Quảng cáo Nhà trọ & Phòng trọ · Stylesheet đồng bộ 4 cấp độ (PREMIUM / FEATURED / BASIC / NORMAL)
+ * cho Trang chủ (Nhà trọ nổi bật) và Trang Tìm phòng (/search).
+ * Scoped hoàn toàn theo prefix .nh-prop-* và .nh-room-* (không ảnh hưởng các trang khác).
+ */
+
+/* ==========================================================================
+   1. TRANG CHỦ — HEADER SECTION & BANNER CAO CẤP (60% GALLERY | 40% INFO)
+   ========================================================================== */
+.nh-home-featured-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.nh-home-featured-title {
+  margin: 0;
+  font-size: clamp(26px, 2.4vw, 32px);
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.nh-home-featured-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #0f766e;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 150ms ease, transform 150ms ease;
+}
+
+.nh-home-featured-more:hover {
+  color: #115e59;
+  transform: translateX(2px);
+}
+
+/* Banner Cao cấp trên Trang chủ: 60% thư viện 3 ảnh | 40% thông tin */
+.nh-prop-hero {
+  grid-template-columns: minmax(0, 60fr) minmax(0, 40fr);
+  min-height: 344px;
+  margin-bottom: 22px;
+}
+
+.nh-prop-hero-gallery {
+  position: relative;
+  padding: 12px 0 12px 12px;
+  min-height: 344px;
+  display: flex;
+  min-width: 0;
+}
+
+.nh-prop-hero-gallery-link {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-height: 320px;
+  max-height: 380px;
+  gap: 8px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.nh-prop-hero-gallery.is-three .nh-prop-hero-gallery-link {
+  grid-template-columns: minmax(0, 68fr) minmax(0, 32fr);
+}
+
+.nh-prop-hero-gallery.is-two .nh-prop-hero-gallery-link {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.nh-prop-hero-gallery.is-one .nh-prop-hero-gallery-link {
+  grid-template-columns: 1fr;
+}
+
+.nh-prop-hero-main-photo,
+.nh-prop-hero-sub-photo {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f1f5f9;
+  min-height: 0;
+}
+
+.nh-prop-hero-side-photos {
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-height: 0;
+}
+
+.nh-prop-hero-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 250ms ease;
+}
+
+.nh-prop-hero:hover .nh-prop-hero-img {
+  transform: scale(1.03);
+}
+
+.nh-prop-hero-more-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.52);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.nh-prop-hero-gallery .nh-adbadge--overlay {
+  top: 24px;
+  left: 24px;
+}
+
+.nh-prop-hero-body {
+  padding: 26px 28px;
+  justify-content: center;
+}
+
+.nh-prop-hero-content {
+  gap: 12px;
+}
+
+.nh-prop-hero-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.nh-prop-hero-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.nh-prop-hero-title {
+  margin: 0;
+  font-size: clamp(24px, 2.2vw, 30px);
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.nh-prop-hero-title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.nh-prop-hero-title a:hover {
+  color: #0f766e;
+}
+
+.nh-prop-hero-room-tag {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.nh-prop-hero-address {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 14.5px;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.nh-prop-hero-address svg {
+  color: #0f766e;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.nh-prop-hero-address span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Badge Xác minh (độc lập hoàn toàn với huy hiệu quảng cáo) */
+.nh-prop-verified-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nh-prop-verified-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #e6f7f4;
+  color: #0f766e;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.nh-prop-verified-badge.is-inline {
+  padding: 3px 10px;
+  font-size: 12.5px;
+}
+
+.nh-prop-hero-amenities {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.nh-prop-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.nh-prop-chip svg {
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.nh-prop-chip.is-more {
+  background: #f8fafc;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.nh-prop-hero-price {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.nh-prop-price-prefix {
+  font-size: 17px;
+  font-weight: 600;
+  color: #0f766e;
+}
+
+.nh-prop-price-val {
+  font-size: clamp(26px, 2.3vw, 32px);
+  font-weight: 800;
+  color: #0f766e;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.nh-prop-price-val.is-muted {
+  font-size: 18px;
+  color: #64748b;
+}
+
+.nh-prop-price-unit {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.nh-prop-hero-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.nh-prop-btn-outline,
+.nh-prop-btn-call {
+  height: 48px;
+  border-radius: 12px;
+  font-size: 14.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  padding: 0 16px;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 140ms ease;
+}
+
+.nh-prop-btn-outline {
+  background: #ffffff;
+  border: 1.5px solid #0f766e;
+  color: #0f766e;
+}
+
+.nh-prop-btn-outline:hover:not(:disabled) {
+  background: #f0fdfa;
+  border-color: #115e59;
+  color: #115e59;
+}
+
+.nh-prop-btn-call.btn-card-contact {
+  width: 100%;
+  height: 48px;
+  border-radius: 12px;
+  background: #0f766e;
+  border: 1.5px solid #0f766e;
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+.nh-prop-btn-call.btn-card-contact:hover:not(:disabled) {
+  background: #115e59;
+  border-color: #115e59;
+}
+
+/* Nút Yêu thích tròn */
+.nh-prop-fav-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease, background 150ms ease;
+}
+
+.nh-prop-fav-btn.is-sm {
+  width: 34px;
+  height: 34px;
+}
+
+.nh-prop-fav-btn:hover:not(:disabled) {
+  border-color: #fda4af;
+  color: #e11d48;
+  background: #fff1f2;
+}
+
+.nh-prop-fav-btn.is-active {
+  color: #e11d48;
+  border-color: #fecdd3;
+  background: #fff1f2;
+}
+
+.nh-prop-fav-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   2. TRANG CHỦ — GRID 3 CỘT NHÀ TRỌ GỌN GÀNG (4 CẤP ĐỘ)
+   ========================================================================== */
+.nh-prop-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  align-items: stretch;
+}
+
+.nh-prop-card-media {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  background: #f1f5f9;
+  overflow: hidden;
+  padding: 0;
+}
+
+.nh-prop-card-img-link {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.nh-prop-card-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 240ms ease;
+}
+
+.nh-prop-card:hover .nh-prop-card-img {
+  transform: scale(1.03);
+}
+
+.nh-prop-card-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.nh-prop-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.nh-prop-card-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.nh-prop-card-title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.nh-prop-card-title a:hover {
+  color: #0f766e;
+}
+
+.nh-prop-card-address {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 13.5px;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+.nh-prop-card-address svg {
+  color: #0f766e;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.nh-prop-card-address span {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.nh-prop-card-footer {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.nh-prop-card-price {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.nh-prop-card-price-prefix {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f766e;
+}
+
+.nh-prop-card-price strong {
+  font-size: 20px;
+  font-weight: 800;
+  color: #0f766e;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.nh-prop-card-price strong.is-muted {
+  font-size: 15px;
+  color: #64748b;
+}
+
+.nh-prop-card-price-unit {
+  font-size: 13px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.nh-prop-card-call-icon.btn-card-contact.is-compact-icon {
+  width: 44px;
+  min-width: 44px;
+  height: 38px;
+  padding: 0;
+  border-radius: 10px;
+  background: #0f766e;
+  border: none;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nh-prop-card-call-icon.btn-card-contact.is-compact-icon:hover:not(:disabled) {
+  background: #115e59;
+}
+
+/* ==========================================================================
+   3. TRANG TÌM PHÒNG — BANNER CAO CẤP (52% ẢNH LỚN | 48% THÔNG TIN)
+   ========================================================================== */
+.nh-room-hero {
+  grid-template-columns: minmax(0, 52fr) minmax(0, 48fr);
+  min-height: 300px;
+  margin-bottom: 22px;
+}
+
+.nh-room-hero-media {
+  min-height: 300px;
+  max-height: 360px;
+}
+
+.nh-room-hero-img-link {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.nh-room-hero-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.nh-room-fav-overlay {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 4;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.94);
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+  transition: transform 150ms ease, color 150ms ease, background 150ms ease;
+}
+
+.nh-room-fav-overlay:hover:not(:disabled) {
+  transform: scale(1.06);
+  color: #e11d48;
+  background: #ffffff;
+}
+
+.nh-room-fav-overlay.is-active {
+  color: #e11d48;
+  background: #fff1f2;
+}
+
+.nh-room-hero-body {
+  padding: 24px 28px;
+  justify-content: center;
+}
+
+.nh-room-hero-content {
+  gap: 10px;
+}
+
+.nh-room-hero-title {
+  margin: 0;
+  font-size: clamp(24px, 2.3vw, 30px);
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.nh-room-hero-title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.nh-room-hero-title a:hover {
+  color: #0f766e;
+}
+
+.nh-room-hero-prop-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.nh-room-hero-prop-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.nh-room-hero-loc-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nh-room-hero-address {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 14px;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.nh-room-hero-address svg {
+  color: #0f766e;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.nh-room-avail-line {
+  margin: 2px 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #475569;
+}
+
+.nh-room-avail-line.is-available {
+  color: #059669;
+  font-weight: 600;
+}
+
+.nh-room-avail-line.is-stale {
+  color: #b45309;
+}
+
+.nh-room-avail-line.is-full {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.nh-room-hero-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.nh-room-hero-price {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.nh-room-hero-price strong {
+  font-size: clamp(26px, 2.2vw, 31px);
+  font-weight: 800;
+  color: #0f766e;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+.nh-room-hero-price span {
+  font-size: 14px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.nh-room-hero-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.nh-prop-btn-outline.is-room,
+.nh-prop-btn-call.btn-card-contact.is-room {
+  height: 44px;
+  padding: 0 18px;
+  width: auto;
+  font-size: 14px;
+}
+
+.nh-room-hero-compare {
+  padding-top: 6px;
+  border-top: 1px dashed rgba(217, 119, 6, 0.25);
+}
+
+.nh-room-hero-compare .comparison-select {
+  border: none;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+}
+
+/* ==========================================================================
+   4. TRANG TÌM PHÒNG — GRID 3 CỘT & THẺ PHÒNG TRỌ 4 CẤP ĐỘ
+   ========================================================================== */
+.prototype-search .listing-grid-container.nh-room-ad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+.nh-room-card {
+  height: 100%;
+}
+
+.nh-room-card-media {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #f1f5f9;
+  overflow: hidden;
+}
+
+.nh-room-card-media .room-thumb-link {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.nh-room-card-media .room-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 240ms ease;
+}
+
+.nh-room-card:hover .nh-room-card-media .room-img {
+  transform: scale(1.03);
+}
+
+.nh-room-card-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.nh-room-card-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.nh-room-card-title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.nh-room-card-title a:hover {
+  color: #0f766e;
+}
+
+.nh-room-card-prop-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #475569;
+  min-width: 0;
+}
+
+.nh-room-card-prop-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nh-room-verified-mini {
+  color: #0f766e;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.nh-room-card-address {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 13px;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+.nh-room-card-address svg {
+  color: #0f766e;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.nh-room-card-address span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.nh-room-card-amenities {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.nh-room-card-amenities .nh-prop-chip {
+  padding: 4px 9px;
+  font-size: 12.5px;
+  border-radius: 8px;
+}
+
+.nh-room-card-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nh-room-card-avail {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.nh-room-card-avail.is-available {
+  color: #059669;
+  font-weight: 600;
+}
+
+.nh-room-card-avail.is-stale {
+  color: #b45309;
+}
+
+.nh-room-card-avail.is-full {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.nh-room-utility-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.nh-room-utility-hint span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.nh-room-card-price-row {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.nh-room-card-price {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  min-width: 0;
+}
+
+.nh-room-card-price strong {
+  font-size: 21px;
+  font-weight: 800;
+  color: #0f766e;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.nh-room-card-price span {
+  font-size: 13px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.nh-room-card-compare-inline .comparison-select {
+  border: none;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  font-size: 13px;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.nh-room-card-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.nh-room-card-actions .nh-prop-btn-outline,
+.nh-room-card-actions .nh-prop-btn-call.btn-card-contact {
+  height: 42px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  padding: 0 10px;
+  width: 100%;
+}
+
+/* Ghi chú nhỏ ưu tiên tin tài trợ cạnh tổng kết quả */
+.nh-search-priority-note {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+/* Header tinh gọn "Tìm phòng tại Hòa Lạc" + nút "Xem bản đồ" */
+.nh-search-title-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.nh-search-page-title {
+  margin: 0;
+  font-size: clamp(26px, 2.6vw, 32px);
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.nh-search-map-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1.5px solid #0f766e;
+  color: #0f766e;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.nh-search-map-toggle-btn:hover {
+  background: #f0fdfa;
+  border-color: #115e59;
+  color: #115e59;
+}
+
+/* ==========================================================================
+   5. RESPONSIVE (1366 / 1024 / 768 / 390)
+   ========================================================================== */
+@media (max-width: 1200px) {
+  .nh-prop-hero-body,
+  .nh-room-hero-body {
+    padding: 20px 22px;
+  }
+
+  .nh-prop-grid,
+  .prototype-search .listing-grid-container.nh-room-ad-grid {
+    gap: 16px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .nh-prop-grid,
+  .prototype-search .listing-grid-container.nh-room-ad-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .nh-prop-hero,
+  .nh-room-hero {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+
+  .nh-prop-hero-gallery {
+    padding: 12px 12px 0 12px;
+    min-height: 240px;
+  }
+
+  .nh-prop-hero-gallery-link {
+    min-height: 240px;
+    max-height: 300px;
+  }
+
+  .nh-room-hero-media {
+    min-height: 240px;
+    max-height: 300px;
+  }
+}
+
+@media (max-width: 680px) {
+  .nh-home-featured-head {
+    margin-bottom: 14px;
+  }
+
+  .nh-prop-grid,
+  .prototype-search .listing-grid-container.nh-room-ad-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .nh-prop-hero-gallery.is-three .nh-prop-hero-gallery-link {
+    grid-template-columns: 1fr;
+    max-height: none;
+  }
+
+  .nh-prop-hero-gallery.is-three .nh-prop-hero-main-photo {
+    aspect-ratio: 16 / 10;
+  }
+
+  .nh-prop-hero-gallery.is-three .nh-prop-hero-side-photos {
+    grid-template-rows: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    height: 110px;
+  }
+
+  .nh-prop-hero-body,
+  .nh-room-hero-body {
+    padding: 16px 16px 18px;
+  }
+
+  .nh-prop-hero-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .nh-room-hero-bottom {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .nh-room-hero-cta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .nh-prop-btn-outline.is-room,
+  .nh-prop-btn-call.btn-card-contact.is-room {
+    width: 100%;
+    padding: 0 10px;
+  }
+
+  .nh-room-card-price-row {
+    flex-wrap: wrap;
+  }
+}

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 156" fill="none">
+  <!-- Floating post-card preview bubble (top-center) -->
+  <g stroke="#78350F" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M74 16H140C144 16 147 19 147 23V50C147 54 144 57 140 57H104L94 65V57H74C70 57 67 54 67 50V23C67 19 70 16 74 16Z" fill="#FFFFFF"/>
+    <!-- Mini landscape photo icon inside post -->
+    <rect x="74" y="23" width="24" height="20" rx="2.5" fill="#DBEAFE"/>
+    <path d="M76 40L83 32L88 37L92 33L96 40H76Z" fill="#60A5FA" stroke="none"/>
+    <circle cx="91" cy="28" r="2.2" fill="#FBBF24" stroke="none"/>
+    <!-- Post text lines -->
+    <line x1="104" y1="28" x2="138" y2="28" stroke="#94A3B8" stroke-width="3"/>
+    <line x1="104" y1="36" x2="132" y2="36" stroke="#CBD5E1" stroke-width="3"/>
+    <line x1="104" y1="44" x2="122" y2="44" stroke="#E2E8F0" stroke-width="3"/>
+  </g>
+
+  <!-- Floating Heart Bubble (top-right) -->
+  <g stroke="#78350F" stroke-width="1.35" stroke-linejoin="round">
+    <path d="M184 22C196 22 206 30 206 41C206 52 196 60 184 60C180 60 177 59 174 58L165 62L168 53C164 50 162 46 162 41C162 30 172 22 184 22Z" fill="#FFF1F2"/>
+    <path d="M184 49C184 49 174 43 174 37C174 34 176 32 179 32C181 32 183 33 184 35C185 33 187 32 189 32C192 32 194 34 194 37C194 43 184 49 184 49Z" fill="#F43F5E" stroke="none"/>
+  </g>
+
+  <!-- Group of 3 students with laptop -->
+  <g stroke="#451A03" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Left female student -->
+    <path d="M40 108C40 94 50 88 64 88C77 88 86 96 86 110V150H40V108Z" fill="#94A3B8"/>
+    <path d="M44 108C44 98 52 92 64 92C74 92 82 98 82 110V150H44V108Z" fill="#FFFFFF"/>
+    <!-- Hair back -->
+    <path d="M46 72C42 84 42 98 48 106H80C84 96 84 82 78 72Z" fill="#573B26"/>
+    <!-- Head -->
+    <circle cx="64" cy="72" r="13.5" fill="#FED7AA"/>
+    <path d="M51 70C52 58 62 54 73 58C77 60 79 65 78 71C72 64 59 64 51 70Z" fill="#573B26"/>
+    <circle cx="61" cy="72" r="1.2" fill="#451A03" stroke="none"/>
+    <circle cx="68" cy="72" r="1.2" fill="#451A03" stroke="none"/>
+    <path d="M62 77C64 79 67 79 68 77" stroke="#9A3412" stroke-width="1.2"/>
+
+    <!-- Right student (purple hoodie + cap) -->
+    <path d="M148 104C148 90 158 84 172 84C186 84 196 94 196 110V150H148V104Z" fill="#C4B5FD"/>
+    <circle cx="170" cy="70" r="13.5" fill="#FED7AA"/>
+    <!-- Cap -->
+    <path d="M155 66C156 55 166 52 177 55C183 57 185 62 184 66H155Z" fill="#FDE68A"/>
+    <path d="M150 66L164 65L164 68L149 69Z" fill="#F59E0B"/>
+    <circle cx="165" cy="70" r="1.2" fill="#451A03" stroke="none"/>
+    <circle cx="172" cy="70" r="1.2" fill="#451A03" stroke="none"/>
+    <path d="M165 76C167 78 170 78 171 76" stroke="#9A3412" stroke-width="1.2"/>
+
+    <!-- Center student (glasses, warm shirt) -->
+    <path d="M84 102C84 86 98 80 116 80C134 80 146 88 146 104V150H84V102Z" fill="#FDE68A"/>
+    <circle cx="115" cy="64" r="14.5" fill="#FED7AA"/>
+    <!-- Curly dark hair -->
+    <path d="M99 61C98 48 108 42 121 45C129 47 133 55 130 62C125 56 108 55 99 61Z" fill="#3F2B1D"/>
+    <!-- Round glasses -->
+    <circle cx="110" cy="64" r="4.2" fill="#FFFFFF" fill-opacity="0.45"/>
+    <circle cx="121" cy="64" r="4.2" fill="#FFFFFF" fill-opacity="0.45"/>
+    <line x1="114.2" y1="64" x2="116.8" y2="64"/>
+    <circle cx="110" cy="64" r="1.1" fill="#451A03" stroke="none"/>
+    <circle cx="121" cy="64" r="1.1" fill="#451A03" stroke="none"/>
+    <path d="M112 71C114 73 117 73 119 71" stroke="#9A3412" stroke-width="1.2"/>
+
+    <!-- Silver laptop in foreground center -->
+    <rect x="86" y="106" width="58" height="38" rx="4" fill="#E2E8F0"/>
+    <rect x="91" y="111" width="48" height="28" rx="2" fill="#F8FAFC"/>
+    <circle cx="115" cy="125" r="3.5" fill="#CBD5E1" stroke="none"/>
+    <rect x="76" y="144" width="78" height="6" rx="2.5" fill="#CBD5E1"/>
+  </g>
+</svg>

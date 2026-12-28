@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý phòng · loại.
+ * Phụ thuộc nội bộ gồm «auth-input.tsx», «inline-error.tsx», «primary-button.tsx», «tokens.ts», «animated-pressable.tsx», «registration-pickers.tsx», «motion.ts».
+ * Được tham chiếu từ «room-setup.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomSetupTypeModal», «RoomSetupTypeModalContent», «updateField», «appendPickedAssets», «handlePickLibrary», «handleTakePhoto», «removePhoto».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * room-setup-type-modal.tsx · F01075 · docs/modules/M05.md.
+ */
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -38,6 +47,12 @@ import { MultiSelectChecklistSheet, PhotoThumbnailTile } from './registration-pi
 
 const AMENITY_ITEMS: readonly (readonly [string, string])[] = Object.entries(ROOM_AMENITY_LABELS);
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible», «reduced», «editing».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference».
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomSetupTypeModal({
   visible,
   propertyId,
@@ -64,7 +79,7 @@ export function RoomSetupTypeModal({
       visible
       animationType={reduced ? 'none' : 'slide'}
       presentationStyle="fullScreen"
-      onRequestClose={onClose}
+      /* onRequestClose của Modal chuyển tới onClose. E05365. Tra nơi truyền E04211. */ onRequestClose={onClose}
     >
       <RoomSetupTypeModalContent
         key={editing ? `edit-${editing.localId}` : 'create-new'}
@@ -73,13 +88,19 @@ export function RoomSetupTypeModal({
         savedTypes={savedTypes}
         draftTypes={draftTypes}
         editing={editing}
-        onClose={onClose}
-        onSaveDraft={onSaveDraft}
+        /* onClose của RoomSetupTypeModalContent chuyển tới onClose. E05366. Tra nơi truyền E04211. */ onClose={onClose}
+        /* onSaveDraft của RoomSetupTypeModalContent chuyển tới onSaveDraft. E05367. Tra nơi truyền E04212. */ onSaveDraft={onSaveDraft}
       />
     </Modal>
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «editing», «/^\d+$/.test(form.price.trim()) && Number(form.price.trim()) > 0», «Platform.OS === 'ios'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «Boolean», «totalDraftPhotoStats», «form.photos.reduce», «filter», «v.trim».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomSetupTypeModalContent({
   propertyId,
   propertyName,
@@ -97,6 +118,7 @@ function RoomSetupTypeModalContent({
   onClose: () => void;
   onSaveDraft: (form: RoomTypeFormDraft, payload: RoomTypeRequestPayload, editingLocalId?: number) => void;
 }) {
+  /* Trạng thái «form» được cập nhật qua «setForm». K04603 · Nơi đặt lại gồm updateField, appendPickedAssets, removePhoto. */
   const [form, setForm] = useState<RoomTypeFormDraft>(() =>
     editing
       ? {
@@ -106,12 +128,17 @@ function RoomSetupTypeModalContent({
         }
       : { ...EMPTY_ROOM_TYPE_FORM, amenities: [], photos: [] }
   );
+  /* Trạng thái «errors» được cập nhật qua «setErrors». K04604 · Nơi đặt lại gồm updateField, appendPickedAssets, handleSubmit. */
   const [errors, setErrors] = useState<Record<string, string>>({});
+  /* Trạng thái «photoBusy» được cập nhật qua «setPhotoBusy». K04605 · Nơi đặt lại gồm appendPickedAssets. */
   const [photoBusy, setPhotoBusy] = useState(false);
+  /* Trạng thái «photoMessage» được cập nhật qua «setPhotoMessage». K04606 · Nơi đặt lại gồm appendPickedAssets, handlePickLibrary, handleTakePhoto. */
   const [photoMessage, setPhotoMessage] = useState<string | null>(null);
+  /* Trạng thái «amenitySheetOpen» được cập nhật qua «setAmenitySheetOpen». */
   const [amenitySheetOpen, setAmenitySheetOpen] = useState(false);
 
   // Collapsible optional sections
+  /* Trạng thái «feesOpen» được cập nhật qua «setFeesOpen». K04608 · Nơi đặt lại gồm handleSubmit. */
   const [feesOpen, setFeesOpen] = useState(() =>
     Boolean(
       editing &&
@@ -122,10 +149,13 @@ function RoomSetupTypeModalContent({
           editing.form.servicePrice)
     )
   );
+  /* Trạng thái «descOpen» được cập nhật qua «setDescOpen». K04609 · Nơi đặt lại gồm handleSubmit. */
   const [descOpen, setDescOpen] = useState(() => Boolean(editing?.form.description));
+  /* Trạng thái «photosOpen» được cập nhật qua «setPhotosOpen». K04610 · Nơi đặt lại gồm appendPickedAssets, handleSubmit. */
   const [photosOpen, setPhotosOpen] = useState(() =>
     Boolean(editing && (editing.form.photos.length > 0 || editing.form.imageUrl))
   );
+  /* Trạng thái «amenitiesOpen» được cập nhật qua «setAmenitiesOpen». */
   const [amenitiesOpen, setAmenitiesOpen] = useState(() =>
     Boolean(editing && editing.form.amenities.length > 0)
   );
@@ -137,6 +167,12 @@ function RoomSetupTypeModalContent({
     SETUP_LIMITS.maxTotalPhotos - otherPhotoStats.count - form.photos.length;
   const remainingSlots = Math.max(0, Math.min(remainingTypeSlots, remainingTotalSlots));
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «errors[key as string]».
+   * Nhận «key: K», «value: RoomTypeFormDraft[K]» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setForm», «setErrors».
+   * H04658 nhận thao tác từ E05369, E05370, E05371.
+   */
   const updateField = <K extends keyof RoomTypeFormDraft>(key: K, value: RoomTypeFormDraft[K]) => {
     setForm(prev => ({ ...prev, [key]: value }));
     if (errors[key as string]) {
@@ -148,6 +184,16 @@ function RoomSetupTypeModalContent({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!assets.length», «form.photos.length + added.length >= SETUP_LIMITS.maxPhotosPerType», «runningCount >= SETUP_LIMITS.maxTotalPhotos».
+   * Nhận «assets: ImagePicker.ImagePickerAsset[]» từ bên gọi.
+   * Điểm gọi chính gồm «warnings.push», «checkRegistrationAsset», «added.push», «Date.now», «slice», «toString».
+   * Các lời gọi cập nhật gồm «setPhotoBusy», «setPhotoMessage», «setForm», «setPhotosOpen», «setErrors».
+   * Xử lý lỗi qua «err».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * Điểm gọi trong mã gồm «handlePickLibrary», «handleTakePhoto».
+   * H04659 được tham chiếu từ handlePickLibrary, handleTakePhoto.
+   */
   const appendPickedAssets = async (assets: ImagePicker.ImagePickerAsset[]) => {
     if (!assets.length) return;
     setPhotoBusy(true);
@@ -209,6 +255,13 @@ function RoomSetupTypeModalContent({
     setPhotoBusy(false);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «photoBusy || remainingSlots <= 0», «!perm.granted», «!res.canceled && res.assets?.length».
+   * Điểm gọi chính gồm «ImagePicker.requestMediaLibraryPermissionsAsync», «ImagePicker.launchImageLibraryAsync», «appendPickedAssets».
+   * Các lời gọi cập nhật gồm «setPhotoMessage».
+   * Xử lý lỗi qua «catch».
+   * H04660 nhận thao tác từ E05383.
+   */
   const handlePickLibrary = async () => {
     if (photoBusy || remainingSlots <= 0) return;
     setPhotoMessage(null);
@@ -232,6 +285,13 @@ function RoomSetupTypeModalContent({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «photoBusy || remainingSlots <= 0», «!perm.granted», «!res.canceled && res.assets?.length».
+   * Điểm gọi chính gồm «ImagePicker.requestCameraPermissionsAsync», «ImagePicker.launchCameraAsync», «appendPickedAssets».
+   * Các lời gọi cập nhật gồm «setPhotoMessage».
+   * Xử lý lỗi qua «catch».
+   * H04661 nhận thao tác từ E05382.
+   */
   const handleTakePhoto = async () => {
     if (photoBusy || remainingSlots <= 0) return;
     setPhotoMessage(null);
@@ -253,11 +313,24 @@ function RoomSetupTypeModalContent({
     }
   };
 
+  /*
+   * Điểm gọi chính gồm «prev.photos.filter».
+   * Nhận «photoId: string» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setForm», «setPhotoMessage».
+   * H04662 nhận thao tác từ E05385.
+   */
   const removePhoto = (photoId: string) => {
     setForm(prev => ({ ...prev, photos: prev.photos.filter(p => p.id !== photoId) }));
     setPhotoMessage(null);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «index <= 0», «chosen».
+   * Nhận «index: number» từ bên gọi.
+   * Điểm gọi chính gồm «next.splice», «next.unshift».
+   * Các lời gọi cập nhật gồm «setForm».
+   * H04663 nhận thao tác từ E05384.
+   */
   const makeCoverPhoto = (index: number) => {
     if (index <= 0) return;
     setForm(prev => {
@@ -268,6 +341,12 @@ function RoomSetupTypeModalContent({
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!result.valid || !result.payload», «biểu thức tại chỗ», «result.errors.description».
+   * Điểm gọi chính gồm «validateSetupRoomTypeDraft», «onSaveDraft».
+   * Các lời gọi cập nhật gồm «setErrors», «setFeesOpen», «setDescOpen», «setPhotosOpen».
+   * H04664 nhận thao tác từ E05390.
+   */
   const handleSubmit = () => {
     const result = validateSetupRoomTypeDraft(
       form,
@@ -316,7 +395,7 @@ function RoomSetupTypeModalContent({
             accessibilityRole="button"
             accessibilityLabel="Đóng biểu mẫu thêm loại phòng"
             style={s.backBtn}
-            onPress={onClose}
+            /* onPress của AnimatedPressable chuyển tới onClose. E05368. */ onPress={onClose}
           >
             <Feather name="x" size={20} color={c.forestInk} />
           </AnimatedPressable>
@@ -355,7 +434,7 @@ function RoomSetupTypeModalContent({
               <AuthInput
                 label="Tên loại phòng *"
                 value={form.roomType}
-                onChangeText={v => updateField('roomType', v)}
+                /* «Tên loại phòng *» · xét errors[key as string] · cập nhật qua setForm, setErrors. E05369 → H04658. */ onChangeText={v => updateField('roomType', v)}
                 placeholder="VD: Studio ban công, Phòng gác lửng…"
                 error={errors.roomType}
                 maxLength={100}
@@ -366,7 +445,7 @@ function RoomSetupTypeModalContent({
                   <AuthInput
                     label="Diện tích (m²) *"
                     value={form.areaSqm}
-                    onChangeText={v => updateField('areaSqm', sanitizeDecimalInput(v))}
+                    /* «Diện tích (m²) *» · xét errors[key as string] · cập nhật qua setForm, setErrors. E05370 → H04658, H05639. */ onChangeText={v => updateField('areaSqm', sanitizeDecimalInput(v))}
                     placeholder="VD: 25"
                     keyboardType="decimal-pad"
                     error={errors.areaSqm}
@@ -377,7 +456,7 @@ function RoomSetupTypeModalContent({
                   <AuthInput
                     label="Sức chứa (người) *"
                     value={form.capacity}
-                    onChangeText={v => updateField('capacity', sanitizeDigitsInput(v))}
+                    /* «Sức chứa (người) *» · xét errors[key as string] · cập nhật qua setForm, setErrors. E05371 → H04658, H05640. */ onChangeText={v => updateField('capacity', sanitizeDigitsInput(v))}
                     placeholder="VD: 2"
                     keyboardType="number-pad"
                     error={errors.capacity}
@@ -390,7 +469,7 @@ function RoomSetupTypeModalContent({
                 <AuthInput
                   label="Giá thuê niêm yết (đ/tháng) *"
                   value={form.price}
-                  onChangeText={v => updateField('price', sanitizeDigitsInput(v))}
+                  /* «Giá thuê niêm yết (đ/tháng) *» · xét errors[key as string] · cập nhật qua setForm, setErrors. E05372 → H04658, H05640. */ onChangeText={v => updateField('price', sanitizeDigitsInput(v))}
                   placeholder="VD: 3500000"
                   keyboardType="number-pad"
                   error={errors.price}
@@ -419,7 +498,7 @@ function RoomSetupTypeModalContent({
                   errors.internetPrice ||
                   errors.servicePrice
               )}
-              onToggle={() => setFeesOpen(prev => !prev)}
+              /* «Tiền cọc & Chi phí dịch vụ» · cập nhật qua setFeesOpen. E05373. Setter cục bộ, xem effect khi giá trị đổi. */ onToggle={() => setFeesOpen(prev => !prev)}
             >
               <View style={s.feeRuleNote}>
                 <Feather name="info" size={14} color={c.primary} style={{ marginTop: 1 }} />
@@ -435,7 +514,7 @@ function RoomSetupTypeModalContent({
                 value={form.deposit}
                 placeholder="Bỏ trống nếu chưa xác định"
                 error={errors.deposit}
-                onChangeText={v => updateField('deposit', sanitizeDigitsInput(v))}
+                /* «Tiền đặt cọc» · xét errors[key as string] · cập nhật qua setForm, setErrors. E05374 → H04658, H05640. */ onChangeText={v => updateField('deposit', sanitizeDigitsInput(v))}
               />
               <FeeInputRow
                 label="Giá điện"
@@ -444,7 +523,7 @@ function RoomSetupTypeModalContent({
                 value={form.electricityPrice}
                 placeholder="VD: 3800"
                 error={errors.electricityPrice}
-                onChangeText={v => updateField('electricityPrice', sanitizeDigitsInput(v))}
+                /* «Giá điện» · xét errors[key as string] · cập nhật qua setForm, setErrors. E05375 → H04658, H05640. */ onChangeText={v => updateField('electricityPrice', sanitizeDigitsInput(v))}
               />
               <FeeInputRow
                 label="Giá nước"
@@ -453,7 +532,7 @@ function RoomSetupTypeModalContent({
                 value={form.waterPrice}
                 placeholder="VD: 25000"
                 error={errors.waterPrice}
-                onChangeText={v => updateField('waterPrice', sanitizeDigitsInput(v))}
+                /* «Giá nước» · xét errors[key as string] · cập nhật qua setForm, setErrors. E05376 → H04658, H05640. */ onChangeText={v => updateField('waterPrice', sanitizeDigitsInput(v))}
               />
               <FeeInputRow
                 label="Internet / Wi-Fi"
@@ -462,7 +541,7 @@ function RoomSetupTypeModalContent({
                 value={form.internetPrice}
                 placeholder="VD: 100000"
                 error={errors.internetPrice}
-                onChangeText={v => updateField('internetPrice', sanitizeDigitsInput(v))}
+                /* «Internet / Wi-Fi» · xét errors[key as string] · cập nhật qua setForm, setErrors. E05377 → H04658, H05640. */ onChangeText={v => updateField('internetPrice', sanitizeDigitsInput(v))}
               />
               <FeeInputRow
                 label="Phí dịch vụ chung"
@@ -471,7 +550,7 @@ function RoomSetupTypeModalContent({
                 value={form.servicePrice}
                 placeholder="VD: 150000"
                 error={errors.servicePrice}
-                onChangeText={v => updateField('servicePrice', sanitizeDigitsInput(v))}
+                /* «Phí dịch vụ chung» · xét errors[key as string] · cập nhật qua setForm, setErrors. E05378 → H04658, H05640. */ onChangeText={v => updateField('servicePrice', sanitizeDigitsInput(v))}
               />
             </ExpandableSection>
 
@@ -486,12 +565,12 @@ function RoomSetupTypeModalContent({
               }
               expanded={descOpen}
               hasError={Boolean(errors.description)}
-              onToggle={() => setDescOpen(prev => !prev)}
+              /* «Mô tả loại phòng» · cập nhật qua setDescOpen. E05379. Setter cục bộ, xem effect khi giá trị đổi. */ onToggle={() => setDescOpen(prev => !prev)}
             >
               <AuthInput
                 label="Mô tả chi tiết"
                 value={form.description}
-                onChangeText={v => updateField('description', v)}
+                /* «Mô tả chi tiết» · xét errors[key as string] · cập nhật qua setForm, setErrors. E05380 → H04658. */ onChangeText={v => updateField('description', v)}
                 placeholder="Mô tả ánh sáng, nội thất cơ bản, không gian bếp, ban công…"
                 multiline
                 maxLength={2000}
@@ -511,7 +590,7 @@ function RoomSetupTypeModalContent({
               }
               expanded={photosOpen}
               hasError={Boolean(errors.photos || errors.imageUrl)}
-              onToggle={() => setPhotosOpen(prev => !prev)}
+              /* «Hình ảnh loại phòng» · cập nhật qua setPhotosOpen. E05381. Setter cục bộ, xem effect khi giá trị đổi. */ onToggle={() => setPhotosOpen(prev => !prev)}
             >
               <View style={s.photoActionsRow}>
                 <AnimatedPressable
@@ -519,7 +598,7 @@ function RoomSetupTypeModalContent({
                   disabled={photoBusy || remainingSlots <= 0}
                   style={[s.photoActionBtn, (photoBusy || remainingSlots <= 0) && { opacity: 0.45 }]}
                   accessibilityLabel="Chụp ảnh loại phòng"
-                  onPress={handleTakePhoto}
+                  /* khóa khi photoBusy || remainingSlots <= 0 · xét photoBusy || remainingSlots <= 0 · cập nhật qua setPhotoMessage. E05382 → H04661. */ onPress={handleTakePhoto}
                 >
                   <Feather name="camera" size={16} color={c.primary} />
                   <Text style={s.photoActionText}>Chụp ảnh</Text>
@@ -530,7 +609,7 @@ function RoomSetupTypeModalContent({
                   disabled={photoBusy || remainingSlots <= 0}
                   style={[s.photoActionBtn, (photoBusy || remainingSlots <= 0) && { opacity: 0.45 }]}
                   accessibilityLabel="Chọn ảnh từ thư viện"
-                  onPress={handlePickLibrary}
+                  /* khóa khi photoBusy || remainingSlots <= 0 · xét photoBusy || remainingSlots <= 0 · cập nhật qua setPhotoMessage. E05383 → H04660. */ onPress={handlePickLibrary}
                 >
                   <Feather name="image" size={16} color={c.primary} />
                   <Text style={s.photoActionText}>Chọn từ thư viện</Text>
@@ -553,8 +632,8 @@ function RoomSetupTypeModalContent({
                       asset={photo}
                       index={index}
                       disabled={photoBusy}
-                      onMakeCover={() => makeCoverPhoto(index)}
-                      onRemove={() => removePhoto(photo.id)}
+                      /* khóa khi photoBusy · hiển thị phụ thuộc form.photos.length > 0 · xét index <= 0 · cập nhật qua setForm. E05384 → H04663. */ onMakeCover={() => makeCoverPhoto(index)}
+                      /* khóa khi photoBusy · hiển thị phụ thuộc form.photos.length > 0 · cập nhật qua setForm, setPhotoMessage. E05385 → H04662. */ onRemove={() => removePhoto(photo.id)}
                     />
                   ))}
                 </View>
@@ -563,7 +642,7 @@ function RoomSetupTypeModalContent({
               <AuthInput
                 label="Đường dẫn ảnh đại diện (URL tùy chọn)"
                 value={form.imageUrl}
-                onChangeText={v => updateField('imageUrl', v)}
+                /* «Đường dẫn ảnh đại diện (URL tùy chọn)» · xét errors[key as string] · cập nhật qua setForm, setErrors. E05386 → H04658. */ onChangeText={v => updateField('imageUrl', v)}
                 placeholder="https://..."
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -582,7 +661,7 @@ function RoomSetupTypeModalContent({
                   : 'Tùy chọn · Chọn nhanh theo nhóm hoặc xem tất cả'
               }
               expanded={amenitiesOpen}
-              onToggle={() => setAmenitiesOpen(prev => !prev)}
+              /* «Tiện nghi trong phòng» · cập nhật qua setAmenitiesOpen. E05387. Setter cục bộ, xem effect khi giá trị đổi. */ onToggle={() => setAmenitiesOpen(prev => !prev)}
             >
               <View style={{ gap: 12 }}>
                 {ROOM_AMENITY_GROUPS.map(group => {
@@ -600,7 +679,7 @@ function RoomSetupTypeModalContent({
                               accessibilityRole="checkbox"
                               accessibilityState={{ checked: active }}
                               style={[s.amenityQuickChip, active && s.amenityQuickChipActive]}
-                              onPress={() => {
+                              /* xét errors[key as string] · cập nhật qua setForm, setErrors. E05388 → H04658. */ onPress={() => {
                                 updateField(
                                   'amenities',
                                   active
@@ -631,7 +710,7 @@ function RoomSetupTypeModalContent({
                 scaleTo={0.98}
                 style={s.amenityPickerBtn}
                 accessibilityLabel={`Xem tất cả ${AMENITY_ITEMS.length} tiện nghi phòng`}
-                onPress={() => setAmenitySheetOpen(true)}
+                /* cập nhật qua setAmenitySheetOpen. E05389. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setAmenitySheetOpen(true)}
               >
                 <Feather name="sliders" size={16} color={c.primary} />
                 <Text style={s.amenityPickerText}>
@@ -647,7 +726,7 @@ function RoomSetupTypeModalContent({
           <View style={s.footer}>
             <PrimaryButton
               title={editing ? 'Cập nhật trong bản nháp' : 'Thêm vào bản nháp'}
-              onPress={handleSubmit}
+              /* xét !result.valid || !result.payload · cập nhật qua setErrors, setFeesOpen, setDescOpen. E05390 → H04664. */ onPress={handleSubmit}
             />
           </View>
         </KeyboardAvoidingView>
@@ -658,7 +737,7 @@ function RoomSetupTypeModalContent({
           items={AMENITY_ITEMS}
           isSelected={key => form.amenities.includes(key)}
           selectedCount={form.amenities.length}
-          onToggle={key => {
+          /* «Tiện nghi trong phòng» · xét errors[key as string] · cập nhật qua setAmenitiesOpen, setForm, setErrors. E05391 → H04658. */ onToggle={key => {
             const exists = form.amenities.includes(key);
             updateField(
               'amenities',
@@ -666,13 +745,18 @@ function RoomSetupTypeModalContent({
             );
             setAmenitiesOpen(true);
           }}
-          onClose={() => setAmenitySheetOpen(false)}
+          /* «Tiện nghi trong phòng» · cập nhật qua setAmenitySheetOpen. E05392. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setAmenitySheetOpen(false)}
         />
       </SafeAreaView>
     </SafeAreaProvider>
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «expanded».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function ExpandableSection({
   icon,
   title,
@@ -697,7 +781,7 @@ function ExpandableSection({
         accessibilityRole="button"
         accessibilityState={{ expanded }}
         style={s.accordionHeader}
-        onPress={onToggle}
+        /* onPress của AnimatedPressable chuyển tới onToggle. E05393. */ onPress={onToggle}
       >
         <View style={s.accordionIconWrap}>
           <Feather name={icon} size={16} color={c.primary} />
@@ -719,6 +803,11 @@ function ExpandableSection({
   );
 }
 
+/*
+ * Điểm gọi chính gồm «formatOptionalFeePreview», «value.trim».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function FeeInputRow({
   label,
   unit,
@@ -744,7 +833,7 @@ function FeeInputRow({
       <AuthInput
         label={`${label} (${unit})`}
         value={value}
-        onChangeText={onChangeText}
+        /* onChangeText của AuthInput chuyển tới onChangeText. E05394. */ onChangeText={onChangeText}
         placeholder={placeholder}
         keyboardType="number-pad"
         maxLength={9}

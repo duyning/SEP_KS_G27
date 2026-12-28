@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp thành phần giao diện xử lý phòng.
+ * Phụ thuộc nội bộ gồm «PortalUI.jsx», «Field.jsx», «MotionUI.jsx», «host.js», «room-types.js», «rooms.js», «room-modals.css».
+ * Được tham chiếu từ «HostRoomsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomEditorModal», «update», «input», «onChange», «error», «submit».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * RoomEditorModal.jsx · F00227 · docs/modules/M05.md. Các thao tác có thể đi qua A00186, A00187.
+ */
 import UIField from './common/Field.jsx';
 import { MotionButton } from './motion/MotionUI.jsx';
 import { useEffect, useRef, useState } from 'react';
@@ -8,17 +17,56 @@ import { ROOM_AMENITIES, money } from '../services/room-types.js';
 import '../styles/room-modals.css';
 import { editRoom, emptyRoom, roomPayload, validateRoom } from '../services/rooms.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «room», «type», «type.areaSqm==null».
+ * Nhận «{types,defaultTypeId,room,onClose,onSaved,creationBlocked=false}» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []».
+ * Điểm gọi chính gồm «useState», «editRoom», «emptyRoom», «useRef», «types.find», «String».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RoomEditorModal({types,defaultTypeId,room,onClose,onSaved,creationBlocked=false}) {
   const quotaReached = !room && creationBlocked;
+  /* Trạng thái «data» được cập nhật qua «setData». K00819 · Nơi đặt lại gồm update. */
   const [data,setData]=useState(()=>room?editRoom(room):emptyRoom(defaultTypeId));
+  /* Trạng thái «errors» được cập nhật qua «setErrors». K00820 · Nơi đặt lại gồm update, submit. */
   const [errors,setErrors]=useState({});const [failure,setFailure]=useState('');const [busy,setBusy]=useState(false);
+  /* Giữ «request» · yêu cầu giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const request=useRef();const form=useRef();
   useEffect(()=>()=>request.current?.abort(),[]);
   const type=types.find(item=>String(item.roomTypeId)===data.roomTypeId);
+  /*
+   * Đồng bộ hoặc cập nhật «update» trong phạm vi phòng.
+   * Nhận «key», «value» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setData», «setErrors».
+   * Điểm gọi trong mã gồm «onChange».
+   * H00874 nhận thao tác từ E00784, E00785.
+   */
   const update=(key,value)=>{setData(previous=>({...previous,[key]:value}));setErrors(previous=>({...previous,[key]:undefined}));};
-  const input=key=>({id:`room-${key}`,value:data[key],onChange:event=>update(key,event.target.value),'aria-invalid':Boolean(errors[key]),'aria-describedby':errors[key]?`room-error-${key}`:undefined});
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «errors[key]».
+   * Nhận «key» từ bên gọi.
+   * Điểm gọi chính gồm «Boolean».
+   * Điểm gọi trong mã gồm «RoomEditorModal».
+   * H00875 được tham chiếu từ RoomEditorModal.
+   */
+  const input=key=>({id:`room-${key}`,value:data[key],/* Điểm gọi chính gồm «update». Nhận «event» · sự kiện từ bên gọi. */ onChange:event=>update(key,event.target.value),'aria-invalid':Boolean(errors[key]),'aria-describedby':errors[key]?`room-error-${key}`:undefined});
+  /*
+   * Xử lý «error» trong phạm vi phòng.
+   * Nhận «key» từ bên gọi.
+   * Điểm gọi trong mã gồm «RoomEditorModal».
+   * H00877 được tham chiếu từ RoomEditorModal.
+   */
   const error=key=>errors[key]&&<p className="hr-field-error" id={`room-error-${key}`} role="alert">{errors[key]}</p>;
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «request.current||quotaReached», «room&&room.status==='OCCUPIED'&&data.status==='OCCUPIED'», «Object.keys(invalid).length».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «event.preventDefault», «validateRoom», «requestAnimationFrame», «focus», «form.current.querySelector», «hostApi.saveRoom».
+   * Các lời gọi cập nhật gồm «setErrors», «setFailure», «setBusy».
+   * Xử lý lỗi qua «cause».
+   * H00878 nhận thao tác từ E00783.
+   */
   const submit=async event=>{
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     event.preventDefault();if(request.current||quotaReached)return;
     const rawInvalid=validateRoom(data,types);
     if(room&&room.status==='OCCUPIED'&&data.status==='OCCUPIED'){delete rawInvalid.leaseStartDate;delete rawInvalid.leaseEndDate;}

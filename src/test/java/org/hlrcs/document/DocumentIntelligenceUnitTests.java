@@ -1,3 +1,10 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Kiểm thử.
+ * Bao phủ các hành vi của tài liệu qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «DocumentAiProperties.java», «DocumentSchemaValidator.java», «DocxContractReader.java», «ContractPdfExportService.java», «DocumentImageQualityChecker.java», «DocumentReconciliationEngine.java», «PiiMasker.java».
+ * Điểm đọc đầu tiên gồm «DocumentIntelligenceUnitTests», «generateQrCardPng», «multiPassZxingDecodesUprightRotatedTopRightAndLowContrastCccdQr», «qualityCheckerDistinguishesSharpBlurryDarkAndGlaredImages», «docxContractReaderExtractsParagraphsAndTablesInOrder», «templateEngineHandlesSplitRunsTablesAndMissingPlaceholdersAndExportsPdf», «reconciliationDetectsMatchedConflictSingleSourceAndMissing».
+ * DocumentIntelligenceUnitTests.java · F01945 · docs/modules/M03.md.
+ */
 package org.hlrcs.document;
 
 import com.google.zxing.BarcodeFormat;
@@ -35,11 +42,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 
+/* Kiểm thử các trường hợp của tài liệu. */
 class DocumentIntelligenceUnitTests {
 
     private static final String SAMPLE_CCCD_QR =
             "001204012345|012345678|NGUYỄN VĂN AN|15082002|Nam|Thôn 3, Thạch Hòa, Thạch Thất, Hà Nội|20062021";
 
+    /*
+     * Thao tác chính đi qua «StandardCharsets.UTF_8.name», «MatrixToImageWriter.toBufferedImage», «canvas.createGraphics», «g.setColor», «g.fillRect».
+     * Đầu vào gồm «payload» (String), «rotationDeg» (int), «embedTopRight» (boolean), «lowContrast» (boolean).
+     * Trả về «byte[]».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceUnitTests.multiPassZxingDecodesUprightRotatedTopRightAndLowContrastCccdQr».
+     */
     static byte[] generateQrCardPng(String payload, int rotationDeg, boolean embedTopRight, boolean lowContrast) throws Exception {
         BitMatrix matrix = new QRCodeWriter().encode(
                 payload, BarcodeFormat.QR_CODE, 260, 260,
@@ -91,6 +105,7 @@ class DocumentIntelligenceUnitTests {
         return out.toByteArray();
     }
 
+    /* Thao tác chính đi qua «generateQrCardPng», «CitizenIdentityQr.decodeExtended», «assertThat», «decoded.get», «CitizenIdentityQr.decode». T01164 đối chiếu qua assertThat. */
     @Test
     void multiPassZxingDecodesUprightRotatedTopRightAndLowContrastCccdQr() throws Exception {
         for (int deg : new int[]{0, 90, 180, 270}) {
@@ -109,6 +124,7 @@ class DocumentIntelligenceUnitTests {
         assertThat(CitizenIdentityQr.decode(lowContrastPng)).isPresent();
     }
 
+    /* Thao tác chính đi qua «sharp.createGraphics», «g.setColor», «g.fillRect», «g.setFont», «g.drawString». T01165 đối chiếu qua checker.evaluate, assertThat. */
     @Test
     void qualityCheckerDistinguishesSharpBlurryDarkAndGlaredImages() throws Exception {
         var checker = new DocumentImageQualityChecker(new DocumentAiProperties());
@@ -150,6 +166,7 @@ class DocumentIntelligenceUnitTests {
         assertThat(glareRep.isTooBright()).isTrue();
     }
 
+    /* Thao tác chính đi qua «doc.createParagraph», «doc.createTable», «table.getRow», «doc.write», «out.toByteArray». T01166 đối chiếu qua assertThat. */
     @Test
     void docxContractReaderExtractsParagraphsAndTablesInOrder() throws Exception {
         byte[] docx;
@@ -172,6 +189,7 @@ class DocumentIntelligenceUnitTests {
         assertThat(extracted.tables()).hasSize(1);
     }
 
+    /* Thao tác chính đi qua «doc.createParagraph», «p.createRun», «doc.createTable», «t.getRow», «doc.write». T01167 đối chiếu qua assertThat. */
     @Test
     void templateEngineHandlesSplitRunsTablesAndMissingPlaceholdersAndExportsPdf() throws Exception {
         // Create a Word template where {{tenant.fullName}} is split across 3 XWPFRuns (common Word XML behavior!)
@@ -206,6 +224,7 @@ class DocumentIntelligenceUnitTests {
         assertThat(new String(pdf.pdfBytes(), 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
     }
 
+    /* Thao tác chính đi qua «recon.reconcileField», «assertThat», «matched.verificationStatus», «matched.requiresReview», «conflict.verificationStatus». T01168 đối chiếu qua assertThat. */
     @Test
     void reconciliationDetectsMatchedConflictSingleSourceAndMissing() {
         var recon = new DocumentReconciliationEngine();
@@ -235,6 +254,7 @@ class DocumentIntelligenceUnitTests {
         assertThat(missing.verificationStatus()).isEqualTo(VerificationStatus.MISSING);
     }
 
+    /* Thao tác chính đi qua «schemaValidator.validateIdentityJson», «assertThat», «okSchema.valid», «badSchema.valid», «badSchema.errorCount». T01169 đối chiếu qua assertThat. Thiết lập phụ thuộc qua Mockito.mock, when. */
     @Test
     void schemaValidatorBusinessValidatorAndPiiMaskerEnforceStrictRules() {
         var schemaValidator = new DocumentSchemaValidator(new ObjectMapper());

@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý thanh toán.
+ * Phụ thuộc nội bộ gồm «DepositContactFields.jsx», «Modal.jsx», «PublicDepositPrimitives.jsx», «public-deposit-helpers.js», «room-deposits.js», «ui-clock.js».
+ * Được tham chiếu từ «RoomDepositDialogs.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PaymentCheckoutDialog», «handleOnline», «handleOffline», «handleEditContact», «handleCancelContact», «handleCopy», «handleSaveContact».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * PaymentCheckoutDialog.jsx · F00387 · docs/modules/M02.md. Các thao tác có thể đi qua A00333.
+ */
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -30,6 +39,14 @@ import {
 } from './public-deposit-helpers.js';
 import { BookingStepper, PaymentStatusPill } from './PublicDepositPrimitives.jsx';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof navigator !== 'undefined'», «!isPending || !order.expiresAt», «!canEditContact».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [isPending, order.expiresAt]», «useEffect []», «useEffect [canEditContact]».
+ * Điểm gọi chính gồm «useState», «Date.now», «useId», «useRef», «subscribeUiClock», «window.addEventListener».
+ * Các lời gọi cập nhật gồm «setNowMs», «setEditingContact».
+ * Trả về cây giao diện cho React render.
+ */
 export default function PaymentCheckoutDialog({
   receipt,
   houseName = '',
@@ -41,21 +58,36 @@ export default function PaymentCheckoutDialog({
   onClose,
 }) {
   const { order } = receipt;
+  /* Trạng thái «nowMs» được cập nhật qua «setNowMs» trong «PaymentCheckoutDialog». */
   const [nowMs, setNowMs] = useState(() => Date.now());
+  /* Trạng thái «toast» được cập nhật qua «setToast». K01831 · Nơi đặt lại gồm handleEditContact, handleCopy, handleSaveQr. */
   const [toast, setToast] = useState(null);
+  /* Trạng thái «copiedKey» được cập nhật qua «setCopiedKey». K01832 · Nơi đặt lại gồm handleCopy. */
   const [copiedKey, setCopiedKey] = useState('');
+  /* Trạng thái «imageError» được cập nhật qua «setImageError». */
   const [imageError, setImageError] = useState(false);
+  /* Trạng thái «imageAttempt» được cập nhật qua «setImageAttempt». */
   const [imageAttempt, setImageAttempt] = useState(0);
+  /* Trạng thái «savingQr» được cập nhật qua «setSavingQr». K01835 · Nơi đặt lại gồm handleSaveQr. */
   const [savingQr, setSavingQr] = useState(false);
+  /* Trạng thái «editingContact» được cập nhật qua «setEditingContact» trong «PaymentCheckoutDialog». K01836 · Nơi đặt lại gồm handleEditContact, handleCancelContact, handleSaveContact. */
   const [editingContact, setEditingContact] = useState(false);
+  /* Trạng thái «savingContact» được cập nhật qua «setSavingContact». K01837 · Nơi đặt lại gồm handleSaveContact. */
   const [savingContact, setSavingContact] = useState(false);
+  /* Trạng thái «contactError» được cập nhật qua «setContactError». K01838 · Nơi đặt lại gồm handleEditContact, handleCancelContact, handleSaveContact. */
   const [contactError, setContactError] = useState('');
+  /* Trạng thái «contactMessage» được cập nhật qua «setContactMessage». K01839 · Nơi đặt lại gồm handleEditContact, handleSaveContact. */
   const [contactMessage, setContactMessage] = useState('');
   const contactFormId = useId();
+  /* Giữ «contactFlight» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const contactFlight = useRef(false);
+  /* Giữ «returnToPayment» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const returnToPayment = useRef(false);
+  /* Giữ «dialogContent» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const dialogContent = useRef(null);
+  /* Giữ «footerAction» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const footerAction = useRef(null);
+  /* Trạng thái «isOffline» được cập nhật qua «setIsOffline». K01845 · Nơi đặt lại gồm handleOnline, handleOffline. */
   const [isOffline, setIsOffline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine === false : false
   );
@@ -70,14 +102,24 @@ export default function PaymentCheckoutDialog({
 
   const isPending = statusMeta.isPending;
 
+  /* Hiệu ứng liên quan đến «setNowMs», «Date.now», «subscribeUiClock» khi phụ thuộc thay đổi, gồm «isPending», «order.expiresAt». */
   useEffect(() => {
     if (!isPending || !order.expiresAt) return;
     setNowMs(Date.now());
     return subscribeUiClock(() => setNowMs(Date.now()), 1000);
   }, [isPending, order.expiresAt]);
 
+  /* Hiệu ứng liên quan đến «setIsOffline», «window.addEventListener», «window.removeEventListener» với danh sách phụ thuộc rỗng. Hàm trả về phụ trách dọn dẹp. K01847 · Có nhánh dọn tài nguyên qua window.removeEventListener. */
   useEffect(() => {
+    /*
+     * Xử lý thao tác «handleOnline» trong phạm vi thanh toán.
+     * Các lời gọi cập nhật gồm «setIsOffline».
+     */
     const handleOnline = () => setIsOffline(false);
+    /*
+     * Xử lý thao tác «handleOffline» trong phạm vi thanh toán.
+     * Các lời gọi cập nhật gồm «setIsOffline».
+     */
     const handleOffline = () => setIsOffline(true);
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
@@ -95,6 +137,7 @@ export default function PaymentCheckoutDialog({
   const showContactForm = editingContact && canEditContact;
   const isWaitingTransfer = order.status === 'WAITING_TRANSFER' && !countdown.timedOut;
   const isWaitingCash = order.status === 'PENDING_CASH_CONFIRM' && !countdown.timedOut;
+  /* Hiệu ứng liên quan đến «setEditingContact» khi phụ thuộc thay đổi, gồm «canEditContact». */
   useEffect(() => {
     if (!canEditContact) setEditingContact(false);
   }, [canEditContact]);
@@ -117,6 +160,11 @@ export default function PaymentCheckoutDialog({
   const confirmedAtText = formatConfirmedAtVi(order.confirmedAt);
   const stepperStep = showContactForm ? 1 : isPaid ? 3 : 2;
 
+  /*
+   * Xử lý thao tác «handleEditContact» trong phạm vi thanh toán.
+   * Các lời gọi cập nhật gồm «setContactError», «setContactMessage», «setToast», «setEditingContact».
+   * H01632 nhận thao tác từ E02061.
+   */
   function handleEditContact() {
     returnToPayment.current = true;
     setContactError('');
@@ -125,11 +173,23 @@ export default function PaymentCheckoutDialog({
     setEditingContact(true);
   }
 
+  /*
+   * Xử lý thao tác «handleCancelContact» trong phạm vi thanh toán.
+   * Các lời gọi cập nhật gồm «setEditingContact», «setContactError».
+   * H01633 nhận thao tác từ E02046.
+   */
   function handleCancelContact() {
     setEditingContact(false);
     setContactError('');
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «result.ok», «prev === key».
+   * Nhận «key», «label», «value» từ bên gọi.
+   * Điểm gọi chính gồm «copyTextSafe», «window.setTimeout».
+   * Các lời gọi cập nhật gồm «setToast», «setCopiedKey».
+   * H01634 nhận thao tác từ E02056, E02057, E02058.
+   */
   async function handleCopy(key, label, value) {
     const result = await copyTextSafe(value, label);
     setToast(result);
@@ -139,7 +199,16 @@ export default function PaymentCheckoutDialog({
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!canEditContact || isOffline || contactFlight.current», «invalid», «updated.status === 'EXPIRED'».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «event.preventDefault», «readDepositContact», «validateDepositContact», «event.currentTarget.elements.invalid.field.focus», «depositApi.updateContact», «onOrderUpdate».
+   * Các lời gọi cập nhật gồm «setContactError», «setSavingContact», «setContactMessage», «setEditingContact».
+   * Xử lý lỗi qua «error».
+   * H01635 nhận thao tác từ E02060.
+   */
   async function handleSaveContact(event) {
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     event.preventDefault();
     if (!canEditContact || isOffline || contactFlight.current) return;
     const contact = readDepositContact(event.currentTarget);
@@ -168,6 +237,13 @@ export default function PaymentCheckoutDialog({
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!order.qrUrl || savingQr», «!response.ok».
+   * Điểm gọi chính gồm «fetch», «response.blob», «URL.createObjectURL», «document.createElement», «document.body.appendChild», «anchor.click».
+   * Các lời gọi cập nhật gồm «setSavingQr», «setToast».
+   * Xử lý lỗi qua «Error», «catch».
+   * H01636 nhận thao tác từ E02055.
+   */
   async function handleSaveQr() {
     if (!order.qrUrl || savingQr) return;
     setSavingQr(true);
@@ -207,10 +283,10 @@ export default function PaymentCheckoutDialog({
     <div className="pbd-sticky-bar pbd-payment-actions">
       {showContactForm ? (
         <>
-          <button type="button" className="pbd-btn pbd-btn-sm" disabled={savingContact} onClick={handleCancelContact}>
+          <button type="button" className="pbd-btn pbd-btn-sm" disabled={savingContact} /* «Hủy sửa» · khóa khi savingContact · hiển thị phụ thuộc nhánh của showContactForm · cập nhật qua setEditingContact, setContactError. E02046 → H01633. */ onClick={handleCancelContact}>
             Hủy sửa
           </button>
-          <button
+          <button /* Gửi biểu mẫu liên kết qua thuộc tính form qua handleSaveContact. Nút bị khóa khi savingContact || isOffline. Tra E02060 tại biểu mẫu. */
             type="submit"
             form={contactFormId}
             className="pbd-btn pbd-btn-primary"
@@ -226,7 +302,7 @@ export default function PaymentCheckoutDialog({
             type="button"
             className="pbd-btn pbd-btn-sm"
             disabled={savingContact}
-            onClick={canEditContact ? handleEditContact : onClose}
+            /* «canEditContact ? 'Quay lại bước Thông tin' : undefined» · khóa khi savingContact · hiển thị phụ thuộc nhánh của isPending. E02047. */ onClick={canEditContact ? handleEditContact : onClose}
             aria-label={canEditContact ? 'Quay lại bước Thông tin' : undefined}
           >
             {canEditContact ? 'Quay lại' : 'Đóng'}
@@ -236,7 +312,7 @@ export default function PaymentCheckoutDialog({
               type="button"
               className="pbd-btn pbd-btn-primary"
               disabled={checking || isOffline || savingContact}
-              onClick={onCheckStatus}
+              /* khóa khi checking || isOffline || savingContact · hiển thị phụ thuộc onCheckStatus. E02048. */ onClick={onCheckStatus}
             >
               <RefreshCw size={15} className={checking ? 'pbd-spin' : undefined} aria-hidden="true" />
               <span>{checking ? 'Đang kiểm tra…' : 'Kiểm tra thanh toán'}</span>
@@ -249,7 +325,7 @@ export default function PaymentCheckoutDialog({
           type="button"
           className="pbd-btn pbd-btn-primary pbd-btn-full"
           disabled={savingContact}
-          onClick={onClose}
+          /* «Quay lại danh sách phòng» · khóa khi savingContact · hiển thị phụ thuộc nhánh của isPending. E02049. */ onClick={onClose}
         >
           Quay lại danh sách phòng
         </button>
@@ -263,7 +339,7 @@ export default function PaymentCheckoutDialog({
       subtitle={`Mã đơn: ${order.orderCode}`}
       className="pbd-modal pbd-payment-modal"
       maxWidth={isWaitingTransfer ? '620px' : '540px'}
-      onClose={showContactForm ? handleCancelContact : onClose}
+      /* «headerTitle» · điểm xử lý showContactForm ? handleCancelContact : onClose. E02050. */ onClose={showContactForm ? handleCancelContact : onClose}
       closeOnBackdrop={!showContactForm}
       closeDisabled={savingContact}
       footer={footer}
@@ -271,7 +347,7 @@ export default function PaymentCheckoutDialog({
       <div ref={dialogContent} className="pbd-dialog-scroll">
         <BookingStepper
           currentStep={stepperStep}
-          onEditInformation={canEditContact && !savingContact ? handleEditContact : undefined}
+          /* onEditInformation của BookingStepper chuyển tới canEditContact && !savingContact ? handleEditContact : undefined. E02051. */ onEditInformation={canEditContact && !savingContact ? handleEditContact : undefined}
         />
 
         {/* Network Offline Alert */}
@@ -298,7 +374,7 @@ export default function PaymentCheckoutDialog({
                 type="button"
                 className="pbd-btn pbd-btn-sm"
                 disabled={checking}
-                onClick={onCheckStatus}
+                /* «Thử lại» · khóa khi checking · hiển thị phụ thuộc onCheckStatus. E02052. */ onClick={onCheckStatus}
               >
                 Thử lại
               </button>
@@ -395,7 +471,7 @@ export default function PaymentCheckoutDialog({
                       <button
                         type="button"
                         className="pbd-btn pbd-btn-sm"
-                        onClick={() => {
+                        /* hiển thị phụ thuộc nhánh của imageError · cập nhật qua setImageError, setImageAttempt. E02053. */ onClick={() => {
                           setImageError(false);
                           setImageAttempt(v => v + 1);
                         }}
@@ -411,7 +487,7 @@ export default function PaymentCheckoutDialog({
                       width={240}
                       height={240}
                       alt="Mã VietQR chuyển tiền cọc trực tiếp tới tài khoản chủ trọ"
-                      onError={() => setImageError(true)}
+                      /* hiển thị phụ thuộc nhánh của imageError · cập nhật qua setImageError. E02054. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setImageError(true)}
                     />
                   )}
                 </div>
@@ -425,7 +501,7 @@ export default function PaymentCheckoutDialog({
                     type="button"
                     className="pbd-btn pbd-btn-sm"
                     disabled={savingQr}
-                    onClick={handleSaveQr}
+                    /* khóa khi savingQr · hiển thị phụ thuộc !imageError · xét !order.qrUrl || savingQr · cập nhật qua setSavingQr, setToast. E02055 → H01636. */ onClick={handleSaveQr}
                   >
                     {savingQr ? (
                       <Loader2 size={15} className="pbd-spin" aria-hidden="true" />
@@ -469,7 +545,7 @@ export default function PaymentCheckoutDialog({
                   <button
                     type="button"
                     className="pbd-copy-btn"
-                    onClick={() => handleCopy('account', 'số tài khoản', order.accountNumber)}
+                    /* «Sao chép số tài khoản» · hiển thị phụ thuộc order.accountNumber · xét result.ok · cập nhật qua setToast, setCopiedKey. E02056 → H01634. */ onClick={() => handleCopy('account', 'số tài khoản', order.accountNumber)}
                     aria-label="Sao chép số tài khoản"
                   >
                     {copiedKey === 'account' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
@@ -502,7 +578,7 @@ export default function PaymentCheckoutDialog({
                 <button
                   type="button"
                   className="pbd-copy-btn"
-                  onClick={() => handleCopy('code', 'nội dung chuyển khoản', order.orderCode)}
+                  /* «Sao chép nội dung chuyển khoản» · hiển thị phụ thuộc isWaitingTransfer && !showContactForm · xét result.ok · cập nhật qua setToast, setCopiedKey. E02058 → H01634. */ onClick={() => handleCopy('code', 'nội dung chuyển khoản', order.orderCode)}
                   aria-label="Sao chép nội dung chuyển khoản"
                 >
                   {copiedKey === 'code' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
@@ -543,7 +619,7 @@ export default function PaymentCheckoutDialog({
                 <button
                   type="button"
                   className="pbd-copy-btn"
-                  onClick={() => handleCopy('cash-code', 'mã đơn đặt cọc', order.orderCode)}
+                  /* «Sao chép mã đơn đặt cọc» · hiển thị phụ thuộc isWaitingCash && !showContactForm · xét result.ok · cập nhật qua setToast, setCopiedKey. E02059 → H01634. */ onClick={() => handleCopy('cash-code', 'mã đơn đặt cọc', order.orderCode)}
                   aria-label="Sao chép mã đơn đặt cọc"
                 >
                   {copiedKey === 'cash-code' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
@@ -557,7 +633,7 @@ export default function PaymentCheckoutDialog({
         <section className="pbd-form-card" aria-labelledby="pbd-receipt-contact-heading">
           <h4 id="pbd-receipt-contact-heading">Thông tin người đặt cọc</h4>
           {showContactForm ? (
-            <form id={contactFormId} className="deposit-form deposit-contact-form" onSubmit={handleSaveContact} noValidate>
+            <form id={contactFormId} className="deposit-form deposit-contact-form" /* hiển thị phụ thuộc nhánh của showContactForm · xét !canEditContact || isOffline || contactFlight.current · cập nhật qua setContactError, setSavingContact, setContactMessage. E02060 → H01635. Đích có thể có A00333. */ onSubmit={handleSaveContact} noValidate>
               <DepositContactFields
                 contact={{ name: order.tenantName, phone: order.tenantPhone, email: order.tenantEmail }}
                 disabled={savingContact}
@@ -573,7 +649,7 @@ export default function PaymentCheckoutDialog({
                 <div><dt>Email</dt><dd>{order.tenantEmail || 'Chưa cập nhật'}</dd></div>
               </dl>
               {canEditContact && !savingContact && (
-                <button type="button" className="pbd-btn pbd-btn-sm" onClick={handleEditContact}>
+                <button type="button" className="pbd-btn pbd-btn-sm" /* «Sửa thông tin liên hệ» · hiển thị phụ thuộc canEditContact && !savingContact · cập nhật qua setContactError, setContactMessage, setToast. E02061 → H01632. */ onClick={handleEditContact}>
                   Sửa thông tin liên hệ
                 </button>
               )}
@@ -697,7 +773,7 @@ export default function PaymentCheckoutDialog({
                 <button
                   type="button"
                   className="pbd-copy-btn"
-                  onClick={() => handleCopy('review-code', 'mã đơn đặt cọc', order.orderCode)}
+                  /* «Sao chép mã đơn đặt cọc» · hiển thị phụ thuộc isReview · xét result.ok · cập nhật qua setToast, setCopiedKey. E02062 → H01634. */ onClick={() => handleCopy('review-code', 'mã đơn đặt cọc', order.orderCode)}
                   aria-label="Sao chép mã đơn đặt cọc"
                 >
                   {copiedKey === 'review-code' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}

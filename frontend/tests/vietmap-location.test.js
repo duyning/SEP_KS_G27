@@ -1,9 +1,16 @@
+/*
+ * Module Bản đồ và địa chỉ · Kiểm thử.
+ * Bao phủ các hành vi của VietMap qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «vietmap-location.js».
+ * Điểm đọc đầu tiên gồm «getItem».
+ * vietmap-location.test.js · F00925 · docs/modules/M09.md.
+ */
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import {vietmapLocation} from '../src/services/vietmap-location.js';
 const previousFetch=globalThis.fetch;
 after(()=>globalThis.fetch=previousFetch);
-globalThis.sessionStorage={getItem:()=> 'fixture-token'};globalThis.localStorage={getItem:()=>null};
+globalThis.sessionStorage={/* Đọc hoặc tra cứu «getItem» trong phạm vi VietMap. */ getItem:()=> 'fixture-token'};globalThis.localStorage={/* Đọc hoặc tra cứu «getItem» trong phạm vi VietMap. */ getItem:()=>null};
 test('location search sends focus in latitude/longitude order to authenticated backend only',async()=>{
  globalThis.fetch=async(url,options)=>{assert.equal(url,'/api/property-location/autocomplete');assert.equal(options.headers.Authorization,'Bearer fixture-token');assert.equal(options.method,'POST');assert.deepEqual(JSON.parse(options.body),{text:'Nhà trọ',latitude:21.1,longitude:105.2});return new Response(JSON.stringify({success:true,data:[{refId:'auto:opaque+value',display:'Địa chỉ'}]}));};
  assert.equal((await vietmapLocation.autocomplete('Nhà trọ',[21.1,105.2]))[0].refId,'auto:opaque+value');

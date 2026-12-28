@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của «feature-upgrade-gate» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «feature-gate-config.js», «subscription-helpers.js».
+ * Điểm đọc đầu tiên gồm «read».
+ * feature-upgrade-gate.test.js · F00841 · docs/modules/M04.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -17,6 +24,10 @@ import {
 } from '../src/components/subscription/subscription-helpers.js';
 
 const root = path.resolve(import.meta.dirname, '..');
+/*
+ * Điểm gọi chính gồm «fs.readFileSync», «path.join».
+ * Nhận «rel» từ bên gọi.
+ */
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
 test('resolveFeatureGateConfig returns distinct icon, title, description, benefits, and exact featureKey for all 4 host screens', () => {

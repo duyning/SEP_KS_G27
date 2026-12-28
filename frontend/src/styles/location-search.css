@@ -1,2 +1,8 @@
+/*
+ * Module Bản đồ và địa chỉ · Web React.
+ * Định nghĩa kiểu hiển thị cho vị trí · tìm kiếm với nhóm bộ chọn như «.accommodation-freshness».
+ * Được tham chiếu từ «AccommodationMap.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * location-search.css · F00728 · docs/modules/M09.md.
+ */
 /* Shared freshness indicator used by AccommodationMap and RoomComparisonPage. */
 .accommodation-freshness { color: #92400e; font-size: .875rem; }

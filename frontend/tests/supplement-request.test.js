@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của «supplement-request» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «supplement-request.js».
+ * supplement-request.test.js · F00920 · docs/modules/M04.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { supplementGroups, composeSupplementNote, parseSupplementFeedback } from '../src/services/supplement-request.js';

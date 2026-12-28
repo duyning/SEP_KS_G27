@@ -1,3 +1,9 @@
+/*
+ * Module Tài khoản và phân quyền · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-profile-phone-otp.cjs» cho tài khoản và phân quyền.
+ * Điểm đọc đầu tiên gồm «ok», «bad».
+ * check-profile-phone-otp.cjs · F00081 · docs/modules/M06.md.
+ */
 // Browser-only API fixtures. No SMS and no real database writes.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -6,7 +12,7 @@ const base=process.env.OTP_TEST_URL||'http://127.0.0.1:5187';
  const page=await browser.newPage({reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>sessionStorage.setItem('hlrcs_access_token','otp-browser-fixture'));
  let user={userId:52,fullName:'Người dùng Google',email:'google@example.test',phoneNumber:null,googleAccount:true,role:'USER',status:'ACTIVE',organization:'',preferredArea:''},writes=0,checks=0,sends=0,failSend=false,failSave=false;
- await page.route('**/api/**',r=>{const p=new URL(r.request().url()).pathname,body=r.request().postDataJSON();const ok=data=>r.fulfill({json:{success:true,data}}),bad=(message,status=400)=>r.fulfill({status,json:{success:false,message}});
+ await page.route('**/api/**',r=>{const p=new URL(r.request().url()).pathname,body=r.request().postDataJSON();/* ok(data) trả JSON thành công. bad(message, status) mô phỏng lỗi, mặc định HTTP 400, để kiểm tra cách form xử lý lỗi xác minh. */ const ok=data=>r.fulfill({json:{success:true,data}}),bad=(message,status=400)=>r.fulfill({status,json:{success:false,message}});
   if(p==='/api/auth/me')return ok(user);
   if(p.endsWith('/send-otp')){sends++;if(failSend)return bad('Dịch vụ SMS chưa được cấu hình.',503);return ok({phoneNumber:body.phoneNumber,expiresAt:new Date(Date.now()+300000).toISOString(),resendAt:new Date(Date.now()+60000).toISOString()});}
   if(p.endsWith('/verify-otp')){checks++;if(body.code!=='123456')return bad('Mã OTP không đúng hoặc đã hết hạn.');return ok({verified:true});}

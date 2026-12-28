@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho ngân hàng · dịch vụ.
+ * Phụ thuộc nội bộ gồm «Bank.java», «Service.java», «BankAccountRepository.java», «BankRepository.java», «InvoicePaymentSnapshotRepository.java».
+ * Được tham chiếu từ «BankDirectoryController.java», «BankAccountService.java», «PaymentSettingsAndVietQrTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «BankDirectoryService», «BankView», «ExternalBankPayload», «SyncOutcome», «listBanks», «findSupportedBankByBinOrCode», «scheduledDailySync».
+ * BankDirectoryService.java · F01730 · docs/modules/M02.md. Bảng liên quan gồm banks, bank_accounts, invoice_payment_snapshots. Điểm kích hoạt ngoài HTTP gồm BankDirectoryService.scheduledDailySync.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -20,6 +28,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
+/* Cung cấp «BankDirectoryService» trong phạm vi ngân hàng · dịch vụ. */
 /**
  * Manages the supported Vietnamese bank directory synced from GET https://api.vietqr.io/v2/banks.
  * Caches in DB + memory, retries with bounded attempts and timeout, refreshes daily,
@@ -51,6 +60,7 @@ public class BankDirectoryService {
     private final AtomicReference<List<BankView>> memoryCache = new AtomicReference<>(List.of());
     private volatile Instant lastSyncAttempt;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý ngân hàng. */
     public record BankView(
             String bin,
             String bankCode,
@@ -62,6 +72,7 @@ public class BankDirectoryService {
             boolean active
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý ngân hàng. */
     public record ExternalBankPayload(
             String bin,
             String code,
@@ -72,6 +83,7 @@ public class BankDirectoryService {
             boolean lookupSupported
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «SyncOutcome». */
     public record SyncOutcome(boolean syncedFromApi, int totalBanks, boolean usedCacheFallback, String message) {}
 
     private static final List<ExternalBankPayload> BASELINE_SEED = List.of(
@@ -102,6 +114,14 @@ public class BankDirectoryService {
             new ExternalBankPayload("970424", "SHBVN", "Ngân hàng TNHH MTV Shinhan Việt Nam", "ShinhanBank", "https://api.vietqr.io/img/SHBVN.png", true, true)
     );
 
+    /*
+     * Thao tác chính đi qua «ensureInitialized», «memoryCache.get», «cached.isEmpty», «reloadCacheFromDb», «query.isBlank».
+     * Đầu vào gồm «query» · truy vấn (String).
+     * Trả về «List<BankView>» với các giá trị trực tiếp như «cached».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(query == null || query.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «BankDirectoryController.list».
+     */
     @Transactional
     public List<BankView> listBanks(String query) {
         ensureInitialized();
@@ -121,6 +141,15 @@ public class BankDirectoryService {
                 .toList();
     }
 
+    /*
+     * Thao tác chính đi qua «binOrCode.isBlank», «Optional.empty», «ensureInitialized», «binOrCode.trim», «banks.findByBin».
+     * Đầu vào gồm «binOrCode» (String).
+     * Trả về «Optional<Bank>» với các giá trị trực tiếp như «byBin».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(binOrCode == null || binOrCode.isBlank()) → trả về sớm», «(byBin.isPresent()) → trả về sớm».
+     * Điểm gọi trong mã gồm «BankAccountService.createAccount», «BankAccountService.updateAccount», «BankAccountService.validateSupportedBank».
+     * H07576 · banks.
+     */
     @Transactional
     public Optional<Bank> findSupportedBankByBinOrCode(String binOrCode) {
         if (binOrCode == null || binOrCode.isBlank()) return Optional.empty();
@@ -131,6 +160,12 @@ public class BankDirectoryService {
         return banks.findByBankCodeIgnoreCase(clean);
     }
 
+    /*
+     * Thao tác chính đi qua «syncFromExternalApi».
+     * Thực thi trong transaction do Spring quản lý.
+     * Spring gọi định kỳ theo cấu hình trong @Scheduled.
+     * Điểm dừng trong thân hàm gồm «(!syncEnabled) → trả về sớm».
+     */
     @Scheduled(cron = "0 0 3 * * *", zone = "Asia/Ho_Chi_Minh")
     @Transactional
     public void scheduledDailySync() {
@@ -138,6 +173,12 @@ public class BankDirectoryService {
         syncFromExternalApi();
     }
 
+    /*
+     * Thao tác chính đi qua «Instant.now», «seedBaselineIfEmpty», «reloadCacheFromDb», «cached.size», «fetchWithRetry».
+     * Trả về «SyncOutcome».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «BankDirectoryController.sync», «BankDirectoryService.scheduledDailySync», «BankDirectoryService.ensureInitialized».
+     */
     @Transactional
     public SyncOutcome syncFromExternalApi() {
         lastSyncAttempt = Instant.now();
@@ -161,6 +202,13 @@ public class BankDirectoryService {
         return new SyncOutcome(false, cached.size(), true, "API danh sách ngân hàng tạm thời không khả dụng; đang sử dụng dữ liệu cache.");
     }
 
+    /*
+     * Thao tác chính đi qua «Instant.now», «fetcher.get», «fetched.isEmpty», «upsertBanks», «reloadCacheFromDb».
+     * Đầu vào gồm «fetcher» (java.util.function.Supplier<List<ExternalBankPayload>>).
+     * Trả về «SyncOutcome».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «PaymentSettingsAndVietQrTests.fullMultiTenantPaymentSettingsDynamicVietQrSnapshotsAndSecuritySuite».
+     */
     /**
      * Allows deterministic testing of external API failure / fallback without hitting external network.
      */
@@ -182,6 +230,12 @@ public class BankDirectoryService {
         return new SyncOutcome(false, cached.size(), true, "Không thể kết nối API danh sách ngân hàng; đang dùng cache.");
     }
 
+    /*
+     * Thao tác chính đi qua «memoryCache.get», «banks.count», «syncFromExternalApi», «seedBaselineIfEmpty», «reloadCacheFromDb».
+     * Điểm dừng trong thân hàm gồm «(!memoryCache.get().isEmpty() && banks.count() > 0) → trả về sớm».
+     * Điểm gọi trong mã gồm «BankDirectoryService.listBanks», «BankDirectoryService.findSupportedBankByBinOrCode».
+     * H07580 · banks.
+     */
     private void ensureInitialized() {
         if (!memoryCache.get().isEmpty() && banks.count() > 0) {
             return;
@@ -198,11 +252,23 @@ public class BankDirectoryService {
         reloadCacheFromDb();
     }
 
+    /*
+     * Thao tác chính đi qua «banks.count», «upsertBanks».
+     * Điểm dừng trong thân hàm gồm «(banks.count() > 0) → trả về sớm».
+     * Điểm gọi trong mã gồm «BankDirectoryService.syncFromExternalApi», «BankDirectoryService.syncWithFetcher», «BankDirectoryService.ensureInitialized».
+     * H07581 · banks.
+     */
     private void seedBaselineIfEmpty() {
         if (banks.count() > 0) return;
         upsertBanks(BASELINE_SEED, false);
     }
 
+    /*
+     * Thao tác chính đi qua «fetchOnce», «Thread.sleep», «Thread.currentThread», «lastError.getMessage».
+     * Trả về «List<ExternalBankPayload>».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm gọi trong mã gồm «BankDirectoryService.syncFromExternalApi».
+     */
     private List<ExternalBankPayload> fetchWithRetry() {
         Exception lastError = null;
         for (int attempt = 1; attempt <= MAX_SYNC_ATTEMPTS; attempt++) {
@@ -223,6 +289,13 @@ public class BankDirectoryService {
         throw new IllegalStateException("Đồng bộ danh sách ngân hàng thất bại: " + (lastError != null ? lastError.getMessage() : "unknown"), lastError);
     }
 
+    /*
+     * Thao tác chính đi qua «factory.setConnectTimeout», «factory.setReadTimeout», «RestClient.builder», «client.get», «raw.isBlank».
+     * Trả về «List<ExternalBankPayload>» với các giá trị trực tiếp như «result».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm dừng trong thân hàm gồm «(raw == null || raw.isBlank()) → dừng bằng ngoại lệ», «(!data.isArray() || data.isEmpty()) → dừng bằng ngoại lệ», «(!bin.matches(…) || code.isBlank() || name.isBlank()) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «BankDirectoryService.fetchWithRetry».
+     */
     private List<ExternalBankPayload> fetchOnce() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(connectTimeoutMs);
@@ -266,6 +339,12 @@ public class BankDirectoryService {
         return result;
     }
 
+    /*
+     * Thao tác chính đi qua «Instant.now», «incomingBins.add», «item.bin», «banks.findByBin», «b.setBin».
+     * Đầu vào gồm «items» (List<ExternalBankPayload>), «markSynced» (boolean).
+     * Điểm gọi trong mã gồm «BankDirectoryService.syncFromExternalApi», «BankDirectoryService.syncWithFetcher», «BankDirectoryService.seedBaselineIfEmpty».
+     * H07584 · banks, bank_accounts, invoice_payment_snapshots.
+     */
     private void upsertBanks(List<ExternalBankPayload> items, boolean markSynced) {
         Instant now = Instant.now();
         Set<String> incomingBins = new HashSet<>();
@@ -308,6 +387,12 @@ public class BankDirectoryService {
         banks.flush();
     }
 
+    /*
+     * Thao tác chính đi qua «banks.findByActiveTrueOrderByShortNameAsc», «b.getBin», «b.getBankCode», «b.getName», «b.getShortName».
+     * Trả về «List<BankView>» với các giá trị trực tiếp như «list».
+     * Điểm gọi trong mã gồm «BankDirectoryService.listBanks», «BankDirectoryService.syncFromExternalApi», «BankDirectoryService.syncWithFetcher».
+     * H07585 · banks.
+     */
     private List<BankView> reloadCacheFromDb() {
         List<BankView> list = banks.findByActiveTrueOrderByShortNameAsc().stream()
                 .map(b -> new BankView(

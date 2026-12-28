@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Màn hình hoặc route cho «index».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «auth-context.tsx», «use-realtime-resource.ts», «auth.ts», «tenant-billing.ts».
+ * Điểm đọc đầu tiên gồm «TabKey», «TypeFilterKey», «TenantBillsScreen», «load», «typeScoped», «unpaid», «paid».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * index.tsx · F00962 · docs/modules/M04.md. Mở qua /bills. Kiểm tra layout và phiên theo màn hình.
+ */
 import { Feather } from '@expo/vector-icons';
 import { type Href, router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
@@ -27,18 +35,43 @@ import {
   type TenantInvoiceType,
 } from '@/services/tenant-billing';
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 type TabKey = 'unpaid' | 'paid' | 'history';
+/* Khai báo cấu trúc dữ liệu dùng cho loại. */
 type TypeFilterKey = 'ALL' | 'RENT_AND_SERVICE' | 'UTILITIES';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!user», «isRefresh», «!token».
+ * Hook và phụ thuộc trực tiếp gồm «useCallback [user]», «useFocusEffect», «useCallback [load]».
+ * Điểm gọi chính gồm «useAuth», «useState», «tokenStore.get», «fetchTenantBills», «load», «useRealtimeResource».
+ * Các lời gọi cập nhật gồm «setBills», «setLoading», «setRefreshing», «setError».
+ * Xử lý lỗi qua «Error», «err».
+ * Trả về cây giao diện cho React render.
+ */
 export default function TenantBillsScreen() {
   const { user } = useAuth();
+  /* Trạng thái «tab» được cập nhật qua «setTab». */
   const [tab, setTab] = useState<TabKey>('unpaid');
+  /* Trạng thái «typeFilter» được cập nhật qua «setTypeFilter». */
   const [typeFilter, setTypeFilter] = useState<TypeFilterKey>('ALL');
+  /* Trạng thái «bills» được cập nhật qua «setBills» trong «TenantBillsScreen». */
   const [bills, setBills] = useState<TenantBillSummary[]>([]);
+  /* Trạng thái «loading» được cập nhật qua «setLoading» trong «TenantBillsScreen». K03436 · Ban đầu true. true là đang chờ dữ liệu, false là đã ra khỏi trạng thái chờ. */
   const [loading, setLoading] = useState(true);
+  /* Trạng thái «refreshing» được cập nhật qua «setRefreshing» trong «TenantBillsScreen». K03437 · Ban đầu false. true là đang làm mới, false là đã ra khỏi lượt làm mới. */
   const [refreshing, setRefreshing] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError» trong «TenantBillsScreen». */
   const [error, setError] = useState<string | null>(null);
 
+  /* Giữ tham chiếu hàm «load» khi phụ thuộc thay đổi, gồm «user». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!user», «isRefresh», «!token».
+   * Nhận «isRefresh = false» từ bên gọi.
+   * Điểm gọi chính gồm «tokenStore.get», «fetchTenantBills».
+   * Các lời gọi cập nhật gồm «setBills», «setLoading», «setRefreshing», «setError».
+   * Xử lý lỗi qua «Error», «err».
+   * Điểm gọi trong mã gồm «TenantBillsScreen».
+   */
   const load = useCallback(
     async (isRefresh = false) => {
       if (!user) {
@@ -79,6 +112,11 @@ export default function TenantBillsScreen() {
     }).catch(()=>{});
   },Boolean(user));
 
+  /* Tính lại «typeScoped» khi phụ thuộc thay đổi, gồm «bills», «typeFilter». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «typeFilter === 'ALL'», «b.kind === 'UTILITIES'».
+   * Điểm gọi chính gồm «bills.filter».
+   */
   const typeScoped = useMemo(() => {
     if (typeFilter === 'ALL') return bills;
     return bills.filter(b => {
@@ -86,14 +124,18 @@ export default function TenantBillsScreen() {
       return t === typeFilter;
     });
   }, [bills, typeFilter]);
+  /* Tính lại «unpaid» khi phụ thuộc thay đổi, gồm «typeScoped». */
+  /* Điểm gọi chính gồm «typeScoped.filter». */
   const unpaid = useMemo(() => typeScoped.filter(b => b.status !== 'PAID' && b.status !== 'CANCELLED'), [typeScoped]);
+  /* Tính lại «paid» khi phụ thuộc thay đổi, gồm «typeScoped». */
+  /* Điểm gọi chính gồm «typeScoped.filter». */
   const paid = useMemo(() => typeScoped.filter(b => b.status === 'PAID'), [typeScoped]);
   const visible = tab === 'unpaid' ? unpaid : tab === 'paid' ? paid : typeScoped;
 
   return (
     <SafeAreaView style={s.safe} edges={['top']}>
       <View style={s.header}>
-        <Pressable style={s.backBtn} onPress={() => router.back()} accessibilityLabel="Quay lại">
+        <Pressable style={s.backBtn} /* onPress của Pressable chuyển tới router.back. E03820. */ onPress={() => router.back()} accessibilityLabel="Quay lại">
           <Feather name="arrow-left" size={20} color={c.forestInk} />
         </Pressable>
         <View style={{ flex: 1 }}>
@@ -114,7 +156,7 @@ export default function TenantBillsScreen() {
           <Pressable
             key={key}
             style={[s.tab, typeFilter === key && s.tabActive]}
-            onPress={() => setTypeFilter(key)}
+            /* cập nhật qua setTypeFilter. E03821. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setTypeFilter(key)}
           >
             <Text style={[s.tabText, typeFilter === key && s.tabTextActive]}>{label}</Text>
           </Pressable>
@@ -132,7 +174,7 @@ export default function TenantBillsScreen() {
           <Pressable
             key={key}
             style={[s.tab, tab === key && s.tabActive]}
-            onPress={() => setTab(key)}
+            /* cập nhật qua setTab. E03822. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setTab(key)}
           >
             <Text style={[s.tabText, tab === key && s.tabTextActive]}>{label}</Text>
           </Pressable>
@@ -141,7 +183,7 @@ export default function TenantBillsScreen() {
 
       <ScrollView
         contentContainerStyle={s.list}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={c.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} /* xét !user · cập nhật qua setBills, setLoading, setRefreshing. E03823 → H03934. */ onRefresh={() => void load(true)} tintColor={c.primary} />}
       >
         {loading ? (
           <View style={s.center}>
@@ -151,7 +193,7 @@ export default function TenantBillsScreen() {
         ) : error ? (
           <View style={s.errorBox}>
             <Text style={s.errorText}>{error}</Text>
-            <Pressable style={s.retryBtn} onPress={() => void load(false)}>
+            <Pressable style={s.retryBtn} /* hiển thị phụ thuộc nhánh của error · xét !user · cập nhật qua setBills, setLoading, setRefreshing. E03824 → H03934. */ onPress={() => void load(false)}>
               <Text style={s.retryText}>Thử lại</Text>
             </Pressable>
           </View>
@@ -168,7 +210,7 @@ export default function TenantBillsScreen() {
             <Pressable
               key={bill.id}
               style={[s.card, bill.overdue && s.cardOverdue]}
-              onPress={() => router.push(`/bills/${bill.id}` as Href)}
+              /* hiển thị phụ thuộc nhánh của visible.length === 0. E03825. */ onPress={() => router.push(`/bills/${bill.id}` as Href)}
             >
               <View style={s.cardHead}>
                 <View style={{ flex: 1 }}>

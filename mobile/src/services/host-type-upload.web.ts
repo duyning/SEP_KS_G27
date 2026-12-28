@@ -1,7 +1,23 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp các thao tác chủ trọ · loại cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «accommodations.ts», «host-room-type-editor.ts», «host.ts».
+ * Điểm đọc đầu tiên gồm «assetToBlob», «appendPhotosWeb», «updateHostType», «createHostType», «deleteHostRoomType».
+ * host-type-upload.web.ts · F01165 · docs/modules/M04.md.
+ */
 import { getApiBase } from './accommodations';
 import { HostError, hostRequest, type HostRoomType } from './host';
 import type { NewRoomTypePhoto } from './host-room-type-editor';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «asset.file», «!response.ok».
+ * Nhận «asset: NewRoomTypePhoto», «signal: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «fetch», «response.blob».
+ * Xử lý lỗi qua «HostError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * Điểm gọi trong mã gồm «appendPhotosWeb».
+ * H05352 được tham chiếu từ appendPhotosWeb.
+ */
 async function assetToBlob(asset: NewRoomTypePhoto, signal: AbortSignal): Promise<Blob> {
   if (asset.file) return asset.file;
   const response = await fetch(asset.uri, { signal });
@@ -14,6 +30,12 @@ async function assetToBlob(asset: NewRoomTypePhoto, signal: AbortSignal): Promis
   return response.blob();
 }
 
+/*
+ * Điểm gọi chính gồm «assetToBlob», «asset.mimeType.split», «form.append», «blob.slice».
+ * Nhận «form: FormData», «photos: readonly NewRoomTypePhoto[]», «signal: AbortSignal» từ bên gọi.
+ * Điểm gọi trong mã gồm «updateHostType», «createHostType».
+ * H05353 được tham chiếu từ updateHostType, createHostType.
+ */
 async function appendPhotosWeb(
   form: FormData,
   photos: readonly NewRoomTypePhoto[],
@@ -31,6 +53,13 @@ async function appendPhotosWeb(
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!token», «!response.ok || result?.success !== true».
+ * Nhận «id: number», «details: unknown», «token: string», «signal: AbortSignal», «photos: readonly NewRoomTypePhoto[] = []» từ bên gọi.
+ * Điểm gọi chính gồm «form.append», «appendPhotosWeb», «fetch», «getApiBase», «catch», «response.json».
+ * Xử lý lỗi qua «HostError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 export async function updateHostType(
   id: number,
   details: unknown,
@@ -60,6 +89,13 @@ export async function updateHostType(
   return result.data as HostRoomType;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!token», «!response.ok || result?.success !== true».
+ * Nhận «details: unknown», «token: string», «signal: AbortSignal», «photos: readonly NewRoomTypePhoto[] = []» từ bên gọi.
+ * Điểm gọi chính gồm «form.append», «appendPhotosWeb», «fetch», «getApiBase», «catch», «response.json».
+ * Xử lý lỗi qua «HostError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 export async function createHostType(
   details: unknown,
   token: string,
@@ -88,6 +124,12 @@ export async function createHostType(
   return result.data as HostRoomType;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isSafeInteger(id) || id < 1».
+ * Nhận «id: number», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «hostRequest».
+ * Xử lý lỗi qua «HostError».
+ */
 export async function deleteHostRoomType(
   id: number,
   token: string,

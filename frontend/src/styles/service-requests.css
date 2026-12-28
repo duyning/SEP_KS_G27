@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho dịch vụ với nhóm bộ chọn như «.service-request-panel», «.service-request-form», «.service-request-card», «.svc-required».
+ * Được tham chiếu từ «ServiceRequests.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * service-requests.css · F00785 · docs/modules/M04.md.
+ */
 .service-request-panel{margin:20px 0;color:#0f172a;min-width:0}.service-request-panel h2{font-size:20px}.service-request-form{max-width:700px}.service-request-form fieldset{border:0;padding:0;min-width:0}.service-request-form label{display:grid;gap:var(--space-2);margin:14px 0;font-weight:600}.service-request-form input,.service-request-form textarea{box-sizing:border-box;width:100%;min-width:0;padding:var(--space-3);border:1px solid #cbd5e1;border-radius:8px;font:inherit}.service-request-form textarea{min-height:100px;resize:vertical}.service-request-card{padding:18px;margin:var(--space-4) 0;border:1px solid #e2e8f0;border-radius:12px;background:#fff;overflow-wrap:anywhere}.service-request-panel .svc-btn-primary{background:#0f766e;border-color:#0f766e}.service-request-panel button[aria-pressed=true]{background:#f0fdfa;border-color:#0f766e}.service-request-form :is(input,textarea):focus-visible{outline:2px solid #0f766e;outline-offset:2px}
 .service-request-form select{width:100%;padding:var(--space-3);border:1px solid var(--ui-border);background:white;font:inherit}
 .service-request-form .ui-field-error{color:var(--ui-danger);font-weight:400}

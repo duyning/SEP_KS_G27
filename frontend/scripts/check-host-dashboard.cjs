@@ -1,9 +1,21 @@
+/*
+ * Module Gói chủ trọ và quản trị · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-host-dashboard.cjs» cho gói chủ trọ và quản trị.
+ * Điểm đọc đầu tiên gồm «main».
+ * check-host-dashboard.cjs · F00056 · docs/modules/M07.md.
+ */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.FRONTEND_URL || 'http://127.0.0.1:5173';
 const output = process.env.CHECK_OUTPUT || path.resolve(__dirname, '../migration/host-dashboard-check');
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!data.properties.length && !data.pendingRegistrationCount», «width === 390», «[1536,390].includes(width)».
+ * Dùng đường dẫn API làm dữ liệu của kịch bản kiểm tra.
+ * Điểm gọi chính gồm «fs.mkdirSync», «chromium.launch», «browser.newPage», «page.on», «errors.push», «page.goto».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function main() {
   fs.mkdirSync(output, { recursive: true });
   const browser = await chromium.launch({ channel: 'msedge', headless: true });

@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của dịch vụ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «service-registration.js».
+ * Điểm đọc đầu tiên gồm «errors», «getItem».
+ * service-identity.test.js · F00905 · docs/modules/M04.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hasServiceIdentity, validateServiceRegistrationFields, serviceRegistrationApi as api } from '../src/services/service-registration.js';
@@ -5,6 +12,10 @@ import { hasServiceIdentity, validateServiceRegistrationFields, serviceRegistrat
 const front = { documentId: 1, documentType: 'ID_CARD_FRONT' };
 const back = { documentId: 2, documentType: 'ID_CARD_BACK' };
 const photo = new File(['test'], 'cccd.png', { type: 'image/png' });
+/*
+ * Điểm gọi chính gồm «validateServiceRegistrationFields».
+ * Nhận «options» từ bên gọi.
+ */
 const errors = options => validateServiceRegistrationFields({}, [], { identityRequired: true, ...options });
 
 test('requires explicit front and back identity evidence, not generic documents or duplicate fronts', () => {
@@ -26,7 +37,7 @@ test('rejects empty, oversize and non-image identity uploads, including replacem
 test('sends identity as private multipart parts in submit, change and resubmit', async () => {
   const oldFetch = globalThis.fetch;
   const oldStorage = [globalThis.sessionStorage, globalThis.localStorage];
-  globalThis.sessionStorage = globalThis.localStorage = { getItem: () => 'test-token' };
+  globalThis.sessionStorage = globalThis.localStorage = { /* Đọc hoặc tra cứu «getItem» trong phạm vi dịch vụ. */ getItem: () => 'test-token' };
   globalThis.fetch = async (_url, options) => {
     assert.equal(options.body.get('idCardFront').name, 'cccd.png');
     assert.equal(options.body.get('idCardBack').name, 'cccd.png');

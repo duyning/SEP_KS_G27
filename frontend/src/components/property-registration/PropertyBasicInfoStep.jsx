@@ -1,8 +1,22 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp thành phần giao diện xử lý nhà trọ.
+ * Phụ thuộc nội bộ gồm «PropertyDescriptionAssist.jsx», «PropertyTypeField.jsx», «FieldWrapper.jsx».
+ * Được tham chiếu từ «RegistrationWizard.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PropertyBasicInfoStep».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * PropertyBasicInfoStep.jsx · F00377 · docs/modules/M05.md.
+ */
 import { Building2, PhoneCall } from 'lucide-react';
 import FieldWrapper from './FieldWrapper.jsx';
 import PropertyTypeField from '../PropertyTypeField.jsx';
 import PropertyDescriptionAssist from '../PropertyDescriptionAssist.jsx';
 
+/*
+ * Điểm gọi chính gồm «inputProps».
+ * Nhận «{ data, errors, submitting, inputProps, onUpdate }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export default function PropertyBasicInfoStep({
   data,
   errors,
@@ -45,7 +59,7 @@ export default function PropertyBasicInfoStep({
 
           <PropertyTypeField
             value={data.propertyType}
-            onChange={(value) => onUpdate('propertyType', value)}
+            /* khóa khi submitting. E01976. Tra nơi truyền E02021. */ onChange={(value) => onUpdate('propertyType', value)}
             disabled={submitting}
             error={errors.propertyType}
           />
@@ -71,7 +85,7 @@ export default function PropertyBasicInfoStep({
 
             <PropertyDescriptionAssist
               form={data}
-              onApply={(value) => onUpdate('description', value)}
+              /* khóa khi submitting. E01977. Tra nơi truyền E02021. */ onApply={(value) => onUpdate('description', value)}
               disabled={submitting}
             />
           </div>

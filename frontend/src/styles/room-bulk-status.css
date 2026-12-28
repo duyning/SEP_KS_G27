@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho phòng với nhóm bộ chọn như «.hm-bulk-toolbar», «.hm-room-selectable», «.hm-room-checkbox», «.hm-status-modal».
+ * Được tham chiếu từ «HostRoomsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * room-bulk-status.css · F00760 · docs/modules/M05.md.
+ */
 .hm-bulk-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:14px 16px;margin:12px 0;border:1px solid var(--hm-border);border-radius:10px;background:var(--hm-surface)}
 .hm-bulk-toolbar>label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-weight:600}
 .hm-bulk-toolbar>span{font-size:13px;color:var(--hm-text-muted,#64748b)}

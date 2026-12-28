@@ -1,3 +1,5 @@
+-- Module Thanh toán, hóa đơn và đặt cọc · MySQL. 20261214_unified_property_payment_audit_and_rollback.sql · F01314 · docs/modules/M02.md.
+-- Chuẩn bị hoặc thay đổi dữ liệu MySQL liên quan «bak_20261214_bank_accounts», «…», «…».
 -- ============================================================================
 -- NestHub Unified Property Payment Account — Dry-Run Audit, Backup & Rollback
 -- Date: 2026-12-14
@@ -62,8 +64,11 @@ ORDER BY audit_status, p.owner_id, p.property_id;
 -- ============================================================================
 -- SECTION 2: PRE-MIGRATION BACKUP (Run BEFORE applying DDL/DML)
 -- ============================================================================
+-- Tạo cấu trúc bảng «bak_20261214_bank_accounts» cho ngân hàng · tài khoản.
 CREATE TABLE bak_20261214_bank_accounts AS SELECT * FROM bank_accounts;
+-- Tạo cấu trúc bảng «…» cho nhà trọ · thanh toán · cấu hình.
 CREATE TABLE bak_20261214_property_payment_settings AS SELECT * FROM property_payment_settings;
+-- Tạo cấu trúc bảng «…» cho SePay.
 CREATE TABLE bak_20261214_sepay_connections AS SELECT * FROM sepay_connections;
 
 

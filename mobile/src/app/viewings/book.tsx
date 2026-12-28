@@ -1,3 +1,11 @@
+/*
+ * Module Xem phòng và lịch hẹn · Mobile Expo.
+ * Màn hình hoặc route cho «book».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «home-feedback-states.tsx», «booking-date-time-picker.tsx», «booking-sheets.tsx», «motion.ts», «auth-context.tsx».
+ * Điểm đọc đầu tiên gồm «shortenAddress», «RoomViewingBookingScreen», «defaultDate», «setDate», «setTime», «setContactName», «setContactPhone».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * book.tsx · F00996 · docs/modules/M11.md. Mở qua /viewings/book. Kiểm tra layout và phiên theo màn hình.
+ */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -58,6 +66,13 @@ const BOOK_MUTED = '#71857B';
 const BOOK_BORDER = '#DFE7E0';
 const BOOK_BG = '#F7F8F3';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!address», «parts.length > 2».
+ * Nhận «address?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «filter», «map», «address.split», «p.trim», «join», «parts.slice».
+ * Điểm gọi trong mã gồm «RoomViewingBookingScreen».
+ * H04289 được tham chiếu từ RoomViewingBookingScreen.
+ */
 function shortenAddress(address?: string | null): string {
   if (!address) return 'Khu vực Hòa Lạc';
   const parts = address
@@ -67,6 +82,12 @@ function shortenAddress(address?: string | null): string {
   return parts.length > 2 ? parts.slice(-3, -1).join(', ') : parts.join(', ');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «todayHasSlot», «biểu thức tại chỗ», «pendingValidDate».
+ * Hook và phụ thuộc trực tiếp gồm «useMemo []», «useEffect [invalidParams, propertyId, reloadNonce, roomTypeId, user?.role]».
+ * Điểm gọi chính gồm «useLocalSearchParams», «Number», «useSafeAreaInsets», «useAuth», «useState», «buildSelectableDates».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RoomViewingBookingScreen() {
   const params = useLocalSearchParams<{ propertyId?: string; roomTypeId?: string }>();
   const propertyId = Number(params.propertyId);
@@ -74,12 +95,22 @@ export default function RoomViewingBookingScreen() {
   const insets = useSafeAreaInsets();
   const { user, loading: authLoading } = useAuth();
 
+  /* Trạng thái «detail» được cập nhật qua «setDetail». K04170 · Nơi đặt lại gồm load. */
   const [detail, setDetail] = useState<AccommodationDetail | null>(null);
+  /* Trạng thái «pendingBooking» được cập nhật qua «setPendingBooking». K04171 · Nơi đặt lại gồm load. */
   const [pendingBooking, setPendingBooking] = useState<ViewingAppointment | null>(null);
+  /* Trạng thái «loading» được cập nhật qua «setLoading». K04172 · Ban đầu true. true là đang chờ dữ liệu, false là đã ra khỏi trạng thái chờ. Nơi đặt lại gồm load. */
   const [loading, setLoading] = useState(true);
+  /* Trạng thái «loadError» được cập nhật qua «setLoadError». K04173 · Nơi đặt lại gồm load. */
   const [loadError, setLoadError] = useState<string | null>(null);
+  /* Trạng thái «reloadNonce» được cập nhật qua «setReloadNonce». */
   const [reloadNonce, setReloadNonce] = useState(0);
 
+  /* Tính lại «defaultDate» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «todayHasSlot».
+   * Điểm gọi chính gồm «buildSelectableDates», «some», «isValidDateTimeSlot».
+   */
   const defaultDate = useMemo(() => {
     const dates = buildSelectableDates();
     // Pick today if at least one standard slot is valid, otherwise tomorrow
@@ -88,11 +119,17 @@ export default function RoomViewingBookingScreen() {
     return todayHasSlot ? dates[0].dateStr : dates[1]?.dateStr || dates[0].dateStr;
   }, []);
 
+  /* Trạng thái «dateOverride» được cập nhật qua «setDateOverride». K04176 · Nơi đặt lại gồm setDate. */
   const [dateOverride, setDateOverride] = useState<string | null>(null);
+  /* Trạng thái «timeOverride» được cập nhật qua «setTimeOverride». K04177 · Nơi đặt lại gồm setTime. */
   const [timeOverride, setTimeOverride] = useState<string | null>(null);
+  /* Trạng thái «contactNameOverride» được cập nhật qua «setContactNameOverride». K04178 · Nơi đặt lại gồm setContactName. */
   const [contactNameOverride, setContactNameOverride] = useState<string | null>(null);
+  /* Trạng thái «contactPhoneOverride» được cập nhật qua «setContactPhoneOverride». K04179 · Nơi đặt lại gồm setContactPhone. */
   const [contactPhoneOverride, setContactPhoneOverride] = useState<string | null>(null);
+  /* Trạng thái «noteOverride» được cập nhật qua «setNoteOverride». K04180 · Nơi đặt lại gồm setNote. */
   const [noteOverride, setNoteOverride] = useState<string | null>(null);
+  /* Trạng thái «fieldErrors» được cập nhật qua «setFieldErrors». K04181 · Nơi đặt lại gồm handleSelectDate, handleContinue, handleConfirmSubmit. */
   const [fieldErrors, setFieldErrors] = useState<ViewingFormErrors>({});
 
   const pendingValidDate =
@@ -114,17 +151,53 @@ export default function RoomViewingBookingScreen() {
     contactPhoneOverride ?? pendingBooking?.renterPhone ?? user?.phoneNumber ?? '';
   const note = noteOverride ?? pendingBooking?.note ?? '';
 
+  /*
+   * Đồng bộ hoặc cập nhật «setDate» trong phạm vi «book.tsx».
+   * Nhận «val: string» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setDateOverride».
+   * H04292 được tham chiếu từ handleSelectDate.
+   */
   const setDate = (val: string) => setDateOverride(val);
+  /*
+   * Đồng bộ hoặc cập nhật «setTime» trong phạm vi «book.tsx».
+   * Nhận «val: string» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setTimeOverride».
+   * H04293 nhận thao tác từ E04567.
+   */
   const setTime = (val: string) => setTimeOverride(val);
+  /*
+   * Đồng bộ hoặc cập nhật «setContactName» trong phạm vi «book.tsx».
+   * Nhận «val: string» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setContactNameOverride».
+   * H04294 nhận thao tác từ E04568.
+   */
   const setContactName = (val: string) => setContactNameOverride(val);
+  /*
+   * Đồng bộ hoặc cập nhật «setContactPhone» trong phạm vi điện thoại.
+   * Nhận «val: string» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setContactPhoneOverride».
+   * H04295 nhận thao tác từ E04569.
+   */
   const setContactPhone = (val: string) => setContactPhoneOverride(val);
+  /*
+   * Đồng bộ hoặc cập nhật «setNote» trong phạm vi «book.tsx».
+   * Nhận «val: string» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setNoteOverride».
+   * H04296 nhận thao tác từ E04570.
+   */
   const setNote = (val: string) => setNoteOverride(val);
 
+  /* Trạng thái «confirmOpen» được cập nhật qua «setConfirmOpen». K04182 · Nơi đặt lại gồm handleContinue, handleConfirmSubmit. */
   const [confirmOpen, setConfirmOpen] = useState(false);
+  /* Trạng thái «submitting» được cập nhật qua «setSubmitting». K04183 · Ban đầu false. true là đang gửi biểu mẫu, false là biểu mẫu không trong lượt gửi. Nơi đặt lại gồm handleConfirmSubmit. */
   const [submitting, setSubmitting] = useState(false);
+  /* Trạng thái «submitError» được cập nhật qua «setSubmitError». K04184 · Nơi đặt lại gồm handleContinue, handleConfirmSubmit. */
   const [submitError, setSubmitError] = useState<string | null>(null);
+  /* Trạng thái «createdAppointment» được cập nhật qua «setCreatedAppointment». K04185 · Nơi đặt lại gồm handleConfirmSubmit. */
   const [createdAppointment, setCreatedAppointment] = useState<ViewingAppointment | null>(null);
+  /* Trạng thái «wasUpdate» được cập nhật qua «setWasUpdate». K04186 · Nơi đặt lại gồm handleConfirmSubmit. */
   const [wasUpdate, setWasUpdate] = useState(false);
+  /* Giữ «submitLock» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const submitLock = useRef(false);
 
   const invalidParams =
@@ -133,12 +206,21 @@ export default function RoomViewingBookingScreen() {
     !Number.isSafeInteger(roomTypeId) ||
     roomTypeId <= 0;
 
+  /* Hiệu ứng liên quan đến «fetchAccommodationDetail», «setDetail», «setLoadError» khi phụ thuộc thay đổi, gồm «invalidParams», «propertyId», «reloadNonce», «roomTypeId», «user.role». Hàm trả về phụ trách dọn dẹp. K04188 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     if (invalidParams) return;
 
     const controller = new AbortController();
     let ignore = false;
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «ignore || controller.signal.aborted», «canRequestViewing(user?.role)», «!ignore && !controller.signal.aborted && existing».
+     * Điểm gọi chính gồm «fetchAccommodationDetail», «canRequestViewing», «viewingApi.pending».
+     * Các lời gọi cập nhật gồm «setDetail», «setLoadError», «setPendingBooking», «setLoading».
+     * Xử lý lỗi qua «catch», «err».
+     * Điểm gọi trong mã gồm «RoomViewingBookingScreen».
+     * H04297 được tham chiếu từ RoomViewingBookingScreen.
+     */
     async function load() {
       try {
         const roomData = await fetchAccommodationDetail(propertyId, roomTypeId, controller.signal);
@@ -178,11 +260,23 @@ export default function RoomViewingBookingScreen() {
     };
   }, [invalidParams, propertyId, reloadNonce, roomTypeId, user?.role]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «router.canGoBack()».
+   * Điểm gọi chính gồm «router.canGoBack», «router.back», «router.replace».
+   * H04298 nhận thao tác từ E04557, E04559, E04560.
+   */
   const handleBack = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/explore');
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «time && !isValidDateTimeSlot(nextDate, time)».
+   * Nhận «nextDate: string» từ bên gọi.
+   * Điểm gọi chính gồm «isValidDateTimeSlot».
+   * Các lời gọi cập nhật gồm «setDate», «setFieldErrors», «setTime».
+   * H04299 nhận thao tác từ E04566.
+   */
   const handleSelectDate = (nextDate: string) => {
     setDate(nextDate);
     setFieldErrors(prev => ({ ...prev, date: undefined, time: undefined }));
@@ -191,6 +285,12 @@ export default function RoomViewingBookingScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!validation.ok».
+   * Điểm gọi chính gồm «Keyboard.dismiss», «validateViewingForm», «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setFieldErrors», «setSubmitError», «setConfirmOpen».
+   * H04300 nhận thao tác từ E04571.
+   */
   const handleContinue = () => {
     Keyboard.dismiss();
     const validation = validateViewingForm({
@@ -211,6 +311,13 @@ export default function RoomViewingBookingScreen() {
     setConfirmOpen(true);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «submitLock.current || submitting», «!validation.ok», «isUpdating».
+   * Điểm gọi chính gồm «validateViewingForm», «Boolean», «viewingApi.update», «viewingApi.create», «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setFieldErrors», «setSubmitError», «setSubmitting», «setWasUpdate», «setCreatedAppointment», «setConfirmOpen».
+   * Xử lý lỗi qua «err».
+   * H04301 nhận thao tác từ E04573.
+   */
   const handleConfirmSubmit = async () => {
     if (submitLock.current || submitting) return;
     const validation = validateViewingForm({
@@ -271,7 +378,7 @@ export default function RoomViewingBookingScreen() {
     return (
       <SafeAreaView style={s.screen} edges={['top', 'bottom', 'left', 'right']}>
         <View style={s.header}>
-          <AnimatedPressable style={s.backBtn} accessibilityLabel="Quay lại" onPress={handleBack}>
+          <AnimatedPressable style={s.backBtn} accessibilityLabel="Quay lại" /* xét router.canGoBack(). E04557 → H04298. */ onPress={handleBack}>
             <Feather name="arrow-left" size={20} color={BOOK_INK} />
           </AnimatedPressable>
           <Text style={s.headerTitle}>Đặt lịch xem phòng</Text>
@@ -287,7 +394,7 @@ export default function RoomViewingBookingScreen() {
           </Text>
           <AnimatedPressable
             style={s.primaryCta}
-            onPress={() =>
+            /* onPress của AnimatedPressable chuyển tới router.replace, encodeURIComponent. E04558. */ onPress={() =>
               router.replace(`/login?redirect=${encodeURIComponent(redirectTarget)}`)
             }
           >
@@ -303,7 +410,7 @@ export default function RoomViewingBookingScreen() {
     return (
       <SafeAreaView style={s.screen} edges={['top', 'bottom', 'left', 'right']}>
         <View style={s.header}>
-          <AnimatedPressable style={s.backBtn} accessibilityLabel="Quay lại" onPress={handleBack}>
+          <AnimatedPressable style={s.backBtn} accessibilityLabel="Quay lại" /* xét router.canGoBack(). E04559 → H04298. */ onPress={handleBack}>
             <Feather name="arrow-left" size={20} color={BOOK_INK} />
           </AnimatedPressable>
           <Text style={s.headerTitle}>Đặt lịch xem phòng</Text>
@@ -317,7 +424,7 @@ export default function RoomViewingBookingScreen() {
           <Text style={s.centerSub}>
             Chức năng đặt lịch xem phòng chỉ áp dụng cho tài khoản người thuê và chủ trọ.
           </Text>
-          <AnimatedPressable style={s.secondaryCta} onPress={handleBack}>
+          <AnimatedPressable style={s.secondaryCta} /* xét router.canGoBack(). E04560 → H04298. */ onPress={handleBack}>
             <Text style={s.secondaryCtaText}>Quay lại</Text>
           </AnimatedPressable>
         </View>
@@ -398,14 +505,14 @@ export default function RoomViewingBookingScreen() {
           <View style={s.successActions}>
             <AnimatedPressable
               style={s.primaryCta}
-              onPress={() => router.replace('/viewings' as Href)}
+              /* onPress của AnimatedPressable chuyển tới router.replace. E04561. */ onPress={() => router.replace('/viewings' as Href)}
             >
               <Feather name="calendar" size={17} color="#FFFFFF" />
               <Text style={s.primaryCtaText}>Xem lịch của tôi</Text>
             </AnimatedPressable>
             <AnimatedPressable
               style={s.secondaryCta}
-              onPress={() => router.replace('/explore')}
+              /* onPress của AnimatedPressable chuyển tới router.replace. E04562. */ onPress={() => router.replace('/explore')}
             >
               <Text style={s.secondaryCtaText}>Tiếp tục tìm phòng</Text>
             </AnimatedPressable>
@@ -427,7 +534,7 @@ export default function RoomViewingBookingScreen() {
           style={s.backBtn}
           accessibilityRole="button"
           accessibilityLabel="Quay lại chi tiết phòng"
-          onPress={handleBack}
+          /* xét router.canGoBack(). E04563 → H04298. */ onPress={handleBack}
         >
           <Feather name="arrow-left" size={20} color={BOOK_INK} />
         </AnimatedPressable>
@@ -441,7 +548,7 @@ export default function RoomViewingBookingScreen() {
         <View style={{ flex: 1 }}>
           <HomeErrorState
             errorMessage="Đường dẫn loại phòng không hợp lệ."
-            onRetry={handleBack}
+            /* hiển thị phụ thuộc nhánh của invalidParams · xét router.canGoBack(). E04564 → H04298. */ onRetry={handleBack}
           />
         </View>
       ) : loading ? (
@@ -453,7 +560,7 @@ export default function RoomViewingBookingScreen() {
         <View style={{ flex: 1 }}>
           <HomeErrorState
             errorMessage={loadError || 'Không tìm thấy thông tin loại phòng.'}
-            onRetry={() => setReloadNonce(n => n + 1)}
+            /* hiển thị phụ thuộc nhánh của loadError || !detail || !summary · cập nhật qua setReloadNonce. E04565. Setter cục bộ, xem effect khi giá trị đổi. */ onRetry={() => setReloadNonce(n => n + 1)}
           />
         </View>
       ) : (
@@ -514,7 +621,7 @@ export default function RoomViewingBookingScreen() {
             {/* Date Selector */}
             <HorizontalDatePicker
               selectedDate={date}
-              onSelectDate={handleSelectDate}
+              /* hiển thị phụ thuộc nhánh của loadError || !detail || !summary · xét time && !isValidDateTimeSlot(nextDate, time) · cập nhật qua setDate, setFieldErrors, setTime. E04566 → H04299. */ onSelectDate={handleSelectDate}
               error={fieldErrors.date}
             />
 
@@ -522,7 +629,7 @@ export default function RoomViewingBookingScreen() {
             <TimeSlotGrid
               selectedDate={date}
               selectedTime={time}
-              onSelectTime={nextTime => {
+              /* hiển thị phụ thuộc nhánh của loadError || !detail || !summary · cập nhật qua setTime, setFieldErrors, setTimeOverride. E04567 → H04293. */ onSelectTime={nextTime => {
                 setTime(nextTime);
                 setFieldErrors(prev => ({ ...prev, time: undefined }));
               }}
@@ -542,7 +649,7 @@ export default function RoomViewingBookingScreen() {
                 </Text>
                 <TextInput
                   value={contactName}
-                  onChangeText={val => {
+                  /* «Nhập họ và tên của bạn» · hiển thị phụ thuộc nhánh của loadError || !detail || !summary · cập nhật qua setContactName, setFieldErrors, setContactNameOverride. E04568 → H04294. */ onChangeText={val => {
                     setContactName(val);
                     setFieldErrors(prev => ({ ...prev, contactName: undefined }));
                   }}
@@ -564,7 +671,7 @@ export default function RoomViewingBookingScreen() {
                 </Text>
                 <TextInput
                   value={contactPhone}
-                  onChangeText={val => {
+                  /* «VD: …» · hiển thị phụ thuộc nhánh của loadError || !detail || !summary · cập nhật qua setContactPhone, setFieldErrors, setContactPhoneOverride. E04569 → H04295. */ onChangeText={val => {
                     setContactPhone(val);
                     setFieldErrors(prev => ({ ...prev, contactPhone: undefined }));
                   }}
@@ -591,7 +698,7 @@ export default function RoomViewingBookingScreen() {
                 <TextInput
                   multiline
                   value={note}
-                  onChangeText={val => {
+                  /* «Ví dụ: Mình sẽ đi xem cùng một người bạn...» · hiển thị phụ thuộc nhánh của loadError || !detail || !summary · cập nhật qua setNote, setFieldErrors, setNoteOverride. E04570 → H04296. */ onChangeText={val => {
                     setNote(val);
                     setFieldErrors(prev => ({ ...prev, note: undefined }));
                   }}
@@ -634,7 +741,7 @@ export default function RoomViewingBookingScreen() {
               accessibilityRole="button"
               accessibilityState={{ disabled: !formReady }}
               accessibilityLabel="Tiếp tục để xác nhận lịch xem phòng"
-              onPress={handleContinue}
+              /* khóa khi !formReady · hiển thị phụ thuộc nhánh của loadError || !detail || !summary · xét !validation.ok · cập nhật qua setFieldErrors, setSubmitError, setConfirmOpen. E04571 → H04300. */ onPress={handleContinue}
             >
               <Text style={s.primaryCtaText}>Tiếp tục</Text>
               <Feather name="arrow-right" size={17} color="#FFFFFF" />
@@ -656,11 +763,11 @@ export default function RoomViewingBookingScreen() {
             contactName={contactName.trim()}
             contactPhone={contactPhone.trim()}
             note={note}
-            onEdit={() => {
+            /* hiển thị phụ thuộc nhánh của loadError || !detail || !summary · cập nhật qua setConfirmOpen, setSubmitError. E04572. */ onEdit={() => {
               setConfirmOpen(false);
               setSubmitError(null);
             }}
-            onConfirm={handleConfirmSubmit}
+            /* hiển thị phụ thuộc nhánh của loadError || !detail || !summary · xét submitLock.current || submitting · cập nhật qua setFieldErrors, setSubmitError, setSubmitting. E04573 → H04301. */ onConfirm={handleConfirmSubmit}
           />
         </KeyboardAvoidingView>
       )}

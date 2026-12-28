@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý phòng · loại.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «motion.ts», «accommodations.ts».
+ * Được tham chiếu từ «room-type-detail.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomTypeGalleryItem», «RoomTypeImageView», «RoomTypeImageGallery», «items», «goToIndex», «FullscreenPhotoModal», «move».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * room-type-gallery.tsx · F01079 · docs/modules/M05.md.
+ */
 import { useMemo, useRef, useState } from 'react';
 import { FlatList, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +17,7 @@ import { AnimatedPressable } from '@/components/home/animated-pressable';
 import { useReducedMotionPreference } from '@/constants/motion';
 import { getApiBase, resolveImageUrl } from '@/services/accommodations';
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · loại. */
 export interface RoomTypeGalleryItem {
   key: string;
   uri: string;
@@ -15,6 +25,12 @@ export interface RoomTypeGalleryItem {
   fileName?: string;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «(item.requiresAuth && !imageToken) || failed», «compact», «failed».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomTypeImageView({
   item,
   imageToken,
@@ -26,7 +42,9 @@ function RoomTypeImageView({
   contain?: boolean;
   compact?: boolean;
 }) {
+  /* Trạng thái «failed» được cập nhật qua «setFailed». */
   const [failed, setFailed] = useState(false);
+  /* Trạng thái «attempt» được cập nhật qua «setAttempt». */
   const [attempt, setAttempt] = useState(0);
 
   if ((item.requiresAuth && !imageToken) || failed) {
@@ -42,7 +60,7 @@ function RoomTypeImageView({
           <AnimatedPressable
             style={s.retryBtn}
             accessibilityLabel="Thử tải lại ảnh"
-            onPress={() => {
+            /* hiển thị phụ thuộc !compact && failed · cập nhật qua setAttempt, setFailed. E05499. */ onPress={() => {
               setAttempt(v => v + 1);
               setFailed(false);
             }}
@@ -67,11 +85,18 @@ function RoomTypeImageView({
       contentFit={contain ? 'contain' : 'cover'}
       style={s.fullImage}
       cachePolicy={item.requiresAuth ? 'none' : 'memory-disk'}
-      onError={() => setFailed(true)}
+      /* cập nhật qua setFailed. E05500. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setFailed(true)}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «images && images.length > 0», «resolved», «items.length === 0».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [images, imageUrl, roomTypeId]».
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useRef», «useState», «getApiBase», «images.map», «resolveImageUrl».
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomTypeImageGallery({
   roomTypeId,
   images,
@@ -84,12 +109,22 @@ export function RoomTypeImageGallery({
   imageToken: string | null;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Giữ «carouselRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const carouselRef = useRef<FlatList<RoomTypeGalleryItem>>(null);
+  /* Giữ «targetIndex» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const targetIndex = useRef<number | null>(null);
+  /* Trạng thái «activeIndex» được cập nhật qua «setActiveIndex». K04658 · Nơi đặt lại gồm goToIndex. */
   const [activeIndex, setActiveIndex] = useState(0);
+  /* Trạng thái «carouselWidth» được cập nhật qua «setCarouselWidth». */
   const [carouselWidth, setCarouselWidth] = useState(0);
+  /* Trạng thái «viewerIndex» được cập nhật qua «setViewerIndex». */
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
 
+  /* Tính lại «items» khi phụ thuộc thay đổi, gồm «images», «imageUrl», «roomTypeId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «images && images.length > 0», «resolved».
+   * Điểm gọi chính gồm «getApiBase», «images.map», «resolveImageUrl».
+   */
   const items = useMemo<RoomTypeGalleryItem[]>(() => {
     if (images && images.length > 0) {
       const base = getApiBase();
@@ -115,6 +150,13 @@ export function RoomTypeImageGallery({
 
   const safeIndex = Math.min(activeIndex, Math.max(0, items.length - 1));
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «carouselWidth <= 0».
+   * Nhận «next: number» từ bên gọi.
+   * Điểm gọi chính gồm «carouselRef.current.scrollToOffset».
+   * Các lời gọi cập nhật gồm «setActiveIndex».
+   * H04699 nhận thao tác từ E05506.
+   */
   const goToIndex = (next: number) => {
     if (carouselWidth <= 0) {
       setActiveIndex(next);
@@ -142,7 +184,7 @@ export function RoomTypeImageGallery({
       {/* Main Swipeable Carousel */}
       <View
         style={s.heroContainer}
-        onLayout={e => {
+        /* cập nhật qua setCarouselWidth. E05501. */ onLayout={e => {
           const width = Math.round(e.nativeEvent.layout.width);
           if (width > 0 && width !== carouselWidth) {
             setCarouselWidth(width);
@@ -162,10 +204,10 @@ export function RoomTypeImageGallery({
               offset: carouselWidth * i,
               index: i,
             })}
-            onScrollBeginDrag={() => {
+            /* hiển thị phụ thuộc carouselWidth > 0. E05502. */ onScrollBeginDrag={() => {
               targetIndex.current = null;
             }}
-            onScroll={e => {
+            /* hiển thị phụ thuộc carouselWidth > 0 · cập nhật qua setActiveIndex. E05503. */ onScroll={e => {
               const offset = e.nativeEvent.contentOffset.x / carouselWidth;
               if (targetIndex.current != null) {
                 if (Math.abs(offset - targetIndex.current) < 0.02) {
@@ -183,7 +225,7 @@ export function RoomTypeImageGallery({
                 scaleTo={0.995}
                 accessibilityLabel={`Xem toàn màn hình ảnh ${index + 1} trên ${items.length}`}
                 style={{ width: carouselWidth, height: 236 }}
-                onPress={() => setViewerIndex(index)}
+                /* hiển thị phụ thuộc carouselWidth > 0 · cập nhật qua setViewerIndex. E05504. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setViewerIndex(index)}
               >
                 <RoomTypeImageView item={item} imageToken={imageToken} />
               </AnimatedPressable>
@@ -204,7 +246,7 @@ export function RoomTypeImageGallery({
           scaleTo={0.95}
           accessibilityLabel="Mở xem ảnh toàn màn hình"
           style={s.expandHintBtn}
-          onPress={() => setViewerIndex(safeIndex)}
+          /* cập nhật qua setViewerIndex. E05505. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setViewerIndex(safeIndex)}
         >
           <Feather name="maximize-2" size={14} color={c.forestInk} />
         </AnimatedPressable>
@@ -226,7 +268,7 @@ export function RoomTypeImageGallery({
                 accessibilityLabel={`Chuyển đến ảnh ${idx + 1}`}
                 accessibilityState={{ selected: active }}
                 style={[s.thumbTile, active && s.thumbTileActive]}
-                onPress={() => goToIndex(idx)}
+                /* hiển thị phụ thuộc items.length > 1 · xét carouselWidth <= 0 · cập nhật qua setActiveIndex. E05506 → H04699. */ onPress={() => goToIndex(idx)}
               >
                 <RoomTypeImageView item={item} imageToken={imageToken} compact />
               </AnimatedPressable>
@@ -241,13 +283,19 @@ export function RoomTypeImageGallery({
           items={items}
           initialIndex={viewerIndex}
           imageToken={imageToken}
-          onClose={() => setViewerIndex(null)}
+          /* hiển thị phụ thuộc viewerIndex !== null · cập nhật qua setViewerIndex. E05507. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setViewerIndex(null)}
         />
       )}
     </View>
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useRef», «useState».
+ * Trả về cây giao diện cho React render.
+ */
 function FullscreenPhotoModal({
   items,
   initialIndex,
@@ -260,12 +308,22 @@ function FullscreenPhotoModal({
   onClose: () => void;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Giữ «listRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const listRef = useRef<FlatList<RoomTypeGalleryItem>>(null);
+  /* Giữ «target» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const target = useRef<number | null>(null);
   const safeInit = Math.min(Math.max(initialIndex, 0), items.length - 1);
+  /* Trạng thái «index» được cập nhật qua «setIndex». K04665 · Nơi đặt lại gồm move. */
   const [index, setIndex] = useState(safeInit);
+  /* Trạng thái «viewport» được cập nhật qua «setViewport». */
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
 
+  /*
+   * Điểm gọi chính gồm «listRef.current.scrollToOffset».
+   * Nhận «next: number» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setIndex».
+   * H04701 nhận thao tác từ E05513, E05514.
+   */
   const move = (next: number) => {
     const clamped = Math.min(items.length - 1, Math.max(0, next));
     target.current = clamped;
@@ -277,7 +335,7 @@ function FullscreenPhotoModal({
   };
 
   return (
-    <Modal animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E05508. */ onRequestClose={onClose}>
       <SafeAreaView style={s.modalScreen}>
         <View style={s.modalHeader}>
           <Text accessibilityLiveRegion="polite" style={s.modalTitle}>
@@ -286,7 +344,7 @@ function FullscreenPhotoModal({
           <AnimatedPressable
             accessibilityLabel="Đóng xem ảnh toàn màn hình"
             style={s.modalCloseBtn}
-            onPress={onClose}
+            /* onPress của AnimatedPressable chuyển tới onClose. E05509. */ onPress={onClose}
           >
             <Feather name="x" size={22} color={c.forestInk} />
           </AnimatedPressable>
@@ -294,7 +352,7 @@ function FullscreenPhotoModal({
 
         <View
           style={{ flex: 1 }}
-          onLayout={e => {
+          /* cập nhật qua setViewport. E05510. Setter cục bộ, xem effect khi giá trị đổi. */ onLayout={e => {
             const { width, height } = e.nativeEvent.layout;
             setViewport({ width, height });
           }}
@@ -314,10 +372,10 @@ function FullscreenPhotoModal({
                 offset: viewport.width * i,
                 index: i,
               })}
-              onScrollBeginDrag={() => {
+              /* hiển thị phụ thuộc viewport.width > 0 && viewport.height > 0. E05511. */ onScrollBeginDrag={() => {
                 target.current = null;
               }}
-              onScroll={e => {
+              /* hiển thị phụ thuộc viewport.width > 0 && viewport.height > 0 · cập nhật qua setIndex. E05512. */ onScroll={e => {
                 const offset = e.nativeEvent.contentOffset.x / viewport.width;
                 if (target.current != null) {
                   if (Math.abs(offset - target.current) < 0.02) {
@@ -351,7 +409,7 @@ function FullscreenPhotoModal({
               accessibilityLabel="Ảnh trước"
               disabled={index === 0}
               style={[s.modalNavBtn, index === 0 && { opacity: 0.35 }]}
-              onPress={() => move(index - 1)}
+              /* khóa khi index === 0 · hiển thị phụ thuộc items.length > 1 · cập nhật qua setIndex. E05513 → H04701. */ onPress={() => move(index - 1)}
             >
               <Feather name="chevron-left" size={22} color={c.primary} />
             </AnimatedPressable>
@@ -360,7 +418,7 @@ function FullscreenPhotoModal({
               accessibilityLabel="Ảnh tiếp theo"
               disabled={index === items.length - 1}
               style={[s.modalNavBtn, index === items.length - 1 && { opacity: 0.35 }]}
-              onPress={() => move(index + 1)}
+              /* khóa khi index === items.length - 1 · hiển thị phụ thuộc items.length > 1 · cập nhật qua setIndex. E05514 → H04701. */ onPress={() => move(index + 1)}
             >
               <Feather name="chevron-right" size={22} color={c.primary} />
             </AnimatedPressable>

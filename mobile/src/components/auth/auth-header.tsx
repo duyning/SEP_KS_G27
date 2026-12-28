@@ -1,3 +1,11 @@
+/*
+ * Module Tài khoản và phân quyền · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý tài khoản và xác thực.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «brand-logo.tsx», «brand.ts».
+ * Điểm đọc đầu tiên gồm «AuthHeaderProps», «AuthHeader», «handleBack».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * auth-header.tsx · F01005 · docs/modules/M06.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -5,13 +13,24 @@ import { BrandIcon } from '@/components/brand/brand-logo';
 import { BRAND } from '@/config/brand';
 import { authColors, authRadius, authSpacing } from './tokens';
 
+/* Khai báo cấu trúc dữ liệu dùng cho tài khoản và xác thực. */
 interface AuthHeaderProps {
   mode: 'login' | 'register';
   onBack?: () => void;
   disabled?: boolean;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «mode === 'register'».
+ * Nhận «{ mode, onBack, disabled = false }: AuthHeaderProps» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function AuthHeader({ mode, onBack, disabled = false }: AuthHeaderProps) {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «disabled», «onBack», «router.canGoBack()».
+   * Điểm gọi chính gồm «onBack», «router.canGoBack», «router.back», «router.replace».
+   * H04318 nhận thao tác từ E04599.
+   */
   const handleBack = () => {
     if (disabled) return;
     if (onBack) {
@@ -30,7 +49,7 @@ export function AuthHeader({ mode, onBack, disabled = false }: AuthHeaderProps) 
           accessibilityRole="button"
           accessibilityLabel="Quay lại màn hình đăng nhập"
           hitSlop={8}
-          onPress={handleBack}
+          /* khóa khi disabled · xét disabled. E04599 → H04318. */ onPress={handleBack}
           disabled={disabled}
           style={({ pressed }) => [
             styles.backButton,
@@ -70,7 +89,7 @@ export function AuthHeader({ mode, onBack, disabled = false }: AuthHeaderProps) 
       </View>
 
       <Pressable accessibilityRole="button" accessibilityLabel="Về trang chủ"
-        disabled={disabled} onPress={() => router.replace('/home')}
+        disabled={disabled} /* khóa khi disabled. E04600. */ onPress={() => router.replace('/home')}
         style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed, disabled && styles.disabled]}>
         <Feather name="arrow-left" size={18} color={authColors.primary} />
         <Text style={styles.backButtonText}>Trang chủ</Text>

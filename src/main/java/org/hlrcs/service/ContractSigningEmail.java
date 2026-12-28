@@ -1,3 +1,11 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho hợp đồng · email.
+ * Phụ thuộc nội bộ gồm «AppException.java», «BillingEmailService.java».
+ * Được tham chiếu từ «RentalContractService.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ContractSigningEmail», «sendInvitation».
+ * ContractSigningEmail.java · F01759 · docs/modules/M03.md.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -9,12 +17,20 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
 
+/* Cung cấp «ContractSigningEmail» trong phạm vi hợp đồng · email. */
 @Component
 @RequiredArgsConstructor
 class ContractSigningEmail {
     private final ObjectProvider<JavaMailSender> mailSender;
     private final BillingEmailService emailSettings;
 
+    /*
+     * Thao tác chính đi qua «mailSender.getIfAvailable», «emailSettings.effectiveFrom», «from.isBlank», «emailSettings.isRecipientAllowed», «message.setFrom».
+     * Đầu vào gồm «email» · địa chỉ thư điện tử (String), «url» · địa chỉ (String), «local» (boolean).
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(sender == null || from.isBlank()) → dừng bằng ngoại lệ», «(!emailSettings.isRecipientAllowed(email)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RentalContractService.createSigningLink».
+     */
     void sendInvitation(String email, String url, boolean local) {
         var sender = mailSender.getIfAvailable();
         var from = emailSettings.effectiveFrom();

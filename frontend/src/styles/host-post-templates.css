@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ · bài đăng với nhóm bộ chọn như «.post-templates-page», «.post-templates-back», «.post-templates-header», «.post-templates-card».
+ * Được tham chiếu từ «HostPostTemplatesPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-post-templates.css · F00695 · docs/modules/M08.md.
+ */
 .post-templates-page {
   display: grid;
   gap: 20px;

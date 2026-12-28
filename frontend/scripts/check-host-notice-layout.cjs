@@ -1,3 +1,8 @@
+/*
+ * Module Thông báo và realtime · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-host-notice-layout.cjs» cho thông báo và realtime.
+ * check-host-notice-layout.cjs · F00060 · docs/modules/M10.md.
+ */
 // Layout regression with browser-only API fixtures; no database writes.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');

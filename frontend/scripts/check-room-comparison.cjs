@@ -1,13 +1,29 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-room-comparison.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «summary», «favorite», «ok», «pick».
+ * check-room-comparison.cjs · F00102 · docs/modules/M05.md.
+ */
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.env.FRONTEND_URL||'http://127.0.0.1:5175';
 const output=path.resolve(__dirname,'../../.local/comparison-ui');fs.mkdirSync(output,{recursive:true});
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «i===0», «i%2».
+ * Nhận «i» từ bên gọi.
+ * Điểm gọi trong mã gồm «favorite».
+ * H00274 được tham chiếu từ favorite.
+ */
 const summary=i=>({propertyId:12,roomTypeId:30+i,propertyName:`Nhà trọ ${i+1} · Tân Xã`,roomTypeName:`Studio ${30+i}`,address:'Tân Xã, Hòa Lạc',price:1400000+i*300000,areaSqm:18+i*4,verificationStatus:'APPROVED',availableRooms:i===0?0:2,imageUrl:null,amenities:i%2?['airConditioner','balcony']:['waterHeater']});
+/*
+ * Điểm gọi chính gồm «summary».
+ * Nhận «i» từ bên gọi.
+ */
 const favorite=i=>({favoriteId:100+i,roomTypeId:30+i,createdAt:'2026-11-05T10:00:00',available:true,accommodation:summary(i)});
 (async()=>{const b=await chromium.launch({channel:'msedge',headless:true});try{
  const context=await b.newContext({viewport:{width:1440,height:1000}});await context.addInitScript(()=>sessionStorage.setItem('hlrcs_access_token','comparison-member'));
  const p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));let hidden=false,fail=false,reads=0;const methods=[];
- await p.route(`${base}/api/**`,async r=>{const req=r.request(),url=new URL(req.url()),endpoint=url.pathname;methods.push(req.method());const ok=data=>r.fulfill({json:{success:true,data}});
+ await p.route(`${base}/api/**`,async r=>{const req=r.request(),url=new URL(req.url()),endpoint=url.pathname;methods.push(req.method());/* Điểm gọi chính gồm «r.fulfill». Nhận «data» từ bên gọi. */ const ok=data=>r.fulfill({json:{success:true,data}});
   if(endpoint==='/api/auth/me')return ok({userId:41,fullName:'Thành viên so sánh',email:'compare@example.test',role:'USER',status:'ACTIVE',capabilities:[]});
   if(endpoint==='/api/favorites/state')return ok({items:Array.from({length:7},(_,i)=>({roomTypeId:30+i,favoriteId:100+i})).filter(item=>(url.searchParams.get('roomTypeIds')||'').split(',').includes(String(item.roomTypeId))),total:7});
   if(endpoint==='/api/favorites'){const page=Number(url.searchParams.get('page'));return ok({items:Array.from({length:7},(_,i)=>favorite(i)).slice(page*6,page*6+6),page,size:6,totalElements:7,totalPages:2});}
@@ -16,6 +32,10 @@ const favorite=i=>({favoriteId:100+i,roomTypeId:30+i,createdAt:'2026-11-05T10:00
   return r.fulfill({status:404,json:{success:false}});
  });
  await p.goto(`${base}/favorites`,{waitUntil:'domcontentloaded'});await p.locator('.comparison-select input').first().waitFor();
+ /*
+  * Điểm gọi chính gồm «click», «nth», «p.locator», «p.waitForFunction», «document.querySelectorAll».
+  * Nhận «index», «count» từ bên gọi.
+  */
  const pick=async(index,count)=>{await p.locator('.comparison-select input').nth(index).click();await p.waitForFunction(count=>document.querySelectorAll('.comparison-select input:checked').length===count,count);};
  await pick(0,1);assert.equal(await p.getByRole('button',{name:'So sánh ngay',exact:true}).isDisabled(),true);
  await pick(1,2);await pick(2,3);

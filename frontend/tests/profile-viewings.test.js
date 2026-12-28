@@ -1,3 +1,10 @@
+/*
+ * Module Xem phòng và lịch hẹn · Kiểm thử.
+ * Bao phủ các hành vi của «profile-viewings» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «profile-viewings.js», «viewings.js».
+ * Điểm đọc đầu tiên gồm «item».
+ * profile-viewings.test.js · F00872 · docs/modules/M11.md.
+ */
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { viewingApi } from '../src/services/viewings.js';
@@ -6,6 +13,10 @@ import { fetchProfileViewings, upcomingViewings } from '../src/services/profile-
 const originalList = viewingApi.list;
 afterEach(() => { viewingApi.list = originalList; });
 const now = Date.parse('2026-11-25T10:00:00+07:00');
+/*
+ * Xử lý «item» trong phạm vi «profile-viewings.test.js».
+ * Nhận «bookingId», «status» · trạng thái, «scheduledDate» từ bên gọi.
+ */
 const item = (bookingId, status, scheduledDate) => ({ bookingId, status, scheduledDate });
 
 test('profile shows only future active appointments, nearest first, using Vietnam time for local timestamps', () => {

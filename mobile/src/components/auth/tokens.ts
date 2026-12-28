@@ -1,3 +1,9 @@
+/*
+ * Module Tài khoản và phân quyền · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý «tokens».
+ * Được tham chiếu từ «account.tsx», «community.tsx», «explore.tsx», «services.tsx», «_layout.tsx», «edit.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * tokens.ts · F01018 · docs/modules/M06.md.
+ */
 /**
  * Design Tokens for NestHub Mobile App
  * Art Direction: URBAN LIVING – Premium Mobile Rental Marketplace

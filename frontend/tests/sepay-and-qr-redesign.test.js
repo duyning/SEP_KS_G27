@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của SePay · mã QR qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «room-listing-qr-helpers.js», «sepay-helpers.js».
+ * Điểm đọc đầu tiên gồm «read».
+ * sepay-and-qr-redesign.test.js · F00898 · docs/modules/M02.md.
+ */
 import test from 'node:test';
 import { depositMethodAvailable } from '../src/components/public-deposit/public-deposit-helpers.js';
 import assert from 'node:assert/strict';
@@ -22,6 +29,10 @@ import {
 } from '../src/components/deposit/room-listing-qr-helpers.js';
 
 const root = path.resolve(import.meta.dirname, '..');
+/*
+ * Điểm gọi chính gồm «fs.readFileSync», «path.join».
+ * Nhận «rel» từ bên gọi.
+ */
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
 test('room booking explains unavailable SePay transfers and blocks an unavailable selection', () => {

@@ -1,3 +1,12 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Web React.
+ * Cung cấp thành phần giao diện xử lý điện nước.
+ * Phụ thuộc nội bộ gồm «PortalUI.jsx», «MotionUI.jsx», «room-types.js», «utilities-v2.js».
+ * Được tham chiếu từ «ElectricityManagementPage.jsx», «WaterManagementPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «UtilityNotifyReadingsModal», «handleSend».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * UtilityNotifyReadingsModal.jsx · F00427 · docs/modules/M01.md. Các thao tác có thể đi qua A00409.
+ */
 import { useState } from 'react';
 import { BellRing, CheckCircle2, Info, LoaderCircle, AlertTriangle } from 'lucide-react';
 import { Modal } from '../PortalUI.jsx';
@@ -5,6 +14,12 @@ import { MotionButton } from '../motion/MotionUI.jsx';
 import { formatMeterValue, formatUtilityMonth, utilitiesApi } from '../../services/utilities-v2.js';
 import { money } from '../../services/room-types.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isElec», «busy», «!result».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «formatUtilityMonth», «finalizedRows.map», «formatMeterValue», «money», «BigInt».
+ * Trả về cây giao diện cho React render.
+ */
 export default function UtilityNotifyReadingsModal({
   utilityType, // 'ELECTRICITY' | 'WATER'
   propertyId,
@@ -16,10 +31,20 @@ export default function UtilityNotifyReadingsModal({
 }) {
   const isElec = utilityType === 'ELECTRICITY';
   const unit = isElec ? 'kWh' : 'm³';
+  /* Trạng thái «busy» được cập nhật qua «setBusy». K02077 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm handleSend. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError». K02078 · Nơi đặt lại gồm handleSend. */
   const [error, setError] = useState('');
+  /* Trạng thái «result» được cập nhật qua «setResult». K02079 · Nơi đặt lại gồm handleSend. */
   const [result, setResult] = useState(null);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy || finalizedRows.length === 0».
+   * Điểm gọi chính gồm «utilitiesApi.notifyReadings», «filter», «finalizedRows.map», «onDone».
+   * Các lời gọi cập nhật gồm «setBusy», «setError», «setResult».
+   * Xử lý lỗi qua «err».
+   * H01864 nhận thao tác từ E02281.
+   */
   const handleSend = async () => {
     if (busy || finalizedRows.length === 0) return;
     setBusy(true);
@@ -43,7 +68,7 @@ export default function UtilityNotifyReadingsModal({
   return (
     <Modal
       title={`Gửi thông báo chỉ số ${isElec ? 'điện' : 'nước'} · ${formatUtilityMonth(month)}`}
-      onClose={busy ? undefined : onClose}
+      /* onClose của Modal chuyển tới busy ? undefined : onClose. E02279. */ onClose={busy ? undefined : onClose}
       className="hb-send-modal"
     >
       <div className="hb-send-body">
@@ -94,14 +119,14 @@ export default function UtilityNotifyReadingsModal({
             {error && <p className="hb-inline-error" role="alert">{error}</p>}
 
             <div className="ut-modal-actions">
-              <button type="button" className="ut-btn-secondary" disabled={busy} onClick={onClose}>
+              <button type="button" className="ut-btn-secondary" disabled={busy} /* «Đóng» · khóa khi busy · hiển thị phụ thuộc nhánh của !result. E02280. Tra nơi truyền E02684, E03046. */ onClick={onClose}>
                 Đóng
               </button>
               <MotionButton
                 type="button"
                 className="ut-btn-primary"
                 disabled={busy || finalizedRows.length === 0}
-                onClick={handleSend}
+                /* khóa khi busy || finalizedRows.length === 0 · hiển thị phụ thuộc nhánh của !result · xét busy || finalizedRows.length === 0 · có thể gọi POST /api/host/utilities/notify-readings · cập nhật qua setBusy, setError, setResult. E02281 → H01864. Tra nơi truyền E02685, E03047. Đích có thể có A00409. */ onClick={handleSend}
               >
                 {busy ? <LoaderCircle size={15} className="spin" aria-hidden="true" /> : <BellRing size={15} aria-hidden="true" />}
                 <span>{busy ? 'Đang gửi thông báo…' : `Gửi thông báo chỉ số (${finalizedRows.length} phòng)`}</span>
@@ -134,7 +159,7 @@ export default function UtilityNotifyReadingsModal({
               ))}
             </ul>
             <div className="ut-modal-actions">
-              <MotionButton type="button" className="ut-btn-primary" onClick={onClose}>
+              <MotionButton type="button" className="ut-btn-primary" /* «Hoàn tất» · hiển thị phụ thuộc nhánh của !result. E02282. Tra nơi truyền E02684, E03046. */ onClick={onClose}>
                 Hoàn tất
               </MotionButton>
             </div>

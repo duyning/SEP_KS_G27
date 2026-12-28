@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp các thao tác «loading-manager» cho component, hook hoặc màn hình gọi đến.
+ * Được tham chiếu từ «global-loading.tsx», «index.ts», «loading-context.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «LoadingMode», «StartLoadingOptions», «LoadingTask», «LoadingSnapshot», «LoadingManagerTimings», «normalizeLoadingMessage», «LoadingManager».
+ * loading-manager.ts · F01168 · docs/modules/M04.md.
+ */
 export const LOADING_MESSAGES = {
   startup: 'Đang chuẩn bị không gian của bạn...',
   sessionRestore: 'Đang xác thực phiên đăng nhập...',
@@ -6,8 +13,10 @@ export const LOADING_MESSAGES = {
   signingOut: 'Đang đóng phiên làm việc...',
 } as const;
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 export type LoadingMode = 'overlay' | 'fullscreen';
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 export interface StartLoadingOptions {
   id?: string;
   message?: string;
@@ -16,6 +25,7 @@ export interface StartLoadingOptions {
   immediate?: boolean;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 export interface LoadingTask {
   id: string;
   message: string;
@@ -23,6 +33,7 @@ export interface LoadingTask {
   startedAt: number;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 export interface LoadingSnapshot {
   visible: boolean;
   mode: LoadingMode;
@@ -30,6 +41,7 @@ export interface LoadingSnapshot {
   activeCount: number;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 export interface LoadingManagerTimings {
   showDelayMs: number;
   minVisibleMs: number;
@@ -40,6 +52,12 @@ const DEFAULT_TIMINGS: LoadingManagerTimings = {
   minVisibleMs: 300,
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof message === 'string'».
+ * Nhận «message?: string | null», «fallback: string = LOADING_MESSAGES.loadingData» từ bên gọi.
+ * Điểm gọi chính gồm «message.trim».
+ * H05403 được tham chiếu từ GlobalSplashLoading, GlobalLoadingOverlay.
+ */
 export function normalizeLoadingMessage(
   message?: string | null,
   fallback: string = LOADING_MESSAGES.loadingData
@@ -48,6 +66,7 @@ export function normalizeLoadingMessage(
   return trimmed || fallback;
 }
 
+/* Tổ chức phương thức và trạng thái cho khởi chạy, giao diện chung và kiểm thử. */
 /**
  * Centralized, framework-agnostic loading coordinator.
  * - Tracks multiple concurrent async tasks by unique ID so one request never cancels another.
@@ -71,6 +90,10 @@ export class LoadingManager {
   private readonly timings: LoadingManagerTimings;
   private readonly now: () => number;
 
+  /*
+   * Xử lý «constructor» trong phạm vi «loading-manager.ts».
+   * Nhận «timings: Partial<LoadingManagerTimings> = {}», «now: () => number = () => Date.now()» từ bên gọi.
+   */
   constructor(
     timings: Partial<LoadingManagerTimings> = {},
     now: () => number = () => Date.now()
@@ -88,6 +111,11 @@ export class LoadingManager {
 
   getSnapshot = (): LoadingSnapshot => this.snapshot;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ».
+   * Nhận «next: LoadingSnapshot» từ bên gọi.
+   * Điểm gọi chính gồm «this.listeners.forEach», «fn».
+   */
   private emit(next: LoadingSnapshot) {
     if (
       next.visible === this.snapshot.visible &&
@@ -101,6 +129,10 @@ export class LoadingManager {
     this.listeners.forEach(fn => fn());
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «this.showTimer !== null», «this.hideTimer !== null».
+   * Điểm gọi chính gồm «clearTimeout».
+   */
   private clearTimers() {
     if (this.showTimer !== null) {
       clearTimeout(this.showTimer);
@@ -112,6 +144,10 @@ export class LoadingManager {
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «list.length === 0», «fullscreenTasks.length > 0».
+   * Điểm gọi chính gồm «this.tasks.values», «list.filter».
+   */
   private resolveCurrentPresentation(): { mode: LoadingMode; message: string } {
     const list = Array.from(this.tasks.values());
     if (list.length === 0) {

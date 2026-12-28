@@ -1,3 +1,10 @@
+/*
+ * Module Gói chủ trọ và quản trị · Kiểm thử.
+ * Bao phủ các hành vi của quản trị · chủ trọ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «admin-plan-helpers.js».
+ * Điểm đọc đầu tiên gồm «read».
+ * admin-host-plans.test.js · F00819 · docs/modules/M07.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -17,6 +24,10 @@ import {
 } from '../src/components/admin-plans/admin-plan-helpers.js';
 
 const root = path.resolve(import.meta.dirname, '..');
+/*
+ * Điểm gọi chính gồm «fs.readFileSync», «path.join».
+ * Nhận «rel» từ bên gọi.
+ */
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
 test('validatePlanForm enforces paid plan rules, preserves null limits, and protects locked Free plan', () => {

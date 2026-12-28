@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho «legal-policy» với nhóm bộ chọn như «.legal-page», «.legal-header», «.legal-main», «.legal-intro».
+ * Được tham chiếu từ «LegalPolicyPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * legal-policy.css · F00726 · docs/modules/M04.md.
+ */
 .legal-page{--legal-ink:#0f172a;--legal-muted:#475569;--legal-action:#0f766e;--legal-border:#dbe5e9;--legal-soft:#effaf7;min-height:100vh;background:var(--bg-body,#f8fafc);color:var(--legal-ink);font-size:16px;line-height:1.75}
 .legal-page *{box-sizing:border-box}
 .legal-page a{color:var(--legal-action);text-underline-offset:4px;overflow-wrap:anywhere}

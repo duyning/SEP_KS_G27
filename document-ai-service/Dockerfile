@@ -1,3 +1,5 @@
+# Module Hợp đồng, thuê phòng và định danh · Dịch vụ xử lý tài liệu. Dockerfile · F00005 · docs/modules/M03.md.
+# Đóng gói dịch vụ đọc tài liệu cùng môi trường Python và các thư viện cần khi chạy.
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

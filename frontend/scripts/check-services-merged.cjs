@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-services-merged.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «ok».
+ * check-services-merged.cjs · F00123 · docs/modules/M04.md.
+ */
 // Run against a running frontend; every API request is mocked (no backend writes).
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -37,6 +43,10 @@ const { expect } = require(path.join(path.dirname(playwrightPath), 'test.js'));
     const ownershipGate = new Promise(resolve => { releaseOwnership = resolve; });
     await page.route('**/api/**', async route => {
       const request = route.request(), url = new URL(request.url()), pathname = url.pathname;
+      /*
+       * Điểm gọi chính gồm «route.fulfill».
+       * Nhận «data» từ bên gọi.
+       */
       const ok = data => route.fulfill({ json: { success: true, data } });
       if (request.method() !== 'GET') writes.push(`${request.method()} ${pathname}`);
       if (pathname === '/api/auth/me') return ok({ userId: 7, role: 'USER', fullName: 'Nguyễn An', email: 'owner@example.test' });

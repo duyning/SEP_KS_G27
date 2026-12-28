@@ -1,5 +1,17 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-verification-detail-design.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «main».
+ * check-verification-detail-design.cjs · F00132 · docs/modules/M04.md.
+ */
 const assert=require('node:assert/strict');const path=require('node:path');const fs=require('node:fs');const output=path.resolve(__dirname,'../../target/verification-layout');fs.mkdirSync(output,{recursive:true});const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jz2kAAAAASUVORK5CYII=','base64');
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «window===window.top», «url==='/api/auth/me'», «url==='/api/host-applications'».
+ * Điểm gọi chính gồm «chromium.launch», «browser.newPage», «page.setDefaultTimeout», «page.on», «errors.push», «page.addInitScript».
+ * Xử lý lỗi qua «Error».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function main(){const browser=await chromium.launch({channel:'msedge',headless:true});try{
  const page=await browser.newPage({viewport:{width:1536,height:1050},reducedMotion:'reduce'});page.setDefaultTimeout(12000);const errors=[];page.on('pageerror',error=>errors.push(error.message));await page.addInitScript(()=>{if(window===window.top)sessionStorage.setItem('hlrcs_access_token','browser-only');});
  const detail={canReview:true,assignmentVersion:0,summary:{registrationId:12,name:'Nhà trọ kiểm tra bố cục thẩm định',address:'Số 18, thôn 2, Tân Xã',ownerName:'Chủ trọ kiểm thử',ownerEmail:'owner@example.test',ownerPhone:'0912345678',ownerId:8,status:'PENDING',createdAt:'2026-10-25T08:00:00'},submission:{name:'Nhà trọ kiểm tra bố cục thẩm định',propertyType:'Chung cư mini',description:'Mô tả đầy đủ do chủ trọ gửi, dùng để đối chiếu giao diện và kiểm tra dữ liệu.',managerName:'Người đại diện quản lý',contactPhone:'0987654321',zaloPhone:'0987654321',commune:'Tân Xã',addressDetail:'Số 18, thôn 2',nearby:'Gần trường học',latitude:'21.0188',longitude:'105.5215',amenities:['wifi','parking','camera'],selectedRules:['quietHours'],rules:'Quy định riêng của nhà trọ.',termsAccepted:true},photos:[{documentId:1,type:'PHOTO_0',fileName:'cover.png'},{documentId:2,type:'PHOTO_1',fileName:'second.png'}],documents:[{documentId:3,type:'OWNERSHIP',fileName:'ownership.pdf',fileSize:2621440,uploadedAt:'2026-10-25T07:45:00',verificationStatus:'PENDING',contentType:'application/pdf'},{documentId:4,type:'ID_CARD',fileName:'id-card.png',fileSize:2048,uploadedAt:'2026-10-25T07:46:00',verificationStatus:'PENDING',contentType:'image/png'}],history:[],reasonNote:null};

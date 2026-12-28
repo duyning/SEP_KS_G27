@@ -1,3 +1,10 @@
+/*
+ * Module Thông báo và realtime · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng · cập nhật thời gian thực qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «UserRepository.java», «JwtTokenProvider.java», «CommunityRealtimeService.java».
+ * Điểm đọc đầu tiên gồm «CommunityRealtimeMatrixTest», «F», «clients», «close», «realtimeCases».
+ * CommunityRealtimeMatrixTest.java · F01963 · docs/modules/M10.md. Bảng liên quan gồm users.
+ */
 package org.hlrcs.service;
 import org.hlrcs.entity.enums.*;
 import org.hlrcs.repository.UserRepository;
@@ -11,14 +18,33 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng · cập nhật thời gian thực.
+ * Kế thừa «CommunityUnitSupport».
+ */
 class CommunityRealtimeMatrixTest extends CommunityUnitSupport {
+    /* Cung cấp «F» trong phạm vi «F». */
     static class F implements AutoCloseable {
         JwtTokenProvider tokens=mock(JwtTokenProvider.class);UserRepository users=mock(UserRepository.class);CommunityRealtimeService s=new CommunityRealtimeService(tokens,users);
         ThreadPoolExecutor sender=mock(ThreadPoolExecutor.class);ScheduledExecutorService clock=mock(ScheduledExecutorService.class);
+        /*
+         * Khởi tạo «F» và nhận cấu hình hoặc phụ thuộc qua tham số.
+         * Thao tác chính đi qua «ReflectionTestUtils.setField», «doAnswer», «i.getArgument», «any», «when».
+         * H10230 · users.
+         */
         F(){ReflectionTestUtils.setField(s,"sender",sender);ReflectionTestUtils.setField(s,"heartbeatClock",clock);doAnswer(i->{((Runnable)i.getArgument(0)).run();return null;}).when(sender).execute(any());when(tokens.isCurrentSession(eq("token"), any(org.hlrcs.entity.User.class))).thenReturn(true);when(users.findById(1)).thenReturn(Optional.of(user(1,UserRole.USER)));}
+        /*
+         * Thao tác chính đi qua «ReflectionTestUtils.getField».
+         * Trả về «Set<Object>».
+         */
         @SuppressWarnings("unchecked") Set<Object> clients(){return (Set<Object>)ReflectionTestUtils.getField(s,"clients");}
+        /* Thao tác chính đi qua «s.shutdown». */
         public void close(){s.shutdown();}
     }
+    /*
+     * Thao tác chính đi qua «add», «path.equals», «when», «f.tokens.isCurrentSession», «eq».
+     * Trả về «List<DynamicTest>» với các giá trị trực tiếp như «null», «cases».
+     */
     List<DynamicTest> realtimeCases(){
         for(String path:List.of("anonymous","active-user","bad-token","missing-user","inactive-user","changed-role","send-rejected","expired"))add("CommunityRealtimeService.connect","Normal","connection="+path,"Accept anonymous/valid active identity; close invalid or rejected clients; expiry enforced",()->{
             try(F f=new F()){if(path.equals("bad-token"))when(f.tokens.isCurrentSession(eq("token"), any(org.hlrcs.entity.User.class))).thenReturn(false);if(path.equals("missing-user"))when(f.users.findById(1)).thenReturn(Optional.empty());if(path.equals("inactive-user")){var u=user(1,UserRole.USER);u.setStatus(UserStatus.INACTIVE);when(f.users.findById(1)).thenReturn(Optional.of(u));}if(path.equals("changed-role"))when(f.users.findById(1)).thenReturn(Optional.of(user(1,UserRole.ADMIN)));if(path.equals("send-rejected"))doThrow(new RejectedExecutionException()).when(f.sender).execute(any());

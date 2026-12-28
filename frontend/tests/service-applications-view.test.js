@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của dịch vụ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «service-applications-view.js».
+ * service-applications-view.test.js · F00899 · docs/modules/M04.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {filterServiceApplications, serviceApplicationCounts, serviceApplicationPrice} from '../src/services/service-applications-view.js';

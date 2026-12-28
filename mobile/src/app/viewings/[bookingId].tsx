@@ -1,3 +1,11 @@
+/*
+ * Module Xem phòng và lịch hẹn · Mobile Expo.
+ * Màn hình hoặc route cho «[bookingId]».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «home-feedback-states.tsx», «appointment-status-timeline.tsx», «booking-sheets.tsx», «motion.ts», «use-realtime-resource.ts».
+ * Điểm đọc đầu tiên gồm «ViewingAppointmentDetailScreen», «load», «handleBack», «openExternal», «handleCallHost», «handleOpenDirections», «handleConfirmCancel».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * [bookingId].tsx · F00995 · docs/modules/M11.md. Mở qua /viewings/[bookingId]. Kiểm tra layout và phiên theo màn hình.
+ */
 import { useEffect, useRef, useState } from 'react';
 import {useRealtimeResource} from '@/hooks/use-realtime-resource';
 import {
@@ -47,16 +55,29 @@ const BOOK_MUTED = '#71857B';
 const BOOK_BORDER = '#DFE7E0';
 const BOOK_BG = '#F7F8F3';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «event.type==='foreground'», «Number(event.resourceId)!==bookingId», «invalidId».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [bookingId, invalidId, revision]».
+ * Điểm gọi chính gồm «useLocalSearchParams», «Number», «useSafeAreaInsets», «useState», «useRealtimeResource», «catch».
+ * Các lời gọi cập nhật gồm «setRevision».
+ * Trả về cây giao diện cho React render.
+ */
 export default function ViewingAppointmentDetailScreen() {
   const params = useLocalSearchParams<{ bookingId?: string }>();
   const bookingId = Number(params.bookingId);
   const insets = useSafeAreaInsets();
 
+  /* Trạng thái «item» được cập nhật qua «setItem». K04154 · Nơi đặt lại gồm load, handleConfirmCancel, handleRescheduleSubmit. */
   const [item, setItem] = useState<ViewingAppointment | null>(null);
+  /* Trạng thái «roomDetail» được cập nhật qua «setRoomDetail». K04155 · Nơi đặt lại gồm load. */
   const [roomDetail, setRoomDetail] = useState<AccommodationDetail | null>(null);
+  /* Trạng thái «loading» được cập nhật qua «setLoading». K04156 · Ban đầu true. true là đang chờ dữ liệu, false là đã ra khỏi trạng thái chờ. Nơi đặt lại gồm load. */
   const [loading, setLoading] = useState(true);
+  /* Trạng thái «refreshing» được cập nhật qua «setRefreshing». K04157 · Ban đầu false. true là đang làm mới, false là đã ra khỏi lượt làm mới. Nơi đặt lại gồm load. */
   const [refreshing, setRefreshing] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError». K04158 · Nơi đặt lại gồm load. */
   const [error, setError] = useState<string | null>(null);
+  /* Trạng thái «revision» được cập nhật qua «setRevision» trong «ViewingAppointmentDetailScreen». */
   const [revision, setRevision] = useState(0);
   useRealtimeResource(['booking.*'],event=>{
     if(event.type==='foreground'){setRevision(value=>value+1);return;}
@@ -64,19 +85,33 @@ export default function ViewingAppointmentDetailScreen() {
     void viewingApi.detail(bookingId).then(setItem).catch(()=>{});
   },Number.isSafeInteger(bookingId)&&bookingId>0);
 
+  /* Trạng thái «cancelOpen» được cập nhật qua «setCancelOpen». K04161 · Nơi đặt lại gồm handleConfirmCancel. */
   const [cancelOpen, setCancelOpen] = useState(false);
+  /* Trạng thái «rescheduleOpen» được cập nhật qua «setRescheduleOpen». K04162 · Nơi đặt lại gồm handleRescheduleSubmit. */
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
+  /* Trạng thái «actionBusy» được cập nhật qua «setActionBusy». K04163 · Nơi đặt lại gồm handleConfirmCancel, handleRescheduleSubmit. */
   const [actionBusy, setActionBusy] = useState(false);
+  /* Trạng thái «actionError» được cập nhật qua «setActionError». K04164 · Nơi đặt lại gồm handleConfirmCancel, handleRescheduleSubmit. */
   const [actionError, setActionError] = useState<string | null>(null);
+  /* Giữ «lockRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const lockRef = useRef(false);
 
   const invalidId = !Number.isSafeInteger(bookingId) || bookingId <= 0;
 
+  /* Hiệu ứng liên quan đến «viewingApi.detail», «setItem», «setError» khi phụ thuộc thay đổi, gồm «bookingId», «invalidId», «revision». Hàm trả về phụ trách dọn dẹp. K04166 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     if (invalidId) return;
     const controller = new AbortController();
     let ignore = false;
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «ignore || controller.signal.aborted», «!ignore && !controller.signal.aborted», «err instanceof Error».
+     * Điểm gọi chính gồm «viewingApi.detail», «fetchAccommodationDetail».
+     * Các lời gọi cập nhật gồm «setItem», «setError», «setRoomDetail», «setLoading», «setRefreshing».
+     * Xử lý lỗi qua «catch», «err».
+     * Điểm gọi trong mã gồm «ViewingAppointmentDetailScreen».
+     * H04281 được tham chiếu từ ViewingAppointmentDetailScreen.
+     */
     async function load() {
       try {
         const appointment = await viewingApi.detail(bookingId, controller.signal);
@@ -116,11 +151,23 @@ export default function ViewingAppointmentDetailScreen() {
     };
   }, [bookingId, invalidId, revision]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «router.canGoBack()».
+   * Điểm gọi chính gồm «router.canGoBack», «router.back», «router.replace».
+   * H04282 nhận thao tác từ E04543, E04544.
+   */
   const handleBack = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/viewings' as Href);
   };
 
+  /*
+   * Điểm gọi chính gồm «Linking.openURL», «Alert.alert».
+   * Nhận «url: string» từ bên gọi.
+   * Xử lý lỗi qua «catch».
+   * Điểm gọi trong mã gồm «handleCallHost», «handleOpenDirections».
+   * H04283 được tham chiếu từ handleCallHost, handleOpenDirections.
+   */
   const openExternal = async (url: string) => {
     try {
       await Linking.openURL(url);
@@ -129,6 +176,11 @@ export default function ViewingAppointmentDetailScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!phone».
+   * Điểm gọi chính gồm «triggerHaptic», «openExternal».
+   * H04284 nhận thao tác từ E04548.
+   */
   const handleCallHost = () => {
     const phone = roomDetail?.publicContact?.phone;
     if (!phone) return;
@@ -136,6 +188,11 @@ export default function ViewingAppointmentDetailScreen() {
     void openExternal(`tel:${phone}`);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng)», «mapUrl && /^https:\/\//.test(mapUrl)».
+   * Điểm gọi chính gồm «openExternal», «test».
+   * H04285 nhận thao tác từ E04549.
+   */
   const handleOpenDirections = () => {
     const lat = roomDetail?.summary.latitude;
     const lng = roomDetail?.summary.longitude;
@@ -149,6 +206,14 @@ export default function ViewingAppointmentDetailScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!item || lockRef.current || actionBusy», «err instanceof Error».
+   * Nhận «reason: string» từ bên gọi.
+   * Điểm gọi chính gồm «viewingApi.cancel», «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setActionBusy», «setActionError», «setItem», «setCancelOpen».
+   * Xử lý lỗi qua «err».
+   * H04286 nhận thao tác từ E04554.
+   */
   const handleConfirmCancel = async (reason: string) => {
     if (!item || lockRef.current || actionBusy) return;
     lockRef.current = true;
@@ -169,6 +234,14 @@ export default function ViewingAppointmentDetailScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!item || lockRef.current || actionBusy», «err instanceof Error».
+   * Nhận «payload: CreateViewingPayload» từ bên gọi.
+   * Điểm gọi chính gồm «viewingApi.update», «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setActionBusy», «setActionError», «setItem», «setRescheduleOpen».
+   * Xử lý lỗi qua «err».
+   * H04287 nhận thao tác từ E04556.
+   */
   const handleRescheduleSubmit = async (payload: CreateViewingPayload) => {
     if (!item || lockRef.current || actionBusy) return;
     lockRef.current = true;
@@ -208,7 +281,7 @@ export default function ViewingAppointmentDetailScreen() {
     <SafeAreaView style={s.screen} edges={['top', 'left', 'right']}>
       {/* Compact Header */}
       <View style={s.header}>
-        <AnimatedPressable style={s.backBtn} accessibilityLabel="Quay lại" onPress={handleBack}>
+        <AnimatedPressable style={s.backBtn} accessibilityLabel="Quay lại" /* xét router.canGoBack(). E04543 → H04282. */ onPress={handleBack}>
           <Feather name="arrow-left" size={20} color={BOOK_INK} />
         </AnimatedPressable>
         <View style={{ flex: 1 }}>
@@ -220,7 +293,7 @@ export default function ViewingAppointmentDetailScreen() {
       {invalidId ? (
         <HomeErrorState
           errorMessage="Mã lịch xem phòng không hợp lệ."
-          onRetry={handleBack}
+          /* hiển thị phụ thuộc nhánh của invalidId · xét router.canGoBack(). E04544 → H04282. */ onRetry={handleBack}
         />
       ) : loading ? (
         <View style={s.centerBox}>
@@ -230,7 +303,7 @@ export default function ViewingAppointmentDetailScreen() {
       ) : error || !item ? (
         <HomeErrorState
           errorMessage={error || 'Không tìm thấy lịch xem phòng.'}
-          onRetry={() => {
+          /* hiển thị phụ thuộc nhánh của error || !item · cập nhật qua setLoading, setError, setRevision. E04545. */ onRetry={() => {
             setLoading(true);
             setError(null);
             setRevision(r => r + 1);
@@ -245,7 +318,7 @@ export default function ViewingAppointmentDetailScreen() {
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
-                onRefresh={() => {
+                /* hiển thị phụ thuộc nhánh của error || !item · cập nhật qua setRefreshing, setRevision. E04546. */ onRefresh={() => {
                   setRefreshing(true);
                   setRevision(r => r + 1);
                 }}
@@ -293,7 +366,7 @@ export default function ViewingAppointmentDetailScreen() {
               scaleTo={0.985}
               style={s.card}
               accessibilityLabel={`Xem chi tiết loại phòng ${item.roomType}`}
-              onPress={() =>
+              /* hiển thị phụ thuộc nhánh của error || !item. E04547. */ onPress={() =>
                 router.push({
                   pathname: '/rooms/[roomTypeId]',
                   params: {
@@ -372,7 +445,7 @@ export default function ViewingAppointmentDetailScreen() {
                   scaleTo={0.96}
                   style={s.quickActionBtn}
                   accessibilityLabel={`Gọi chủ trọ ${hostPhone}`}
-                  onPress={handleCallHost}
+                  /* hiển thị phụ thuộc Boolean(hostPhone) · xét !phone. E04548 → H04284. */ onPress={handleCallHost}
                 >
                   <Feather name="phone" size={16} color={BOOK_TEAL} />
                   <Text style={s.quickActionText}>Gọi chủ trọ</Text>
@@ -383,7 +456,7 @@ export default function ViewingAppointmentDetailScreen() {
                   scaleTo={0.96}
                   style={s.quickActionBtn}
                   accessibilityLabel="Chỉ đường đến nhà trọ"
-                  onPress={handleOpenDirections}
+                  /* hiển thị phụ thuộc hasLocationLink · xét typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng). E04549 → H04285. */ onPress={handleOpenDirections}
                 >
                   <Feather name="navigation" size={16} color={BOOK_TEAL} />
                   <Text style={s.quickActionText}>Chỉ đường</Text>
@@ -393,7 +466,7 @@ export default function ViewingAppointmentDetailScreen() {
                 scaleTo={0.96}
                 style={s.quickActionBtn}
                 accessibilityLabel="Xem chi tiết loại phòng"
-                onPress={() =>
+                /* hiển thị phụ thuộc nhánh của error || !item. E04550. */ onPress={() =>
                   router.push({
                     pathname: '/rooms/[roomTypeId]',
                     params: {
@@ -437,7 +510,7 @@ export default function ViewingAppointmentDetailScreen() {
                 style={s.cancelOutlineBtn}
                 accessibilityRole="button"
                 accessibilityLabel="Hủy lịch xem phòng"
-                onPress={() => {
+                /* hiển thị phụ thuộc canModify · cập nhật qua setActionError, setCancelOpen. E04551 → H04970. */ onPress={() => {
                   setActionError(null);
                   void triggerHaptic('selection');
                   setCancelOpen(true);
@@ -452,7 +525,7 @@ export default function ViewingAppointmentDetailScreen() {
                 style={s.reschedulePrimaryBtn}
                 accessibilityRole="button"
                 accessibilityLabel="Đổi lịch xem phòng"
-                onPress={() => {
+                /* hiển thị phụ thuộc canModify · cập nhật qua setActionError, setRescheduleOpen. E04552 → H04970. */ onPress={() => {
                   setActionError(null);
                   void triggerHaptic('selection');
                   setRescheduleOpen(true);
@@ -470,11 +543,11 @@ export default function ViewingAppointmentDetailScreen() {
             appointment={item}
             busy={actionBusy}
             error={actionError}
-            onClose={() => {
+            /* hiển thị phụ thuộc nhánh của error || !item · cập nhật qua setCancelOpen, setActionError. E04553. */ onClose={() => {
               setCancelOpen(false);
               setActionError(null);
             }}
-            onConfirmCancel={handleConfirmCancel}
+            /* hiển thị phụ thuộc nhánh của error || !item · xét !item || lockRef.current || actionBusy · cập nhật qua setActionBusy, setActionError, setItem. E04554 → H04286. */ onConfirmCancel={handleConfirmCancel}
           />
 
           {/* Reschedule Sheet (re-keyed on open so initial date/time always reflects latest booking) */}
@@ -485,11 +558,11 @@ export default function ViewingAppointmentDetailScreen() {
               appointment={item}
               busy={actionBusy}
               error={actionError}
-              onClose={() => {
+              /* hiển thị phụ thuộc rescheduleOpen · cập nhật qua setRescheduleOpen, setActionError. E04555. */ onClose={() => {
                 setRescheduleOpen(false);
                 setActionError(null);
               }}
-              onSubmit={handleRescheduleSubmit}
+              /* hiển thị phụ thuộc rescheduleOpen · xét !item || lockRef.current || actionBusy · cập nhật qua setActionBusy, setActionError, setItem. E04556 → H04287. */ onSubmit={handleRescheduleSubmit}
             />
           )}
         </>
@@ -498,6 +571,10 @@ export default function ViewingAppointmentDetailScreen() {
   );
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ */
 function DetailRow({
   icon,
   label,

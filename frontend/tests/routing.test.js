@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của «routing» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «screens.js».
+ * Điểm đọc đầu tiên gồm «inspect».
+ * routing.test.js · F00895 · docs/modules/M04.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -52,6 +59,11 @@ test('actor landing routes and unsupported modules are explicit', () => {
 });
 test('active source contains no prototype storage identities or unsafe HTML', () => {
   const root = new URL('../src/', import.meta.url);
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «entry.isDirectory()», «/\.(jsx?|css)$/.test(entry.name)».
+   * Nhận «directory» từ bên gọi.
+   * Điểm gọi chính gồm «fs.readdirSync», «entry.isDirectory», «inspect», «test», «fs.readFileSync», «assert.doesNotMatch».
+   */
   function inspect(directory) {
     for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
       const url = new URL(entry.name + (entry.isDirectory() ? '/' : ''), directory);

@@ -1,3 +1,12 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Màn hình hoặc route cho vận hành · hỗ trợ.
+ * Phụ thuộc nội bộ gồm «PortalUI.jsx», «Pagination.jsx», «StaffTicketDrawer.jsx», «support-helpers.js», «AuthContext.jsx», «support-tickets-store.js», «staff-support-center.css».
+ * Được tham chiếu từ «PortalScreens.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «StaffAssistanceRequestsPage», «stats», «filteredRequests», «paginatedItems», «selectedTicket», «handleSelectStatus», «handleResetFilters».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * StaffAssistanceRequestsPage.jsx · F00519 · docs/modules/M13.md. Mở qua /staff/assistance, /admin/assistance. STAFF, ADMIN, ADMIN.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -42,19 +51,34 @@ const STAFF_STATUS_TABS = [
   { key: 'RESOLVED', label: 'Đã giải quyết' },
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «ticketParam», «statusFilter !== 'ALL'», «bucket !== statusFilter».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []», «useEffect [params]», «useMemo [requests]».
+ * Điểm gọi chính gồm «useAuth», «useToast», «useSearchParams», «useState», «loadSupportTickets», «params.get».
+ * Các lời gọi cập nhật gồm «setSelectedId».
+ * Trả về cây giao diện cho React render.
+ */
 export default function StaffAssistanceRequestsPage() {
   const { user } = useAuth();
   const notify = useToast();
   const [params, setParams] = useSearchParams();
 
+  /* Trạng thái «requests» được cập nhật qua «setRequests». K03130 · Nơi đặt lại gồm handleTransitionStatus, handleSendReply. */
   const [requests, setRequests] = useState(() => loadSupportTickets());
+  /* Trạng thái «loadError» được cập nhật qua «setLoadError». */
   const [loadError, setLoadError] = useState('');
 
+  /* Trạng thái «search» được cập nhật qua «setSearch». K03132 · Nơi đặt lại gồm handleResetFilters. */
   const [search, setSearch] = useState('');
+  /* Trạng thái «statusFilter» được cập nhật qua «setStatusFilter». K03133 · Nơi đặt lại gồm handleSelectStatus. */
   const [statusFilter, setStatusFilter] = useState('PENDING');
+  /* Trạng thái «categoryFilter» được cập nhật qua «setCategoryFilter». K03134 · Nơi đặt lại gồm handleResetFilters. */
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+  /* Trạng thái «sortOrder» được cập nhật qua «setSortOrder». K03135 · Nơi đặt lại gồm handleResetFilters. */
   const [sortOrder, setSortOrder] = useState('NEWEST');
+  /* Trạng thái «page» · trang kết quả được cập nhật qua «setPage». K03136 · Nơi đặt lại gồm handleSelectStatus, handleResetFilters. */
   const [page, setPage] = useState(1);
+  /* Trạng thái «selectedId» được cập nhật qua «setSelectedId» trong «StaffAssistanceRequestsPage». K03137 · Nơi đặt lại gồm openTicketDrawer, closeTicketDrawer. */
   const [selectedId, setSelectedId] = useState(() => params.get('ticket') || null);
 
   const canProcess = ['STAFF', 'ADMIN'].includes(
@@ -62,16 +86,25 @@ export default function StaffAssistanceRequestsPage() {
   );
 
   // Sync live updates from Host Portal or other tabs
+  /* Hiệu ứng liên quan đến «subscribeSupportTickets» với danh sách phụ thuộc rỗng. */
   useEffect(() => subscribeSupportTickets(setRequests), []);
 
   // Support optional deep-link ?ticket=<id>
+  /* Hiệu ứng liên quan đến «params.get», «setSelectedId» khi phụ thuộc thay đổi, gồm «params». */
   useEffect(() => {
     const ticketParam = params.get('ticket');
     if (ticketParam) setSelectedId(ticketParam);
   }, [params]);
 
+  /* Tính lại «stats» khi phụ thuộc thay đổi, gồm «requests». */
+  /* Điểm gọi chính gồm «computeSupportStats». */
   const stats = useMemo(() => computeSupportStats(requests), [requests]);
 
+  /* Tính lại «filteredRequests» khi phụ thuộc thay đổi, gồm «requests», «statusFilter», «categoryFilter», «search», «sortOrder». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «statusFilter !== 'ALL'», «bucket !== statusFilter», «categoryFilter !== 'ALL' && item.category !== categoryFilter».
+   * Điểm gọi chính gồm «toLowerCase», «search.trim», «sort», «requests.filter», «normalizeSupportStatus», «join».
+   */
   const filteredRequests = useMemo(() => {
     const query = search.trim().toLowerCase();
     return requests
@@ -113,11 +146,15 @@ export default function StaffAssistanceRequestsPage() {
 
   const totalPages = Math.max(1, Math.ceil(filteredRequests.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
+  /* Tính lại «paginatedItems» khi phụ thuộc thay đổi, gồm «filteredRequests», «safePage». */
+  /* Điểm gọi chính gồm «filteredRequests.slice». */
   const paginatedItems = useMemo(
     () => filteredRequests.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
     [filteredRequests, safePage]
   );
 
+  /* Tính lại «selectedTicket» khi phụ thuộc thay đổi, gồm «requests», «selectedId». */
+  /* Điểm gọi chính gồm «requests.find». */
   const selectedTicket = useMemo(
     () => requests.find(item => item.id === selectedId) || null,
     [requests, selectedId]
@@ -128,11 +165,22 @@ export default function StaffAssistanceRequestsPage() {
     search.trim().length > 0 ||
     sortOrder !== 'NEWEST';
 
+  /*
+   * Xử lý thao tác «handleSelectStatus» trong phạm vi vận hành · hỗ trợ.
+   * Nhận «nextStatus» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setStatusFilter», «setPage».
+   * H02508 nhận thao tác từ E03466, E03472.
+   */
   const handleSelectStatus = nextStatus => {
     setStatusFilter(nextStatus);
     setPage(1);
   };
 
+  /*
+   * Xử lý thao tác «handleResetFilters» trong phạm vi vận hành · hỗ trợ.
+   * Các lời gọi cập nhật gồm «setSearch», «setCategoryFilter», «setSortOrder», «setPage».
+   * H02509 nhận thao tác từ E03471, E03474.
+   */
   const handleResetFilters = () => {
     setSearch('');
     setCategoryFilter('ALL');
@@ -140,10 +188,22 @@ export default function StaffAssistanceRequestsPage() {
     setPage(1);
   };
 
+  /*
+   * Xử lý «openTicketDrawer» trong phạm vi vận hành · hỗ trợ.
+   * Nhận «id» · định danh từ bên gọi.
+   * Các lời gọi cập nhật gồm «setSelectedId».
+   * H02510 nhận thao tác từ E03475, E03476, E03477.
+   */
   const openTicketDrawer = id => {
     setSelectedId(id);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «params.has('ticket')».
+   * Điểm gọi chính gồm «params.has», «next.delete».
+   * Các lời gọi cập nhật gồm «setSelectedId», «setParams».
+   * H02511 nhận thao tác từ E03481.
+   */
   const closeTicketDrawer = () => {
     setSelectedId(null);
     if (params.has('ticket')) {
@@ -153,6 +213,13 @@ export default function StaffAssistanceRequestsPage() {
     }
   };
 
+  /*
+   * Điểm gọi chính gồm «transitionSupportTicketStatus», «notify».
+   * Nhận «ticketId», «nextStatus», «note = ''» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setRequests».
+   * Xử lý lỗi qua «err», «throw».
+   * H02512 nhận thao tác từ E03482.
+   */
   const handleTransitionStatus = async (ticketId, nextStatus, note = '') => {
     try {
       const { ticket, tickets } = transitionSupportTicketStatus(ticketId, {
@@ -171,6 +238,12 @@ export default function StaffAssistanceRequestsPage() {
     }
   };
 
+  /*
+   * Điểm gọi chính gồm «appendSupportReply», «notify».
+   * Nhận «ticketId», «text» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setRequests».
+   * H02513 nhận thao tác từ E03483.
+   */
   const handleSendReply = async (ticketId, text) => {
     const staffName = user?.fullName || user?.email || 'Nhân viên NestHub';
     const { tickets } = appendSupportReply(ticketId, {
@@ -182,6 +255,12 @@ export default function StaffAssistanceRequestsPage() {
     notify('Đã gửi phản hồi tới chủ trọ.', 'success');
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «key === 'PENDING'», «key === 'IN_PROGRESS'», «key === 'RESOLVED'».
+   * Nhận «key» từ bên gọi.
+   * Điểm gọi trong mã gồm «StaffAssistanceRequestsPage».
+   * H02514 được tham chiếu từ StaffAssistanceRequestsPage.
+   */
   const tabCountFor = key => {
     if (key === 'PENDING') return stats.pending;
     if (key === 'IN_PROGRESS') return stats.inProgress;
@@ -244,7 +323,7 @@ export default function StaffAssistanceRequestsPage() {
               type="button"
               className={`ssc-stat-card tone-${card.tone}${active ? ' is-active' : ''}`}
               aria-pressed={active}
-              onClick={() => handleSelectStatus(card.key)}
+              /* cập nhật qua setStatusFilter, setPage. E03466 → H02508. */ onClick={() => handleSelectStatus(card.key)}
             >
               <div className="ssc-stat-meta">
                 <span className="ssc-stat-label">{card.label}</span>
@@ -279,7 +358,7 @@ export default function StaffAssistanceRequestsPage() {
               className="ssc-search-input"
               placeholder="Tìm theo tiêu đề, nội dung, chủ trọ hoặc nhà trọ..."
               value={search}
-              onChange={e => {
+              /* «Tìm kiếm yêu cầu hỗ trợ» · cập nhật qua setSearch, setPage. E03467. */ onChange={e => {
                 setSearch(e.target.value);
                 setPage(1);
               }}
@@ -289,7 +368,7 @@ export default function StaffAssistanceRequestsPage() {
               <button
                 type="button"
                 className="ssc-search-clear"
-                onClick={() => {
+                /* «Xóa từ khóa tìm kiếm» · hiển thị phụ thuộc search · cập nhật qua setSearch, setPage. E03468. */ onClick={() => {
                   setSearch('');
                   setPage(1);
                 }}
@@ -306,7 +385,7 @@ export default function StaffAssistanceRequestsPage() {
               className="ssc-select"
               aria-label="Lọc theo loại vấn đề"
               value={categoryFilter}
-              onChange={e => {
+              /* «Lọc theo loại vấn đề» · cập nhật qua setCategoryFilter, setPage. E03469. */ onChange={e => {
                 setCategoryFilter(e.target.value);
                 setPage(1);
               }}
@@ -323,7 +402,7 @@ export default function StaffAssistanceRequestsPage() {
               className="ssc-select"
               aria-label="Sắp xếp yêu cầu"
               value={sortOrder}
-              onChange={e => {
+              /* «Sắp xếp yêu cầu» · cập nhật qua setSortOrder, setPage. E03470. */ onChange={e => {
                 setSortOrder(e.target.value);
                 setPage(1);
               }}
@@ -337,7 +416,7 @@ export default function StaffAssistanceRequestsPage() {
               <button
                 type="button"
                 className="ssc-btn ssc-btn-outline ssc-btn-sm"
-                onClick={handleResetFilters}
+                /* «Xóa bộ lọc» · hiển thị phụ thuộc hasActiveFilters · cập nhật qua setSearch, setCategoryFilter, setSortOrder. E03471 → H02509. */ onClick={handleResetFilters}
               >
                 Xóa bộ lọc
               </button>
@@ -360,7 +439,7 @@ export default function StaffAssistanceRequestsPage() {
                 role="tab"
                 aria-selected={active}
                 className={`ssc-tab${active ? ' is-active' : ''}`}
-                onClick={() => handleSelectStatus(tab.key)}
+                /* cập nhật qua setStatusFilter, setPage. E03472 → H02508. */ onClick={() => handleSelectStatus(tab.key)}
               >
                 <span>{tab.label}</span>
                 <span className="ssc-tab-count">{tabCountFor(tab.key)}</span>
@@ -380,7 +459,7 @@ export default function StaffAssistanceRequestsPage() {
             <button
               type="button"
               className="ssc-btn ssc-btn-outline"
-              onClick={() => {
+              /* «Thử lại» · hiển thị phụ thuộc nhánh của loadError · cập nhật qua setLoadError, setRequests. E03473 → H03514. */ onClick={() => {
                 setLoadError('');
                 setRequests(loadSupportTickets());
               }}
@@ -407,7 +486,7 @@ export default function StaffAssistanceRequestsPage() {
               <button
                 type="button"
                 className="ssc-btn ssc-btn-outline"
-                onClick={handleResetFilters}
+                /* «Đặt lại bộ lọc» · hiển thị phụ thuộc hasActiveFilters · cập nhật qua setSearch, setCategoryFilter, setSortOrder. E03474 → H02509. */ onClick={handleResetFilters}
               >
                 Đặt lại bộ lọc
               </button>
@@ -448,7 +527,7 @@ export default function StaffAssistanceRequestsPage() {
                       <tr
                         key={item.id}
                         className={isSelected ? 'is-selected' : ''}
-                        onClick={() => openTicketDrawer(item.id)}
+                        /* hiển thị phụ thuộc nhánh của filteredRequests.length === 0 · cập nhật qua setSelectedId. E03475 → H02510. */ onClick={() => openTicketDrawer(item.id)}
                       >
                         <td className="ssc-ticket-col">
                           <div className="ssc-ticket-title" title={item.title}>
@@ -505,7 +584,8 @@ export default function StaffAssistanceRequestsPage() {
                           <button
                             type="button"
                             className={`ssc-btn ssc-btn-${action.variant} ssc-btn-sm`}
-                            onClick={e => {
+                            /* hiển thị phụ thuộc nhánh của filteredRequests.length === 0 · cập nhật qua setSelectedId. E03476 → H02510. */ onClick={e => {
+                              /* Chặn sự kiện lan lên phần tử cha để tránh chạy thêm thao tác của vùng bao ngoài. */
                               e.stopPropagation();
                               openTicketDrawer(item.id);
                             }}
@@ -534,9 +614,10 @@ export default function StaffAssistanceRequestsPage() {
                     className="ssc-mobile-card"
                     tabIndex={0}
                     role="button"
-                    onClick={() => openTicketDrawer(item.id)}
-                    onKeyDown={e => {
+                    /* hiển thị phụ thuộc nhánh của filteredRequests.length === 0 · cập nhật qua setSelectedId. E03477 → H02510. */ onClick={() => openTicketDrawer(item.id)}
+                    /* hiển thị phụ thuộc nhánh của filteredRequests.length === 0 · cập nhật qua setSelectedId. E03478 → H02510. */ onKeyDown={e => {
                       if (e.key === 'Enter' || e.key === ' ') {
+                        /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
                         e.preventDefault();
                         openTicketDrawer(item.id);
                       }
@@ -569,7 +650,8 @@ export default function StaffAssistanceRequestsPage() {
                       <button
                         type="button"
                         className={`ssc-btn ssc-btn-${action.variant} ssc-btn-sm`}
-                        onClick={e => {
+                        /* hiển thị phụ thuộc nhánh của filteredRequests.length === 0 · cập nhật qua setSelectedId. E03479 → H02510. */ onClick={e => {
+                          /* Chặn sự kiện lan lên phần tử cha để tránh chạy thêm thao tác của vùng bao ngoài. */
                           e.stopPropagation();
                           openTicketDrawer(item.id);
                         }}
@@ -589,7 +671,7 @@ export default function StaffAssistanceRequestsPage() {
           <Pagination
             currentPage={safePage}
             totalPages={totalPages}
-            onPageChange={setPage}
+            /* hiển thị phụ thuộc !loadError && filteredRequests.length > 0 · cập nhật qua setPage. E03480. Setter cục bộ, xem effect khi giá trị đổi. */ onPageChange={setPage}
             totalItems={filteredRequests.length}
             pageSize={PAGE_SIZE}
           />
@@ -600,9 +682,9 @@ export default function StaffAssistanceRequestsPage() {
       <StaffTicketDrawer
         ticket={selectedTicket}
         canProcess={canProcess}
-        onClose={closeTicketDrawer}
-        onTransitionStatus={handleTransitionStatus}
-        onSendReply={handleSendReply}
+        /* xét params.has('ticket') · cập nhật qua setSelectedId, setParams. E03481 → H02511. */ onClose={closeTicketDrawer}
+        /* cập nhật qua setRequests. E03482 → H02512. */ onTransitionStatus={handleTransitionStatus}
+        /* cập nhật qua setRequests. E03483 → H02513. */ onSendReply={handleSendReply}
       />
     </div>
   );

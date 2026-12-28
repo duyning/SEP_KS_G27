@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho đăng ký.
+ * Phụ thuộc nội bộ gồm «PropertyRegistration.java», «RegistrationStatus.java», «BadRequestException.java».
+ * Điểm đọc đầu tiên gồm «RegistrationEditPolicy», «check», «checkNotes», «matchesLine», «requested», «fieldNotes», «allowed».
+ * RegistrationEditPolicy.java · F01830 · docs/modules/M04.md.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.entity.PropertyRegistration;
@@ -7,7 +14,9 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import java.util.*;
 
+/* Cung cấp «RegistrationEditPolicy» trong phạm vi đăng ký. */
 public final class RegistrationEditPolicy {
+    /* Khởi tạo «RegistrationEditPolicy» và nhận cấu hình hoặc phụ thuộc qua tham số. */
     private RegistrationEditPolicy() {}
     public static final Map<String,List<String>> GROUPS;
     public static final Map<String,String> LEGACY_LABELS;
@@ -34,11 +43,26 @@ public final class RegistrationEditPolicy {
         aliases.get("FIRE_SAFETY").add("Biên bản kiểm tra hoặc Cam kết an toàn PCCC");
         LABEL_ALIASES=Collections.unmodifiableMap(aliases);
     }
+    /*
+     * Thao tác chính đi qua «fields.isEmpty», «fields.size», «GROUPS.size», «fields.stream», «GROUPS.containsKey».
+     * Đầu vào gồm «fields» (List<String>).
+     * Trả về «List<String>» với các giá trị trực tiếp như «null».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(fields == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «RegistrationEditPolicy.requested».
+     */
     public static List<String> check(List<String> fields) {
         if(fields==null)return null;
         if(fields.isEmpty()||fields.size()>GROUPS.size()||fields.stream().anyMatch(key->!GROUPS.containsKey(Objects.toString(key,""))))throw new BadRequestException("Danh sách mục cần bổ sung không hợp lệ.");
         return fields.stream().distinct().toList();
     }
+    /*
+     * Thao tác chính đi qua «notes.isEmpty», «GROUPS.keySet», «notes.entrySet», «entry.getKey», «GROUPS.containsKey».
+     * Đầu vào gồm «notes» (Map<String, String>), «requestedFields» (List<String>).
+     * Trả về «Map<String, String>» với các giá trị trực tiếp như «cleaned».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(notes == null || notes.isEmpty()) → trả về sớm», «(!GROUPS.containsKey(key) || !allowedSet.contains(key)) → dừng bằng ngoại lệ», «(text.length() > 500) → dừng bằng ngoại lệ».
+     */
     public static Map<String,String> checkNotes(Map<String,String> notes,List<String> requestedFields) {
         if(notes==null||notes.isEmpty())return Map.of();
         var allowedSet=requestedFields==null?GROUPS.keySet():new HashSet<>(requestedFields);
@@ -52,15 +76,35 @@ public final class RegistrationEditPolicy {
         }
         return cleaned;
     }
+    /*
+     * Thao tác chính đi qua «stripped.equals», «stripped.startsWith».
+     * Đầu vào gồm «stripped» (String), «label» (String).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «RegistrationEditPolicy.requested».
+     */
     private static boolean matchesLine(String stripped,String label) {
         return stripped.equals("- "+label)||stripped.startsWith("- "+label+":");
     }
+    /*
+     * Thao tác chính đi qua «registration.getStatus», «registration.getRequestedFieldsJson», «check», «Arrays.asList», «json.readValue».
+     * Đầu vào gồm «registration» (PropertyRegistration), «json» (ObjectMapper).
+     * Trả về «List<String>».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(registration == null || registration.getStatus() != RegistrationStatus.NEEDS_SUPPLEMENT) → trả về sớm».
+     * Điểm gọi trong mã gồm «RegistrationEditPolicy.allowed».
+     */
     public static List<String> requested(PropertyRegistration registration,ObjectMapper json) {
         if(registration==null||registration.getStatus()!=RegistrationStatus.NEEDS_SUPPLEMENT)return List.of();
         if(registration.getRequestedFieldsJson()!=null)try{return check(Arrays.asList(json.readValue(registration.getRequestedFieldsJson(),String[].class)));}catch(Exception error){throw new BadRequestException("Danh sách yêu cầu bổ sung không đọc được. Vui lòng liên hệ staff.");}
         var note=Objects.toString(registration.getReasonNote(),"");
         return GROUPS.keySet().stream().filter(key->LABEL_ALIASES.getOrDefault(key,List.of()).stream().anyMatch(label->note.lines().anyMatch(line->matchesLine(line.strip(),label)))).toList();
     }
+    /*
+     * Thao tác chính đi qua «registration.getStatus», «registration.getFieldNotesJson», «json.readValue», «parsed.forEach», «GROUPS.containsKey».
+     * Đầu vào gồm «registration» (PropertyRegistration), «json» (ObjectMapper).
+     * Trả về «Map<String, String>».
+     * Điểm dừng trong thân hàm gồm «(registration == null || registration.getStatus() != RegistrationStatus.NEEDS_SUPPLEMENT) → trả về sớm», «(!line.startsWith(…)) → bỏ qua lượt này», «(result.containsKey(key)) → bỏ qua lượt này».
+     */
     public static Map<String,String> fieldNotes(PropertyRegistration registration,ObjectMapper json) {
         if(registration==null||registration.getStatus()!=RegistrationStatus.NEEDS_SUPPLEMENT)return Map.of();
         var result=new LinkedHashMap<String,String>();
@@ -86,6 +130,11 @@ public final class RegistrationEditPolicy {
         }
         return Collections.unmodifiableMap(result);
     }
+    /*
+     * Thao tác chính đi qua «registration.getStatus», «requested», «keys.isEmpty», «GROUPS.keySet», «result.addAll».
+     * Đầu vào gồm «registration» (PropertyRegistration), «json» (ObjectMapper).
+     * Trả về «Set<String>» với các giá trị trực tiếp như «result».
+     */
     public static Set<String> allowed(PropertyRegistration registration,ObjectMapper json) {
         var keys=registration.getStatus()==RegistrationStatus.NEEDS_SUPPLEMENT?requested(registration,json):List.<String>of();
         // Old free-text requests have no machine-readable scope; permit a full resubmission for staff to review.

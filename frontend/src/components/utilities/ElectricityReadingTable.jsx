@@ -1,3 +1,12 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Web React.
+ * Cung cấp thành phần giao diện xử lý điện · chỉ số.
+ * Phụ thuộc nội bộ gồm «UtilityStatusBadge.jsx», «host-management.js», «room-types.js», «rooms.js», «utilities-v2.js».
+ * Được tham chiếu từ «ElectricityManagementPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «formatNum», «ElectricityReadingTable», «handleKeyDown», «handlePaste».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * ElectricityReadingTable.jsx · F00423 · docs/modules/M01.md.
+ */
 import { useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ExternalLink, Gauge, Info, RefreshCw } from 'lucide-react';
@@ -14,11 +23,25 @@ import { formatFloorHeading } from '../../services/host-management.js';
 import { money } from '../../services/room-types.js';
 import { leaseDateLabel } from '../../services/rooms.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value === null || value === undefined || value === ''».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «format», «BigInt».
+ * Điểm gọi trong mã gồm «ElectricityReadingTable».
+ * H01855 được tham chiếu từ ElectricityReadingTable.
+ */
 const formatNum = value => {
   if (value === null || value === undefined || value === '') return '—';
   return new Intl.NumberFormat('vi-VN').format(BigInt(value));
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «event.key !== 'Enter'», «!container», «idx < 0».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useCallback []», «useCallback [rows, editable, onBulkPaste]».
+ * Điểm gọi chính gồm «useRef», «map», «rows.filter», «selectableKeys.every», «selectedKeys.has», «selectableKeys.some».
+ * Trả về cây giao diện cho React render.
+ */
 export default function ElectricityReadingTable({
   propertyId,
   rows = [],
@@ -32,6 +55,7 @@ export default function ElectricityReadingTable({
   onOpenBaseline,
   footer = null,
 }) {
+  /* Giữ «tableRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const tableRef = useRef(null);
 
   const selectableKeys = rows
@@ -40,6 +64,12 @@ export default function ElectricityReadingTable({
   const allSelected = selectableKeys.length > 0 && selectableKeys.every(k => selectedKeys.has(k));
   const someSelected = selectableKeys.some(k => selectedKeys.has(k)) && !allSelected;
 
+  /* Giữ tham chiếu hàm «handleKeyDown» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «event.key !== 'Enter'», «!container», «idx < 0».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «container.querySelectorAll», «inputs.indexOf», «event.preventDefault», «next.focus», «next.select».
+   */
   const handleKeyDown = useCallback(event => {
     if (event.key !== 'Enter') return;
     const container = tableRef.current;
@@ -47,6 +77,7 @@ export default function ElectricityReadingTable({
     const inputs = Array.from(container.querySelectorAll('input[data-meter-input="true"]:not(:disabled)'));
     const idx = inputs.indexOf(event.currentTarget);
     if (idx < 0) return;
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     event.preventDefault();
     const next = inputs[idx + (event.shiftKey ? -1 : 1)];
     if (next) {
@@ -55,11 +86,18 @@ export default function ElectricityReadingTable({
     }
   }, []);
 
+  /* Giữ tham chiếu hàm «handlePaste» khi phụ thuộc thay đổi, gồm «rows», «editable», «onBulkPaste». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!values || !onBulkPaste», «editable && (r.status === 'UNRECORDED' || r.status === 'SAVED')», «targetKeys.length > 0».
+   * Nhận «event» · sự kiện, «startRowIndex» từ bên gọi.
+   * Điểm gọi chính gồm «event.clipboardData.getData», «parsePastedReadings», «event.preventDefault», «targetKeys.push», «meterRowKey», «onBulkPaste».
+   */
   const handlePaste = useCallback(
     (event, startRowIndex) => {
       const text = event.clipboardData?.getData('text');
       const values = parsePastedReadings(text);
       if (!values || !onBulkPaste) return;
+      /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
       event.preventDefault();
       const targetKeys = [];
       for (let i = startRowIndex; i < rows.length && targetKeys.length < values.length; i++) {
@@ -90,7 +128,7 @@ export default function ElectricityReadingTable({
                   checked={allSelected}
                   ref={el => { if (el) el.indeterminate = someSelected; }}
                   disabled={!editable || selectableKeys.length === 0}
-                  onChange={() => onToggleAll?.(selectableKeys, !allSelected)}
+                  /* «Chọn tất cả phòng» · khóa khi !editable || selectableKeys.length === 0. E02249. Tra nơi truyền E02674. */ onChange={() => onToggleAll?.(selectableKeys, !allSelected)}
                 />
               </th>
               <th>Phòng</th>
@@ -133,7 +171,7 @@ export default function ElectricityReadingTable({
                       aria-label={`Chọn phòng ${row.roomNumber}`}
                       checked={checked}
                       disabled={!canType}
-                      onChange={() => onToggleRow?.(key)}
+                      /* khóa khi !canType. E02250. Tra nơi truyền E02673. */ onChange={() => onToggleRow?.(key)}
                     />
                   </td>
                   <td>
@@ -151,7 +189,7 @@ export default function ElectricityReadingTable({
                         type="button"
                         className="ut-inline-action-btn"
                         disabled={!editable}
-                        onClick={() => onOpenBaseline(row, 'INITIAL')}
+                        /* khóa khi !editable · hiển thị phụ thuộc nhánh của isMissingInitial. E02251. Tra nơi truyền E02677. */ onClick={() => onOpenBaseline(row, 'INITIAL')}
                       >
                         <Gauge size={13} aria-hidden="true" />
                         <span>Bổ sung chỉ số bàn giao</span>
@@ -186,7 +224,7 @@ export default function ElectricityReadingTable({
                               className="ut-row-icon-btn"
                               title="Thay đồng hồ / Điều chỉnh chỉ số gốc"
                               aria-label={`Thay đồng hồ điện phòng ${row.roomNumber}`}
-                              onClick={() => onOpenBaseline(row, 'REPLACEMENT')}
+                              /* hiển thị phụ thuộc editable && !isFinal. E02252. Tra nơi truyền E02677. */ onClick={() => onOpenBaseline(row, 'REPLACEMENT')}
                             >
                               <RefreshCw size={12} aria-hidden="true" />
                             </button>
@@ -218,7 +256,7 @@ export default function ElectricityReadingTable({
                         <small><AlertTriangle size={12} aria-hidden="true" /> {row.issue}</small>
                         <Link
                           className="ut-micro-link"
-                          to={`/host/rooms?propertyId=${propertyId}&detailRoomId=${row.roomId}`}
+                          /* «Kiểm tra đợt thuê» · Đích theo to · hiển thị phụ thuộc nhánh của isIssue. E02253. */ to={`/host/rooms?propertyId=${propertyId}&detailRoomId=${row.roomId}`}
                         >
                           Kiểm tra đợt thuê <ExternalLink size={11} aria-hidden="true" />
                         </Link>
@@ -238,9 +276,9 @@ export default function ElectricityReadingTable({
                           placeholder="Nhập chỉ số mới..."
                           disabled={!canType}
                           value={edits[key] !== undefined ? edits[key] : (row.currentReading != null ? String(row.currentReading) : '')}
-                          onChange={e => onChangeReading(key, e.target.value.replace(',', '.'))}
-                          onKeyDown={handleKeyDown}
-                          onPaste={e => handlePaste(e, rowIndex)}
+                          /* khóa khi !canType · hiển thị phụ thuộc nhánh của isMissingInitial. E02254. Tra nơi truyền E02675. */ onChange={e => onChangeReading(key, e.target.value.replace(',', '.'))}
+                          /* khóa khi !canType · hiển thị phụ thuộc nhánh của isMissingInitial · xét event.key !== 'Enter'. E02255 → H01857. */ onKeyDown={handleKeyDown}
+                          /* khóa khi !canType · hiển thị phụ thuộc nhánh của isMissingInitial · xét !values || !onBulkPaste. E02256 → H01858. Tra nơi truyền E02676. */ onPaste={e => handlePaste(e, rowIndex)}
                         />
                         {ev.error && <small className="ut-cell-error" role="alert">{ev.error}</small>}
                       </div>
@@ -302,7 +340,7 @@ export default function ElectricityReadingTable({
                     aria-label={`Chọn phòng ${row.roomNumber}`}
                     checked={selectedKeys.has(key)}
                     disabled={!canType}
-                    onChange={() => onToggleRow?.(key)}
+                    /* khóa khi !canType. E02257. Tra nơi truyền E02673. */ onChange={() => onToggleRow?.(key)}
                   />
                   <div>
                     <strong>P.{row.roomNumber}</strong>
@@ -315,7 +353,7 @@ export default function ElectricityReadingTable({
               {isIssue ? (
                 <div className="ut-issue-inline">
                   <small>{row.issue}</small>
-                  <Link className="ut-micro-link" to={`/host/rooms?propertyId=${propertyId}&detailRoomId=${row.roomId}`}>
+                  <Link className="ut-micro-link" /* «Kiểm tra đợt thuê» · Đích theo to · hiển thị phụ thuộc nhánh của isIssue. E02258. */ to={`/host/rooms?propertyId=${propertyId}&detailRoomId=${row.roomId}`}>
                     Kiểm tra đợt thuê <ExternalLink size={11} aria-hidden="true" />
                   </Link>
                 </div>
@@ -326,7 +364,7 @@ export default function ElectricityReadingTable({
                   type="button"
                   className="ut-inline-action-btn"
                   disabled={!editable}
-                  onClick={() => onOpenBaseline(row, 'INITIAL')}
+                  /* «Bổ sung chỉ số bàn giao» · khóa khi !editable · hiển thị phụ thuộc nhánh của isMissingInitial. E02259. Tra nơi truyền E02677. */ onClick={() => onOpenBaseline(row, 'INITIAL')}
                 >
                   <Gauge size={14} /> Bổ sung chỉ số bàn giao
                 </button>
@@ -349,7 +387,7 @@ export default function ElectricityReadingTable({
                           disabled={!canType}
                           placeholder="Nhập chỉ số..."
                           value={edits[key] !== undefined ? edits[key] : (row.currentReading != null ? String(row.currentReading) : '')}
-                          onChange={e => onChangeReading(key, e.target.value.replace(',', '.'))}
+                          /* khóa khi !canType · hiển thị phụ thuộc nhánh của isFinal. E02260. Tra nơi truyền E02675. */ onChange={e => onChangeReading(key, e.target.value.replace(',', '.'))}
                         />
                       )}
                     </label>

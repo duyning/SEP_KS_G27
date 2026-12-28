@@ -1,10 +1,21 @@
+/*
+ * Module Thông báo và realtime · Kiểm thử.
+ * Bao phủ các hành vi của thông báo qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «notification-summary.js».
+ * Điểm đọc đầu tiên gồm «getItem», «reply».
+ * notification-summary.test.js · F00868 · docs/modules/M10.md.
+ */
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import {notificationSummary} from '../src/services/notification-summary.js';
 const original={fetch:globalThis.fetch,sessionStorage:globalThis.sessionStorage,localStorage:globalThis.localStorage};
-globalThis.sessionStorage={getItem:()=> 'notification-token'};
-globalThis.localStorage={getItem:()=>null};
+globalThis.sessionStorage={/* Đọc hoặc tra cứu «getItem» trong phạm vi thông báo. */ getItem:()=> 'notification-token'};
+globalThis.localStorage={/* Đọc hoặc tra cứu «getItem» trong phạm vi thông báo. */ getItem:()=>null};
 after(()=>Object.assign(globalThis,original));
+/*
+ * Xử lý «reply» trong phạm vi thông báo.
+ * Nhận «data» từ bên gọi.
+ */
 const reply=data=>new Response(JSON.stringify({success:true,data}));
 
 test('member bell counts general notices even when the community inbox is empty',async()=>{

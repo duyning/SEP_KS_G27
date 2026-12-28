@@ -1,3 +1,9 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Web React.
+ * Định nghĩa kiểu hiển thị cho phòng · hợp đồng với nhóm bộ chọn như «.portal-modal», «.rsc-modal-form», «.rsc-modal-header», «.rsc-header-lead».
+ * Được tham chiếu từ «RoomContractsPanel.jsx», «RoomStatusModal.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * room-status-contract-modal.css · F00766 · docs/modules/M03.md.
+ */
 /* NestHub Modern SaaS Room Status Modal & External Contract Upload Styles */
 .portal-modal.rsc-status-modal {
   --rsc-primary: #0f766e;

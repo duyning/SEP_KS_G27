@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý nhà trọ · tài khoản.
+ * Phụ thuộc nội bộ gồm «Modal.jsx», «BankLogo.jsx», «sepay-helpers.js».
+ * Được tham chiếu từ «ReceivingAccountsSection.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «formatBriefAccount», «AssignPropertyAccountDialog», «selectedAccount», «selectedProperties», «changingProperties», «toggleProperty», «toggleAllProperties».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * AssignPropertyAccountDialog.jsx · F00355 · docs/modules/M02.md. Các thao tác có thể đi qua A00165, A00166, A00107, A00164.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -15,6 +24,12 @@ import Modal from '../common/Modal.jsx';
 import BankLogo from './BankLogo.jsx';
 import { matchesSepayAccount } from './sepay-helpers.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!account», «account.maskedAccountNumber && account.maskedAccountNumber !== '—'», «account.setupMethod === 'UPLOADED_QR'».
+ * Nhận «account» từ bên gọi.
+ * Điểm gọi trong mã gồm «AssignPropertyAccountDialog».
+ * H01472 được tham chiếu từ AssignPropertyAccountDialog.
+ */
 function formatBriefAccount(account) {
   if (!account) return 'Chưa thiết lập';
   const bank = account.bankShortName || account.bankName || account.bankCode || 'Tài khoản';
@@ -27,6 +42,14 @@ function formatBriefAccount(account) {
   return masked ? `${bank} · ${masked}` : bank;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!isOpen», «Array.isArray(initialPropertyIds) && initialPropertyIds.length > 0», «initialAccountId != null».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [isOpen, initialAccountId, initialPropertyIds, properties, activeAccounts]», «useMemo [activeAccounts, selectedAccountId]», «useMemo [properties, selectedPropertyIds]».
+ * Điểm gọi chính gồm «useState», «initialPropertyIds.map», «map», «properties.filter», «Number», «String».
+ * Các lời gọi cập nhật gồm «setSelectedPropertyIds», «setSelectedAccountId».
+ * Trả về cây giao diện cho React render.
+ */
 export default function AssignPropertyAccountDialog({
   isOpen,
   properties = [],
@@ -39,9 +62,12 @@ export default function AssignPropertyAccountDialog({
   onSave,
   onClose,
 }) {
+  /* Trạng thái «selectedPropertyIds» được cập nhật qua «setSelectedPropertyIds» trong «AssignPropertyAccountDialog». K01664 · Nơi đặt lại gồm toggleProperty, toggleAllProperties. */
   const [selectedPropertyIds, setSelectedPropertyIds] = useState([]);
+  /* Trạng thái «selectedAccountId» được cập nhật qua «setSelectedAccountId» trong «AssignPropertyAccountDialog». */
   const [selectedAccountId, setSelectedAccountId] = useState('');
 
+  /* Hiệu ứng liên quan đến «Array.isArray», «setSelectedPropertyIds», «initialPropertyIds.map» khi phụ thuộc thay đổi, gồm «isOpen», «initialAccountId», «initialPropertyIds», «properties», «activeAccounts». */
   useEffect(() => {
     if (!isOpen) return;
     if (Array.isArray(initialPropertyIds) && initialPropertyIds.length > 0) {
@@ -79,16 +105,25 @@ export default function AssignPropertyAccountDialog({
     }
   }, [isOpen, initialAccountId, initialPropertyIds, properties, activeAccounts]);
 
+  /* Tính lại «selectedAccount» khi phụ thuộc thay đổi, gồm «activeAccounts», «selectedAccountId». */
+  /* Điểm gọi chính gồm «activeAccounts.find», «String». */
   const selectedAccount = useMemo(
     () => activeAccounts.find(a => String(a.id) === String(selectedAccountId)) || null,
     [activeAccounts, selectedAccountId]
   );
 
+  /* Tính lại «selectedProperties» khi phụ thuộc thay đổi, gồm «properties», «selectedPropertyIds». */
+  /* Điểm gọi chính gồm «properties.filter», «selectedPropertyIds.includes», «Number». */
   const selectedProperties = useMemo(
     () => properties.filter(p => selectedPropertyIds.includes(Number(p.propertyId))),
     [properties, selectedPropertyIds]
   );
 
+  /* Tính lại «changingProperties» khi phụ thuộc thay đổi, gồm «selectedProperties», «selectedAccount». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!selectedAccount».
+   * Điểm gọi chính gồm «selectedProperties.filter», «Number».
+   */
   const changingProperties = useMemo(() => {
     if (!selectedAccount) return [];
     return selectedProperties.filter(
@@ -98,6 +133,13 @@ export default function AssignPropertyAccountDialog({
     );
   }, [selectedProperties, selectedAccount]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «prev.includes(id)».
+   * Nhận «propertyId» · nhà trọ từ bên gọi.
+   * Điểm gọi chính gồm «Number», «prev.includes», «prev.filter».
+   * Các lời gọi cập nhật gồm «setSelectedPropertyIds».
+   * H01477 nhận thao tác từ E01851.
+   */
   const toggleProperty = propertyId => {
     const id = Number(propertyId);
     setSelectedPropertyIds(prev =>
@@ -105,6 +147,12 @@ export default function AssignPropertyAccountDialog({
     );
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «selectedPropertyIds.length === properties.length».
+   * Điểm gọi chính gồm «properties.map», «Number».
+   * Các lời gọi cập nhật gồm «setSelectedPropertyIds».
+   * H01478 nhận thao tác từ E01850.
+   */
   const toggleAllProperties = () => {
     if (selectedPropertyIds.length === properties.length) {
       setSelectedPropertyIds([]);
@@ -132,7 +180,7 @@ export default function AssignPropertyAccountDialog({
       closeDisabled={saving}
       closeOnBackdrop={!saving}
       closeOnEscape={!saving}
-      onClose={() => {
+      /* «Thiết lập tài khoản thanh toán» · điểm xử lý onClose. E01847. Tra nơi truyền E01930. */ onClose={() => {
         if (!saving) onClose?.();
       }}
       footer={
@@ -141,7 +189,7 @@ export default function AssignPropertyAccountDialog({
             type="button"
             className="sp-btn"
             disabled={saving}
-            onClick={onClose}
+            /* «Hủy» · khóa khi saving. E01848. Tra nơi truyền E01930. */ onClick={onClose}
           >
             Hủy
           </button>
@@ -149,7 +197,7 @@ export default function AssignPropertyAccountDialog({
             type="button"
             className="sp-btn sp-btn-primary"
             disabled={!canSubmit}
-            onClick={() =>
+            /* khóa khi !canSubmit. E01849. Tra nơi truyền E01929. Đích có thể có A00165, A00166, A00107. */ onClick={() =>
               onSave?.({
                 propertyIds: selectedPropertyIds,
                 bankAccountId: Number(selectedAccountId),
@@ -189,7 +237,7 @@ export default function AssignPropertyAccountDialog({
                 type="button"
                 className="ps-btn ps-btn-sm ps-btn-ghost"
                 disabled={saving}
-                onClick={toggleAllProperties}
+                /* khóa khi saving · hiển thị phụ thuộc properties.length > 1 · xét selectedPropertyIds.length === properties.length · cập nhật qua setSelectedPropertyIds. E01850 → H01478. */ onClick={toggleAllProperties}
               >
                 {selectedPropertyIds.length === properties.length ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
               </button>
@@ -220,7 +268,7 @@ export default function AssignPropertyAccountDialog({
                       type="checkbox"
                       checked={checked}
                       disabled={saving}
-                      onChange={() => toggleProperty(prop.propertyId)}
+                      /* khóa khi saving · hiển thị phụ thuộc nhánh của properties.length === 0 · xét prev.includes(id) · cập nhật qua setSelectedPropertyIds. E01851 → H01477. */ onChange={() => toggleProperty(prop.propertyId)}
                     />
                     <div className="up-assign-prop-copy">
                       <strong>{prop.propertyName}</strong>
@@ -264,7 +312,7 @@ export default function AssignPropertyAccountDialog({
                     aria-checked={isSelected}
                     disabled={saving}
                     className={`sp-account-option ${isSelected ? 'is-selected' : ''}`}
-                    onClick={() => setSelectedAccountId(String(acc.id))}
+                    /* khóa khi saving · hiển thị phụ thuộc nhánh của activeAccounts.length === 0 · cập nhật qua setSelectedAccountId. E01852. */ onClick={() => setSelectedAccountId(String(acc.id))}
                   >
                     <div className="sp-account-option-left">
                       <span className="sp-radio-indicator" aria-hidden="true" />

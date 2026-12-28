@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ với nhóm bộ chọn như «.host-empty-state», «.host-empty-symbol», «.host-empty-copy», «.host-portal».
+ * Được tham chiếu từ «HostEmptyState.jsx», «HostPropertyCreatePage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-empty-state.css · F00688 · docs/modules/M04.md.
+ */
 .host-empty-state{--he-ink:#142b35;--he-muted:#526573;--he-action:#0f766e;display:flex;align-items:flex-start;gap:23px;max-width:900px;width:100%;padding:34px;border:1px solid #dce7e9;border-radius:15px;background:white;color:var(--he-ink);box-sizing:border-box;margin:0 auto}
 .host-empty-symbol{display:grid;place-items:center;width:56px;height:56px;flex-shrink:0;border:1px solid #d5e9df;border-radius:15px;background:#f0f8f4;color:var(--he-action)}
 .host-empty-copy{min-width:0;flex:1}

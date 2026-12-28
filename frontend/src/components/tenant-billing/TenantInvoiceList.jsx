@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý người thuê · hóa đơn.
+ * Phụ thuộc nội bộ gồm «tenant-billing-helpers.js», «room-billing.js», «room-types.js», «rooms.js».
+ * Được tham chiếu từ «TenantBillsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «TenantInvoiceList».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * TenantInvoiceList.jsx · F00416 · docs/modules/M02.md.
+ */
 import {
   Building2,
   Calendar,
@@ -17,6 +26,12 @@ import {
   invoiceTypeMeta,
 } from './tenant-billing-helpers.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «bill.overdue», «bill.status === 'PAID'», «bill.status === 'CANCELLED'».
+ * Nhận «{ pagination, onPageChange, onOpenBill, }» từ bên gọi.
+ * Điểm gọi chính gồm «items.map», «invoiceTypeMeta», «invoiceStatusMeta», «vndValue», «billPaidPercent», «formatRoomCode».
+ * Trả về cây giao diện cho React render.
+ */
 export default function TenantInvoiceList({
   pagination,
   onPageChange,
@@ -120,7 +135,7 @@ export default function TenantInvoiceList({
                 <button
                   type="button"
                   className={`tb-btn ${isPayable ? 'tb-btn-primary' : 'tb-btn-soft'}`}
-                  onClick={() => onOpenBill(bill.id)}
+                  /* onClick của button chuyển tới onOpenBill. E02230. Tra nơi truyền E03449. */ onClick={() => onOpenBill(bill.id)}
                 >
                   {isPayable ? (
                     <>
@@ -150,7 +165,7 @@ export default function TenantInvoiceList({
               type="button"
               className="tb-btn tb-btn-sm"
               disabled={page <= 1}
-              onClick={() => onPageChange(page - 1)}
+              /* khóa khi page <= 1 · hiển thị phụ thuộc totalPages > 1. E02231. Tra nơi truyền E03448. */ onClick={() => onPageChange(page - 1)}
             >
               <ChevronLeft size={15} aria-hidden="true" />
               <span>Trước</span>
@@ -162,7 +177,7 @@ export default function TenantInvoiceList({
               type="button"
               className="tb-btn tb-btn-sm"
               disabled={page >= totalPages}
-              onClick={() => onPageChange(page + 1)}
+              /* khóa khi page >= totalPages · hiển thị phụ thuộc totalPages > 1. E02232. Tra nơi truyền E03448. */ onClick={() => onPageChange(page + 1)}
             >
               <span>Sau</span>
               <ChevronRight size={15} aria-hidden="true" />

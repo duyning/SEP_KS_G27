@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho «EsmsSmsClient».
+ * Phụ thuộc nội bộ gồm «AppException.java».
+ * Được tham chiếu từ «StaffCredentialsDelivery.java», «ViewingSmsReminders.java», «EsmsPhoneOtpProvider.java», «AdminOverviewTests.java», «PasswordRecoveryTests.java», «RegistrationSmsTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «EsmsSmsClient», «send», «sendInvitation», «unavailable», «rejected».
+ * EsmsSmsClient.java · F01766 · docs/modules/M04.md.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.exception.AppException;
@@ -16,6 +24,7 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 
+/* Cung cấp «EsmsSmsClient» trong phạm vi «EsmsSmsClient». */
 @Component
 public class EsmsSmsClient {
     private static final URI ENDPOINT =
@@ -27,6 +36,11 @@ public class EsmsSmsClient {
     private final HttpClient client;
     private final URI endpoint;
 
+    /*
+     * Khởi tạo «EsmsSmsClient» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «apiKey» (String @Value(…)), «secretKey» (String @Value(…)), «brandname» (String @Value(…)), «json» (ObjectMapper).
+     * Thao tác chính đi qua «this», «HttpClient.newBuilder», «Duration.ofSeconds».
+     */
     @Autowired
     public EsmsSmsClient(@Value("${app.phone-otp.esms.api-key:}") String apiKey,
                          @Value("${app.phone-otp.esms.secret-key:}") String secretKey,
@@ -36,6 +50,10 @@ public class EsmsSmsClient {
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build(), ENDPOINT);
     }
 
+    /*
+     * Khởi tạo «EsmsSmsClient» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «apiKey» (String), «secretKey» (String), «brandname» (String), «json» (ObjectMapper), «client» (HttpClient), «endpoint» (URI).
+     */
     public EsmsSmsClient(String apiKey, String secretKey, String brandname, ObjectMapper json,
                          HttpClient client, URI endpoint) {
         this.apiKey = apiKey;
@@ -46,10 +64,24 @@ public class EsmsSmsClient {
         this.endpoint = endpoint;
     }
 
+    /*
+     * Thao tác chính đi qua «send».
+     * Đầu vào gồm «phone» · điện thoại (String), «content» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «EsmsSmsClient.send», «EsmsSmsClient.sendInvitation», «StaffCredentialsDelivery.send».
+     */
     public String send(String phone, String content) {
         return send(phone, content, brandname);
     }
 
+    /*
+     * Thao tác chính đi qua «configuredBrandname.isBlank», «sender.strip», «send».
+     * Đầu vào gồm «phone» · điện thoại (String), «content» (String), «configuredBrandname» (String).
+     * Trả về «String».
+     * Có nhánh phát sinh «PhoneOtpProvider.TemplateRejected».
+     * Điểm dừng trong thân hàm gồm «(….equalsIgnoreCase(sender.strip())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «EsmsPhoneOtpProvider.sendInvitation».
+     */
     public String sendInvitation(String phone, String content, String configuredBrandname) {
         String sender = configuredBrandname.isBlank() ? brandname : configuredBrandname;
         if ("Baotrixemay".equalsIgnoreCase(sender.strip())) {
@@ -58,6 +90,14 @@ public class EsmsSmsClient {
         return send(phone, content, sender);
     }
 
+    /*
+     * Thao tác chính đi qua «apiKey.isBlank», «secretKey.isBlank», «sender.isBlank», «PhoneVerificationService.normalize», «normalized.isBlank».
+     * Đầu vào gồm «phone» · điện thoại (String), «content» (String), «sender» (String).
+     * Trả về «String» với các giá trị trực tiếp như «id».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(apiKey.isBlank() || secretKey.isBlank() || sender.isBlank()) → dừng bằng ngoại lệ», «(normalized.isBlank()) → dừng bằng ngoại lệ», «(response.statusCode() == 429) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «EsmsSmsClient.send», «EsmsSmsClient.sendInvitation», «StaffCredentialsDelivery.send».
+     */
     private String send(String phone, String content, String sender) {
         if (apiKey.isBlank() || secretKey.isBlank() || sender.isBlank()) {
             throw new AppException("Dịch vụ eSMS chưa được cấu hình. Vui lòng liên hệ quản trị viên.", HttpStatus.SERVICE_UNAVAILABLE);
@@ -93,10 +133,21 @@ public class EsmsSmsClient {
         }
     }
 
+    /*
+     * Xử lý «unavailable» trong phạm vi «EsmsSmsClient».
+     * Trả về «AppException».
+     * Điểm gọi trong mã gồm «EsmsSmsClient.send».
+     */
     private static AppException unavailable() {
         return new AppException("Chưa xác nhận được yêu cầu gửi SMS. Vui lòng thử lại sau ít phút.", HttpStatus.SERVICE_UNAVAILABLE);
     }
 
+    /*
+     * Điểm dừng trong thân hàm gồm «(….equals(code)) → trả về sớm».
+     * Đầu vào gồm «code» · mã (String).
+     * Trả về «AppException».
+     * Điểm gọi trong mã gồm «EsmsSmsClient.send».
+     */
     private static AppException rejected(String code) {
         if ("104".equals(code)) return new PhoneOtpProvider.TemplateRejected("eSMS (104) chưa nhận diện Brandname dùng để gửi tin.");
         if ("146".equals(code)) return new PhoneOtpProvider.TemplateRejected("eSMS (146) không chấp nhận nội dung vì khác mẫu tin đã đăng ký.");

@@ -1,0 +1,450 @@
+/* ==========================================================================
+   NestHub — Modal Báo cáo thông tin nhà trọ (.prm-*)
+   Scoped hoàn toàn trong .prm-modal-overlay để không ảnh hưởng các modal khác.
+   ========================================================================== */
+
+.prm-modal-overlay {
+  background-color: rgba(0, 0, 0, 0.45) !important;
+  backdrop-filter: none !important;
+  padding: 20px !important;
+}
+
+.prm-modal-overlay .modal-container {
+  max-height: 90dvh !important;
+  border-radius: 16px !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 18px 40px -14px rgba(15, 23, 42, 0.22) !important;
+  background: #ffffff !important;
+}
+
+/* Header cố định */
+.prm-modal-overlay .modal-header {
+  padding: 24px 24px 16px !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+  align-items: flex-start !important;
+  gap: 16px;
+}
+
+.prm-modal-overlay .modal-title-group {
+  align-items: flex-start !important;
+  gap: 14px !important;
+}
+
+.prm-modal-overlay .modal-header h3 {
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  letter-spacing: -0.015em;
+  color: #0f172a !important;
+}
+
+.prm-modal-overlay .modal-subtitle {
+  margin-top: 4px !important;
+  font-size: 13.5px !important;
+  color: #64748b !important;
+  line-height: 1.45 !important;
+}
+
+.prm-header-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #f0fdfa;
+  border: 1px solid #ccfbf1;
+  color: #0f766e;
+  flex-shrink: 0;
+}
+
+/* Thân modal cuộn độc lập */
+.prm-modal-overlay .modal-body {
+  padding: 20px 24px !important;
+  overflow-y: auto !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+}
+
+.prm-content {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Information Card thông tin nhà trọ */
+.prm-property-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f0fdfa;
+  border: 1px solid #ccfbf1;
+}
+
+.prm-property-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #ccfbf1;
+  color: #0f766e;
+  flex-shrink: 0;
+}
+
+.prm-property-text {
+  min-width: 0;
+}
+
+.prm-property-text strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* Nhãn mục */
+.prm-section-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.prm-required {
+  color: #dc2626;
+  font-weight: 700;
+}
+
+/* Selectable Radio Cards */
+.prm-reason-group {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.prm-reason-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prm-reason-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.prm-reason-card:hover {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
+
+.prm-reason-card.is-selected {
+  background: #f0fdfa;
+  border-color: #0f766e;
+}
+
+.prm-reason-card:focus-within {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
+.prm-reason-radio {
+  margin: 3px 0 0;
+  width: 16px;
+  height: 16px;
+  accent-color: #0f766e;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.prm-reason-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #64748b;
+  flex-shrink: 0;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.prm-reason-card.is-selected .prm-reason-icon {
+  background: #ccfbf1;
+  color: #0f766e;
+}
+
+.prm-reason-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.prm-reason-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.35;
+}
+
+.prm-reason-desc {
+  font-size: 12.5px;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+/* Nội dung phản ánh + Bộ đếm ký tự + Validation */
+.prm-note-field {
+  display: flex;
+  flex-direction: column;
+}
+
+.prm-textarea-wrap {
+  position: relative;
+}
+
+.prm-textarea {
+  display: block;
+  width: 100%;
+  min-height: 110px;
+  padding: 12px 12px 30px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+  resize: vertical;
+  box-sizing: border-box;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.prm-textarea::placeholder {
+  color: #94a3b8;
+}
+
+.prm-textarea:focus {
+  outline: none;
+  border-color: #0f766e;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+}
+
+.prm-textarea.is-invalid {
+  border-color: #dc2626;
+}
+
+.prm-textarea.is-invalid:focus {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+.prm-char-counter {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  font-size: 12px;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.prm-char-counter.is-limit {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.prm-field-error {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #dc2626;
+  line-height: 1.4;
+}
+
+/* Information Alert hỗ trợ (xanh mint nhạt) */
+.prm-support-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f0fdfa;
+  border: 1px solid #ccfbf1;
+  color: #115e59;
+}
+
+.prm-support-alert-icon {
+  color: #0f766e;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.prm-support-alert p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Footer cố định */
+.prm-modal-overlay .modal-footer {
+  padding: 16px 24px 20px !important;
+  border-top: 1px solid #f1f5f9 !important;
+  background: #ffffff !important;
+}
+
+.prm-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  width: 100%;
+}
+
+.prm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.prm-btn:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
+.prm-btn-secondary {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+}
+
+.prm-btn-secondary:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.prm-btn-primary {
+  background: #0f766e;
+  border: 1px solid #0f766e;
+  color: #ffffff;
+}
+
+.prm-btn-primary:hover:not(:disabled) {
+  background: #115e59;
+  border-color: #115e59;
+  color: #ffffff;
+}
+
+.prm-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.prm-submit-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.prm-submit-error svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.prm-spin {
+  animation: prm-spin 0.9s linear infinite;
+}
+
+@keyframes prm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Responsive Mobile */
+@media (max-width: 640px) {
+  .prm-modal-overlay {
+    padding: 12px !important;
+    align-items: flex-end !important;
+  }
+
+  .prm-modal-overlay .modal-container {
+    max-height: 92dvh !important;
+    border-radius: 16px !important;
+  }
+
+  .prm-modal-overlay .modal-header {
+    padding: 16px 16px 14px !important;
+  }
+
+  .prm-modal-overlay .modal-header h3 {
+    font-size: 19px !important;
+  }
+
+  .prm-modal-overlay .modal-body {
+    padding: 16px !important;
+  }
+
+  .prm-modal-overlay .modal-footer {
+    padding: 14px 16px max(16px, env(safe-area-inset-bottom)) !important;
+  }
+
+  .prm-content {
+    gap: 16px;
+  }
+
+  .prm-reason-card {
+    padding: 12px;
+  }
+
+  .prm-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .prm-btn {
+    width: 100%;
+  }
+}

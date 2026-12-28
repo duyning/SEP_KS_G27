@@ -1,7 +1,22 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý «Pagination».
+ * Phụ thuộc nội bộ gồm «Button.jsx», «pagination.js».
+ * Được tham chiếu từ «ServicesCatalog.jsx», «SubscriptionHistoryTable.jsx», «HostSupportPage.jsx», «StaffAssistanceRequestsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «Pagination».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * Pagination.jsx · F00317 · docs/modules/M04.md.
+ */
 import UIButton from './Button.jsx';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { paginationRange } from '../../services/pagination.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «totalItems <= 0 && totalPages <= 1», «currentPage <= 1», «typeof p === 'string'».
+ * Nhận «{ currentPage = 1, totalPages = 1, totalItems = 0, pageSize = 10, onPageChange, }» từ bên gọi.
+ * Điểm gọi chính gồm «map», «paginationRange».
+ * Trả về cây giao diện cho React render.
+ */
 export default function Pagination({
   currentPage = 1,
   totalPages = 1,
@@ -35,7 +50,7 @@ export default function Pagination({
       <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
         <UIButton
           type="button"
-          onClick={() => onPageChange?.(currentPage - 1)}
+          /* «Trang trước» · khóa khi currentPage <= 1. E01539. Tra nơi truyền E01168, E01271. */ onClick={() => onPageChange?.(currentPage - 1)}
           disabled={currentPage <= 1}
           aria-label="Trang trước"
           title="Trang trước"
@@ -59,7 +74,7 @@ export default function Pagination({
           <UIButton
             key={p}
             type="button"
-            onClick={() => onPageChange?.(p)}
+            /* hiển thị phụ thuộc nhánh của typeof p === 'string'. E01540. Tra nơi truyền E01168, E01271. */ onClick={() => onPageChange?.(p)}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -80,7 +95,7 @@ export default function Pagination({
 
         <UIButton
           type="button"
-          onClick={() => onPageChange?.(currentPage + 1)}
+          /* «Trang sau» · khóa khi currentPage >= totalPages. E01541. Tra nơi truyền E01168, E01271. */ onClick={() => onPageChange?.(currentPage + 1)}
           disabled={currentPage >= totalPages}
           aria-label="Trang sau"
           title="Trang sau"

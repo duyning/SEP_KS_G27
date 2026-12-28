@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp thành phần giao diện xử lý phòng · loại.
+ * Phụ thuộc nội bộ gồm «HostDrawer.jsx», «PortalUI.jsx», «RoomTypePhoto.jsx», «MotionUI.jsx», «host-management.js», «host.js», «room-types.js».
+ * Được tham chiếu từ «HostRoomTypesPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomTypeDetailModal».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * RoomTypeDetailModal.jsx · F00234 · docs/modules/M05.md.
+ */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -21,12 +30,25 @@ import { ROOM_AMENITIES, money } from '../services/room-types.js';
 import { waterMethodMeta } from '../services/utilities-v2.js';
 import { formatFloorHeading, getRoomVisualState } from '../services/host-management.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!controller.signal.aborted», «type», «(type.totalRooms ?? 0) === 0».
+ * Nhận «{ id, initialType = null, onClose, onEdit }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [id, revision]».
+ * Điểm gọi chính gồm «useState», «catch», «then», «hostApi.roomTypeDetail», «money», «stats.map».
+ * Các lời gọi cập nhật gồm «setState», «setZoom», «setActiveImage».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RoomTypeDetailModal({ id, initialType = null, onClose, onEdit }) {
+  /* Trạng thái «state» được cập nhật qua «setState» trong «RoomTypeDetailModal». */
   const [state, setState] = useState({ loading: true, data: null, error: '' });
+  /* Trạng thái «revision» được cập nhật qua «setRevision». */
   const [revision, setRevision] = useState(0);
+  /* Trạng thái «zoom» được cập nhật qua «setZoom» trong «RoomTypeDetailModal». */
   const [zoom, setZoom] = useState(null);
+  /* Trạng thái «activeImage» được cập nhật qua «setActiveImage» trong «RoomTypeDetailModal». */
   const [activeImage, setActiveImage] = useState(0);
 
+  /* Hiệu ứng liên quan đến «setState», «setZoom», «setActiveImage» khi phụ thuộc thay đổi, gồm «id», «revision». Hàm trả về phụ trách dọn dẹp. K00929 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     const controller = new AbortController();
     setState({ loading: true, data: null, error: '' });
@@ -85,18 +107,18 @@ export default function RoomTypeDetailModal({ id, initialType = null, onClose, o
           ? `${money(type.price)} / tháng · ${type.areaSqm ?? '—'} m² · Tối đa ${type.capacity ?? '—'} người`
           : undefined
       }
-      onClose={onClose}
+      /* «type?.roomType || 'Chi tiết loại phòng'» · điểm xử lý onClose. E00871. Tra nơi truyền E02870. */ onClose={onClose}
       footer={
         <div className="hm-drawer-footer-bar">
           <div className="hm-drawer-footer-left">
-            <MotionButton type="button" className="hm-btn" onClick={onClose}>
+            <MotionButton type="button" className="hm-btn" /* «Đóng» · điểm xử lý onClose. E00872. Tra nơi truyền E02870. */ onClick={onClose}>
               Đóng
             </MotionButton>
             {type?.propertyId != null && (
               <Link
                 className="hm-btn hm-btn-subtle"
-                to={`/host/rooms?propertyId=${type.propertyId}&roomTypeId=${type.roomTypeId}`}
-                onClick={onClose}
+                /* Đích theo to · hiển thị phụ thuộc type?.propertyId != null. E00873. */ to={`/host/rooms?propertyId=${type.propertyId}&roomTypeId=${type.roomTypeId}`}
+                /* hiển thị phụ thuộc type?.propertyId != null. E00874. Tra nơi truyền E02870. */ onClick={onClose}
               >
                 <DoorOpen size={15} />
                 <span>Quản lý phòng</span>
@@ -104,7 +126,7 @@ export default function RoomTypeDetailModal({ id, initialType = null, onClose, o
             )}
           </div>
           {fullType && !state.loading && !state.error && (
-            <MotionButton type="button" className="hm-btn hm-btn-primary" onClick={() => onEdit(fullType)}>
+            <MotionButton type="button" className="hm-btn hm-btn-primary" /* hiển thị phụ thuộc fullType && !state.loading && !state.error. E00875. Tra nơi truyền E02871. */ onClick={() => onEdit(fullType)}>
               <Pencil size={15} />
               <span>Chỉnh sửa loại phòng</span>
             </MotionButton>
@@ -114,7 +136,7 @@ export default function RoomTypeDetailModal({ id, initialType = null, onClose, o
     >
       {state.error ? (
         <StateView kind="error" message={state.error}>
-          <MotionButton className="hm-btn hm-btn-primary" onClick={() => setRevision(v => v + 1)}>
+          <MotionButton className="hm-btn hm-btn-primary" /* «Thử lại» · hiển thị phụ thuộc nhánh của state.error · cập nhật qua setRevision. E00876. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setRevision(v => v + 1)}>
             Thử lại
           </MotionButton>
         </StateView>
@@ -155,7 +177,7 @@ export default function RoomTypeDetailModal({ id, initialType = null, onClose, o
                   className={`hm-rt-main-photo ${zoom === selectedImage.imageId ? 'is-expanded' : ''}`}
                   aria-pressed={zoom === selectedImage.imageId}
                   aria-label={`${zoom === selectedImage.imageId ? 'Thu nhỏ' : 'Phóng to'} ảnh ${selectedImage.fileName || activeImage + 1}`}
-                  onClick={() => setZoom(zoom === selectedImage.imageId ? null : selectedImage.imageId)}
+                  /* hiển thị phụ thuộc nhánh của selectedImage · cập nhật qua setZoom. E00877. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setZoom(zoom === selectedImage.imageId ? null : selectedImage.imageId)}
                 >
                   <RoomTypePhoto typeId={id} image={selectedImage} className="hm-rt-photo-img" />
                   <span className="hm-rt-photo-zoom">
@@ -175,7 +197,7 @@ export default function RoomTypeDetailModal({ id, initialType = null, onClose, o
                         className={`hm-rt-thumb-btn ${activeImage === index ? 'is-active' : ''}`}
                         aria-label={`Xem ảnh ${index + 1}: ${image.fileName || 'Ảnh loại phòng'}`}
                         aria-pressed={activeImage === index}
-                        onClick={() => {
+                        /* hiển thị phụ thuộc images.length > 1 · cập nhật qua setActiveImage, setZoom. E00878. */ onClick={() => {
                           setActiveImage(index);
                           setZoom(null);
                         }}

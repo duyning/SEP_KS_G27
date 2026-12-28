@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý «tro-may-floating-assistant».
+ * Phụ thuộc nội bộ gồm «animated-pressable.tsx», «tro-may-bottom-sheet.tsx», «motion.ts», «auth-context.tsx», «host-mode-context.tsx», «tro-may-context.tsx», «tro-may.ts».
+ * Được tham chiếu từ «_layout.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «TroMayFloatingAssistant», «handleOpen».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * tro-may-floating-assistant.tsx · F01112 · docs/modules/M04.md.
+ */
 import { useEffect, useState } from 'react';
 import { Keyboard, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -40,6 +49,13 @@ const TM = {
 // Responsive bottom clearance above NativeTabs bar (not hardcoded to a specific iPhone)
 const NATIVE_TAB_BAR_HEIGHT = Platform.select({ ios: 54, android: 72, default: 64 }) ?? 64;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Platform.OS === 'ios'», «!visible», «reduced».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []», «useEffect [entryScale, floatY, pulseOpacity, pulseScale, reduced, visible]».
+ * Điểm gọi chính gồm «useSegments», «useSafeAreaInsets», «useAuth», «useHostMode», «useTroMay», «useReducedMotionPreference».
+ * Các lời gọi cập nhật gồm «setKeyboardOpen».
+ * Trả về cây giao diện cho React render.
+ */
 /**
  * Single shared Floating AI Assistant ("Trọ Mây") anchored at bottom-right above bottom tabs.
  * - Uses original web mascot asset (tro-may.webp) inside a 60dp mint-bordered circle.
@@ -59,9 +75,11 @@ export function TroMayFloatingAssistant() {
     extraBottomOffset,
   } = useTroMay();
   const reduced = useReducedMotionPreference();
+  /* Trạng thái «keyboardOpen» được cập nhật qua «setKeyboardOpen» trong «TroMayFloatingAssistant». */
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   // Observe keyboard visibility to hide floating assistant cleanly while typing
+  /* Hiệu ứng liên quan đến «Keyboard.addListener», «setKeyboardOpen», «showSub.remove» với danh sách phụ thuộc rỗng. Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
@@ -88,6 +106,7 @@ export function TroMayFloatingAssistant() {
   const pulseOpacity = useSharedValue(0);
   const entryScale = useSharedValue(0.85);
 
+  /* Hiệu ứng liên quan đến «cancelAnimation», «floatY.set», «pulseOpacity.set» khi phụ thuộc thay đổi, gồm «entryScale», «floatY», «pulseOpacity», «pulseScale», «reduced», «visible». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     if (!visible) {
       cancelAnimation(floatY);
@@ -176,6 +195,7 @@ export function TroMayFloatingAssistant() {
 
   const bottomOffset = NATIVE_TAB_BAR_HEIGHT + insets.bottom + 16 + extraBottomOffset;
 
+  /* Điểm gọi chính gồm «triggerHaptic», «openSheet». H04947 nhận thao tác từ E05966, E05967. */
   const handleOpen = () => {
     void triggerHaptic('light');
     openSheet();
@@ -200,7 +220,7 @@ export function TroMayFloatingAssistant() {
                   style={s.pill}
                   accessibilityRole="button"
                   accessibilityLabel="Hỏi Trọ Mây, trợ lý tìm phòng AI"
-                  onPress={handleOpen}
+                  /* hiển thị phụ thuộc labelExpanded. E05966 → H04947. */ onPress={handleOpen}
                 >
                   <Feather name="message-circle" size={15} color={TM.primary} />
                   <Text style={s.pillText} numberOfLines={1}>
@@ -222,7 +242,7 @@ export function TroMayFloatingAssistant() {
                 accessibilityRole="button"
                 accessibilityLabel="Mở trợ lý tìm phòng AI Trọ Mây"
                 accessibilityHint="Mở bảng hỏi Trọ Mây để gợi ý phòng trọ phù hợp"
-                onPress={handleOpen}
+                /* hiển thị phụ thuộc visible. E05967 → H04947. */ onPress={handleOpen}
               >
                 <Image
                   source={TRO_MAY_MASCOT}

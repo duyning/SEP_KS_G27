@@ -1,3 +1,8 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp các định danh và thao tác dùng cho dịch vụ.
+ * mockServices.js · F00448 · docs/modules/M04.md.
+ */
 // Prototype Demo Fixtures for Supporting Services (HL_RCS)
 export const MOCK_SERVICE_PROVIDERS = [
   {

@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp các thao tác phòng cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «accommodation-detail.js», «accommodations.js», «availability.js», «detail-prototype.js», «favorites.js», «property-registration.js», «room-types.js».
+ * Được tham chiếu từ «ComparisonBar.jsx», «MonthlyCostEstimator.jsx», «RoomFavoriteCard.jsx», «FavoritesPage.jsx», «RoomComparisonPage.jsx», «SearchPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «parseComparisonIds», «favoritesSelectionUrl», «comparisonPageUrl», «loadComparison», «countFavoriteStatuses», «filterAndSortFavorites», «validAmount».
+ * room-comparison.js · F00604 · docs/modules/M05.md.
+ */
 import { formatDistance, withSearchOrigin } from './search-origin.js';
 import { favoritesApi } from './favorites.js';
 import { accommodationApi } from './accommodations.js';
@@ -20,6 +28,12 @@ export const DEFAULT_EXPANDED_SECTIONS = Object.freeze({
   rules: false,
 });
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!value», «biểu thức tại chỗ».
+ * Nhận «value = ''» từ bên gọi.
+ * Điểm gọi chính gồm «value.split», «parts.some», «test», «Number», «parts.map».
+ * H03240 được tham chiếu từ FavoritesPage, updateCompareIds.
+ */
 export function parseComparisonIds(value = '') {
   if (!value) return { ids: [], error: '' };
   const parts = value.split(',');
@@ -29,14 +43,33 @@ export function parseComparisonIds(value = '') {
   return { ids: [...new Set(parts.map(Number))], error: '' };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «ids.length».
+ * Nhận «ids», «origin» từ bên gọi.
+ * Điểm gọi chính gồm «withSearchOrigin», «ids.join».
+ * H03241 nhận thao tác từ E03356.
+ */
 export function favoritesSelectionUrl(ids, origin) {
   return withSearchOrigin(`/favorites${ids.length ? `?compare=${ids.join(',')}` : ''}`, origin);
 }
 
+/*
+ * Điểm gọi chính gồm «withSearchOrigin», «ids.join».
+ * Nhận «ids», «origin» từ bên gọi.
+ * H03242 nhận thao tác từ E00219.
+ */
 export function comparisonPageUrl(ids, origin) {
   return withSearchOrigin(`/favorites/compare?ids=${ids.join(',')}`, origin);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!favorite.available», «error.name === 'AbortError'», «error.status === 404».
+ * Nhận «favoriteId», «signal» · tín hiệu hủy, «origin» từ bên gọi.
+ * Điểm gọi chính gồm «favoritesApi.get», «accommodationApi.detail».
+ * Xử lý lỗi qua «error», «throw».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H03243 được tham chiếu từ RoomComparisonPage.
+ */
 export async function loadComparison(favoriteId, signal, origin) {
   try {
     const favorite = await favoritesApi.get(favoriteId, signal);
@@ -52,6 +85,11 @@ export async function loadComparison(favoriteId, signal, origin) {
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!item?.available || !item.accommodation», «item.accommodation.availableRooms > 0».
+ * Nhận «items = []» từ bên gọi.
+ * H03244 được tham chiếu từ FavoritesPage.
+ */
 export function countFavoriteStatuses(items = []) {
   let available = 0;
   let full = 0;
@@ -68,6 +106,12 @@ export function countFavoriteStatuses(items = []) {
   return { all: items.length, available, full, unavailable };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «availabilityFilter === 'available'», «availabilityFilter === 'full'», «sortBy === 'newest'».
+ * Nhận «items = []», «{ availabilityFilter = 'all', sortBy = 'newest' } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «items.filter», «Boolean», «sorted.sort», «Date.parse».
+ * H03245 được tham chiếu từ FavoritesPage.
+ */
 export function filterAndSortFavorites(items = [], { availabilityFilter = 'all', sortBy = 'newest' } = {}) {
   const filtered = items.filter(item => {
     if (availabilityFilter === 'available') {
@@ -104,20 +148,52 @@ export function filterAndSortFavorites(items = [], { availabilityFilter = 'all',
 }
 
 const unknown = 'Chưa cập nhật';
+/*
+ * Xử lý «validAmount» trong phạm vi phòng.
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «money», «formatWaterPrice», «comparisonRows».
+ * H03246 được tham chiếu từ money, formatWaterPrice.
+ */
 const validAmount = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «validAmount(value)».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «validAmount», «detailMoney».
+ * Điểm gọi trong mã gồm «amount».
+ * H03247 được tham chiếu từ amount.
+ */
 const money = value => (validAmount(value) ? detailMoney(value) : unknown);
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!validAmount(room?.waterPrice)».
+ * Nhận «room» từ bên gọi.
+ * Điểm gọi chính gồm «validAmount», «waterMethodMeta», «detailMoney», «meta.unit.slice».
+ * Điểm gọi trong mã gồm «comparisonRows».
+ * H03248 được tham chiếu từ RoomFavoriteCard, comparisonRows.
+ */
 export function formatWaterPrice(room) {
   if (!validAmount(room?.waterPrice)) return unknown;
   const meta = waterMethodMeta(room?.waterCalculationMethod);
   return `${detailMoney(room.waterPrice)}${meta.unit.slice(1)}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «data.capacity > 0», «validAmount(data.waterPrice)», «value > 0».
+ * Nhận «columns» từ bên gọi.
+ * Điểm gọi chính gồm «columns.filter», «row», «formatDistance», «amount», «moveInEstimate», «validAmount».
+ */
 /**
  * Legacy flat comparisonRows preserved for backwards compatibility with existing tests.
  */
 export function comparisonRows(columns) {
   const ready = columns.filter(column => column.status === 'ready');
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «column.status === 'ready'», «better && numbers.length >= 2 && new Set(numbers).size > 1», «better === 'min'».
+   * Nhận «key», «label», «value», «format = String», «better = null», «missing = unknown» từ bên gọi.
+   * Điểm gọi chính gồm «columns.map», «value», «values.filter», «values.map», «format», «columns.flatMap».
+   * Điểm gọi trong mã gồm «comparisonRows», «amount».
+   * H03250 được tham chiếu từ comparisonRows, amount.
+   */
   const row = (key, label, value, format = String, better = null, missing = unknown) => {
     const values = columns.map(column => (column.status === 'ready' ? value(column.data) : null));
     const numbers = values.filter(val => typeof val === 'number' && Number.isFinite(val));
@@ -137,6 +213,13 @@ export function comparisonRows(columns) {
         || new Set(columns.flatMap((column, index) => (column.status === 'ready' ? [values[index] ?? unknown] : []))).size > 1,
     };
   };
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «validAmount(data[key])».
+   * Nhận «key», «label», «unit = ''», «better = null» từ bên gọi.
+   * Điểm gọi chính gồm «row», «validAmount», «money».
+   * Điểm gọi trong mã gồm «comparisonRows».
+   * H03251 được tham chiếu từ comparisonRows.
+   */
   const amount = (key, label, unit = '', better = null) =>
     row(key, label, data => (validAmount(data[key]) ? data[key] : null), value => `${money(value)}${unit}`, better);
   const rows = [
@@ -179,6 +262,12 @@ export function comparisonRows(columns) {
   return rows;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!roomData», «Number.isFinite(people) && people >= 1», «Number.isFinite(kwh) && kwh >= 0».
+ * Nhận «roomData», «{ people = 1, kwh = 100, waterCubicMeters = 5 } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «validAmount», «breakdown.push», «missingItems.push», «detailMoney», «waterMethodMeta», «moveInEstimate».
+ * Điểm gọi trong mã gồm «computeComparisonSummary».
+ */
 /**
  * Computes estimated monthly cost per room respecting each property's actual utility billing method.
  * Never defaults missing (null/undefined) fees to 0; separates deposit from monthly cost.
@@ -298,6 +387,11 @@ export function estimateMonthlyCost(roomData, { people = 1, kwh = 100, waterCubi
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «ready.length < 2», «priced.length >= 2», «sized.length >= 2».
+ * Nhận «columns = []», «estimatorInputs = null» từ bên gọi.
+ * Điểm gọi chính gồm «columns.filter», «ready.filter», «validAmount», «priced.map», «map», «priced.filter».
+ */
 /**
  * Computes objective summary insights across compared ready columns (never fabricates scores/rankings).
  */
@@ -305,6 +399,12 @@ export function computeComparisonSummary(columns = [], estimatorInputs = null) {
   const ready = columns.filter(col => col.status === 'ready' && col.data);
   if (ready.length < 2) return null;
 
+  /*
+   * Xử lý «labelOf» trong phạm vi phòng.
+   * Nhận «col» từ bên gọi.
+   * Điểm gọi trong mã gồm «computeComparisonSummary».
+   * H03254 được tham chiếu từ computeComparisonSummary.
+   */
   const labelOf = col => `${col.data.roomTypeName}`;
 
   // Lowest rent
@@ -396,11 +496,23 @@ const CORE_INTERIOR_AMENITY_KEYS = [
 const SECURITY_KEY_SET = new Set(SECURITY_AMENITY_KEYS.map(([key]) => key));
 const RULE_RELATED_AMENITY_SET = new Set(['flexibleHours']);
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof value === 'string'».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «toLowerCase», «value.trim».
+ * Điểm gọi trong mã gồm «makeRow».
+ * H03255 được tham chiếu từ makeRow.
+ */
 function normalizeCompareValue(value) {
   if (typeof value === 'string') return value.trim().toLowerCase();
   return value;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «origin».
+ * Nhận «columns = []», «{ origin = null } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «columns.filter», «map», «ready.filter», «validAmount», «waterMethodMeta», «amountRow».
+ */
 /**
  * Builds the 6 grouped accordion sections for the redesigned RoomComparisonPage.
  * Properly distinguishes: YES / NO / UNKNOWN / UNCONFIRMED / NA.
@@ -408,8 +520,21 @@ function normalizeCompareValue(value) {
  */
 export function comparisonGroups(columns = [], { origin = null } = {}) {
   const ready = columns.filter(col => col.status === 'ready' && col.data);
+  /*
+   * Xử lý «allAmenitiesSet» trong phạm vi phòng.
+   * Nhận «data» từ bên gọi.
+   * Điểm gọi trong mã gồm «extract».
+   * H03257 được tham chiếu từ extract.
+   */
   const allAmenitiesSet = data => new Set([...(data.amenities || []), ...(data.propertyAmenities || [])]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «column.status !== 'ready' || !column.data», «comparable», «better && numericValues.length >= 2 && new Set(numericValues).size > 1».
+   * Nhận «{ key, label, extract, better = null, bestLabel = '', comparable = true, }» từ bên gọi.
+   * Điểm gọi chính gồm «columns.map», «extract», «rawCells.filter», «filter», «readyCells.map», «rawCells.map».
+   * Điểm gọi trong mã gồm «comparisonGroups», «amountRow».
+   * H03258 được tham chiếu từ comparisonGroups, amountRow.
+   */
   function makeRow({
     key,
     label,
@@ -463,12 +588,24 @@ export function comparisonGroups(columns = [], { origin = null } = {}) {
     };
   }
 
+  /*
+   * Điểm gọi chính gồm «makeRow».
+   * Nhận «key», «label», «unit = ''», «better = null», «bestLabel = 'Thấp hơn'» từ bên gọi.
+   * Điểm gọi trong mã gồm «comparisonGroups».
+   * H03259 được tham chiếu từ comparisonGroups.
+   */
   function amountRow(key, label, unit = '', better = null, bestLabel = 'Thấp hơn') {
     return makeRow({
       key,
       label,
       better,
       bestLabel,
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «validAmount(data[key])».
+       * Nhận «data» từ bên gọi.
+       * Điểm gọi chính gồm «validAmount», «detailMoney».
+       * Điểm gọi trong mã gồm «makeRow».
+       */
       extract: data =>
         validAmount(data[key])
           ? {
@@ -498,6 +635,12 @@ export function comparisonGroups(columns = [], { origin = null } = {}) {
       label: 'Tổng tiền thuê kỳ đầu và cọc',
       better: 'min',
       bestLabel: 'Thấp hơn',
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «val != null».
+       * Nhận «data» từ bên gọi.
+       * Điểm gọi chính gồm «moveInEstimate», «detailMoney».
+       * Điểm gọi trong mã gồm «makeRow».
+       */
       extract: data => {
         const val = moveInEstimate(data.price, data.deposit);
         return val != null
@@ -512,6 +655,12 @@ export function comparisonGroups(columns = [], { origin = null } = {}) {
       better: 'min',
       bestLabel: 'Thấp hơn',
       comparable: waterComparable,
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «!validAmount(data.waterPrice)».
+       * Nhận «data» từ bên gọi.
+       * Điểm gọi chính gồm «validAmount», «waterMethodMeta», «detailMoney», «meta.unit.slice».
+       * Điểm gọi trong mã gồm «makeRow».
+       */
       extract: data => {
         if (!validAmount(data.waterPrice)) {
           return { text: unknown, status: 'UNKNOWN', numeric: null, compareKey: null };
@@ -535,6 +684,11 @@ export function comparisonGroups(columns = [], { origin = null } = {}) {
     makeRow({
       key: 'roomTypeName',
       label: 'Loại phòng',
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «data.roomTypeName».
+       * Nhận «data» từ bên gọi.
+       * Điểm gọi trong mã gồm «makeRow».
+       */
       extract: data =>
         data.roomTypeName
           ? { text: data.roomTypeName, status: 'VALUE', numeric: null, compareKey: data.roomTypeName }
@@ -545,6 +699,11 @@ export function comparisonGroups(columns = [], { origin = null } = {}) {
       label: 'Diện tích',
       better: 'max',
       bestLabel: 'Rộng hơn',
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «Number.isFinite(data.areaSqm) && data.areaSqm > 0».
+       * Nhận «data» từ bên gọi.
+       * Điểm gọi trong mã gồm «makeRow».
+       */
       extract: data =>
         Number.isFinite(data.areaSqm) && data.areaSqm > 0
           ? { text: `${data.areaSqm} m²`, status: 'VALUE', numeric: data.areaSqm, compareKey: data.areaSqm }
@@ -553,6 +712,11 @@ export function comparisonGroups(columns = [], { origin = null } = {}) {
     makeRow({
       key: 'capacity',
       label: 'Sức chứa',
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «data.capacity > 0».
+       * Nhận «data» từ bên gọi.
+       * Điểm gọi trong mã gồm «makeRow».
+       */
       extract: data =>
         data.capacity > 0
           ? { text: `${data.capacity} người`, status: 'VALUE', numeric: data.capacity, compareKey: data.capacity }
@@ -561,6 +725,12 @@ export function comparisonGroups(columns = [], { origin = null } = {}) {
     makeRow({
       key: 'availableRooms',
       label: 'Tình trạng phòng trống',
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «data.availableRooms > 0», «isConfirmed».
+       * Nhận «data» từ bên gọi.
+       * Điểm gọi chính gồm «availabilityPresentation».
+       * Điểm gọi trong mã gồm «makeRow».
+       */
       extract: data => {
         const pres = availabilityPresentation(data);
         const countText = data.availableRooms > 0 ? `Còn ${data.availableRooms} phòng` : 'Hết phòng';
@@ -577,6 +747,11 @@ export function comparisonGroups(columns = [], { origin = null } = {}) {
     makeRow({
       key: 'reviews',
       label: 'Đánh giá nhà trọ',
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «total > 0 && Number.isFinite(avg)».
+       * Nhận «data» từ bên gọi.
+       * Điểm gọi trong mã gồm «makeRow».
+       */
       extract: data => {
         const total = data.reviews?.totalReviews || 0;
         const avg = data.reviews?.averageRating;
@@ -599,6 +774,11 @@ export function comparisonGroups(columns = [], { origin = null } = {}) {
     makeRow({
       key: 'address',
       label: 'Địa chỉ',
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «data.address».
+       * Nhận «data» từ bên gọi.
+       * Điểm gọi trong mã gồm «makeRow».
+       */
       extract: data =>
         data.address
           ? { text: data.address, status: 'VALUE', numeric: null, compareKey: data.address }
@@ -610,6 +790,12 @@ export function comparisonGroups(columns = [], { origin = null } = {}) {
       better: origin ? 'min' : null,
       bestLabel: 'Gần hơn',
       comparable: Boolean(origin),
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «!origin && data.distanceKm == null», «Number.isFinite(data.distanceKm) && data.distanceKm >= 0».
+       * Nhận «data» từ bên gọi.
+       * Điểm gọi chính gồm «formatDistance».
+       * Điểm gọi trong mã gồm «makeRow».
+       */
       extract: data => {
         if (!origin && data.distanceKm == null) {
           return { text: 'Không áp dụng', subtext: 'Chưa chọn địa điểm tham chiếu', status: 'NA', numeric: null, compareKey: 'NA' };
@@ -629,6 +815,11 @@ export function comparisonGroups(columns = [], { origin = null } = {}) {
     makeRow({
       key: 'nearby',
       label: 'Tiện ích / địa điểm lân cận',
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «data.nearby».
+       * Nhận «data» từ bên gọi.
+       * Điểm gọi trong mã gồm «makeRow».
+       */
       extract: data =>
         data.nearby
           ? { text: data.nearby, status: 'VALUE', numeric: null, compareKey: data.nearby }
@@ -649,6 +840,12 @@ export function comparisonGroups(columns = [], { origin = null } = {}) {
     makeRow({
       key: `amenity-${key}`,
       label: amenityLabels.get(key) || key,
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «has».
+       * Nhận «data» từ bên gọi.
+       * Điểm gọi chính gồm «allAmenitiesSet», «set.has».
+       * Điểm gọi trong mã gồm «makeRow».
+       */
       extract: data => {
         const set = allAmenitiesSet(data);
         const has = set.has(key) || (key === 'washingMachine' && set.has('laundry'));
@@ -664,6 +861,12 @@ export function comparisonGroups(columns = [], { origin = null } = {}) {
     makeRow({
       key: `security-${key}`,
       label,
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «has».
+       * Nhận «data» từ bên gọi.
+       * Điểm gọi chính gồm «allAmenitiesSet», «set.has».
+       * Điểm gọi trong mã gồm «makeRow».
+       */
       extract: data => {
         const set = allAmenitiesSet(data);
         const has = set.has(key);
@@ -679,6 +882,12 @@ export function comparisonGroups(columns = [], { origin = null } = {}) {
     makeRow({
       key: 'rule-hours',
       label: 'Giờ giấc',
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «set.has('flexibleHours') && quiet», «set.has('flexibleHours')», «quiet».
+       * Nhận «data» từ bên gọi.
+       * Điểm gọi chính gồm «allAmenitiesSet», «find», «set.has», «formatRuleLabel».
+       * Điểm gọi trong mã gồm «makeRow».
+       */
       extract: data => {
         const set = allAmenitiesSet(data);
         const quiet = (data.selectedRules || []).find(isQuietHoursKey);
@@ -697,6 +906,12 @@ export function comparisonGroups(columns = [], { origin = null } = {}) {
     makeRow({
       key: 'rule-pets',
       label: 'Thú cưng',
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «(data.selectedRules || []).includes('pets')».
+       * Nhận «data» từ bên gọi.
+       * Điểm gọi chính gồm «includes».
+       * Điểm gọi trong mã gồm «makeRow».
+       */
       extract: data =>
         (data.selectedRules || []).includes('pets')
           ? { text: 'Cho phép nuôi thú cưng', status: 'YES', numeric: null, compareKey: 'pets' }
@@ -705,6 +920,12 @@ export function comparisonGroups(columns = [], { origin = null } = {}) {
     makeRow({
       key: 'rule-guests',
       label: 'Khách đến chơi / lưu trú',
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «(data.selectedRules || []).includes('guestRegistration')».
+       * Nhận «data» từ bên gọi.
+       * Điểm gọi chính gồm «includes».
+       * Điểm gọi trong mã gồm «makeRow».
+       */
       extract: data =>
         (data.selectedRules || []).includes('guestRegistration')
           ? { text: 'Đăng ký khách đến thăm / lưu trú', status: 'VALUE', numeric: null, compareKey: 'guestRegistration' }
@@ -713,6 +934,12 @@ export function comparisonGroups(columns = [], { origin = null } = {}) {
     makeRow({
       key: 'rule-cooking',
       label: 'Quy định nấu ăn & an toàn bếp',
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «hasKitchen && noUnsafe», «noUnsafe», «hasKitchen».
+       * Nhận «data» từ bên gọi.
+       * Điểm gọi chính gồm «has», «allAmenitiesSet», «includes».
+       * Điểm gọi trong mã gồm «makeRow».
+       */
       extract: data => {
         const hasKitchen = allAmenitiesSet(data).has('kitchen') || allAmenitiesSet(data).has('inductionCooker');
         const noUnsafe = (data.selectedRules || []).includes('noUnsafeStoves');
@@ -731,6 +958,12 @@ export function comparisonGroups(columns = [], { origin = null } = {}) {
     makeRow({
       key: 'rule-other',
       label: 'Quy định khác',
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «others.length».
+       * Nhận «data» từ bên gọi.
+       * Điểm gọi chính gồm «filter», «map», «isQuietHoursKey», «covered.has», «data.rules.trim», «others.join».
+       * Điểm gọi trong mã gồm «makeRow».
+       */
       extract: data => {
         const covered = new Set(['pets', 'guestRegistration', 'noUnsafeStoves']);
         const others = [

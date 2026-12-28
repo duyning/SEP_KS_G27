@@ -1,3 +1,9 @@
+/*
+ * Module Xem phòng và lịch hẹn · Web React.
+ * Định nghĩa kiểu hiển thị cho lịch xem phòng với nhóm bộ chọn như «.viewing-flow», «.viewing-heading», «.viewing-list», «.viewing-card».
+ * Được tham chiếu từ «ViewingUI.jsx», «ViewingRequestForm.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * viewing-flow.css · F00814 · docs/modules/M11.md.
+ */
 .viewing-flow {
   max-width: 70rem;
   margin-inline: auto;

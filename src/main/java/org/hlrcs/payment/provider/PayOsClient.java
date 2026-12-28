@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho «PayOsClient».
+ * Phụ thuộc nội bộ gồm «AppException.java».
+ * Được tham chiếu từ «HostPlanPurchaseService.java», «HostPlanPayOsTests.java», «PayOsClientTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PayOsClient», «enabled», «Link», «checkoutUrl», «BankTransfer», «Created», «create».
+ * PayOsClient.java · F01613 · docs/modules/M02.md.
+ */
 package org.hlrcs.payment.provider;
 
 import org.hlrcs.exception.AppException;
@@ -26,6 +34,7 @@ import java.util.Optional;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
+/* Cung cấp «PayOsClient» trong phạm vi «PayOsClient». */
 @Component
 public class PayOsClient {
     private static final String REQUESTS = "https://api-merchant.payos.vn/v2/payment-requests";
@@ -38,6 +47,11 @@ public class PayOsClient {
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(4)).followRedirects(HttpClient.Redirect.NEVER).build();
 
+    /*
+     * Khởi tạo «PayOsClient» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «json» (ObjectMapper), «clientId» (String @Value(…)), «apiKey» (String @Value(…)), «checksumKey» (String @Value(…)), «returnBaseUrl» (String @Value(…)).
+     * Thao tác chính đi qua «clientId.strip», «apiKey.strip», «checksumKey.strip», «returnBaseUrl.isBlank», «webOrigin».
+     */
     public PayOsClient(ObjectMapper json,
                        @Value("${app.payos.client-id:}") String clientId,
                        @Value("${app.payos.api-key:}") String apiKey,
@@ -50,28 +64,60 @@ public class PayOsClient {
         this.returnOrigin = returnBaseUrl.isBlank() ? "" : webOrigin(returnBaseUrl.strip());
     }
 
+    /*
+     * Thao tác chính đi qua «clientId.isEmpty», «apiKey.isEmpty», «checksumKey.isEmpty», «returnOrigin.isEmpty».
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «PayOsClient.verifyWebhook», «HostPlanPurchaseService.checkout», «HostPlanPurchaseService.start».
+     */
     public boolean enabled() {
         return !clientId.isEmpty() && !apiKey.isEmpty() && !checksumKey.isEmpty() && !returnOrigin.isEmpty();
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Link». */
     public record Link(long orderCode, String id, long amount, long amountPaid, long amountRemaining, String status) {
+        /*
+         * Thao tác chính đi qua «PayOsClient.checkoutUrl».
+         * Trả về «String».
+         */
         public String checkoutUrl() {
             return PayOsClient.checkoutUrl(id);
         }
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý ngân hàng. */
     public record BankTransfer(String bin, String accountNumber, String accountName, String description, String qrPayload) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Created». */
     public record Created(Link link, BankTransfer bankTransfer) {}
 
+    /*
+     * Kiểm tra điều kiện «checkoutUrl» trong phạm vi «PayOsClient».
+     * Đầu vào gồm «id» · định danh (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «HostPlanPurchaseService.view».
+     */
     public static String checkoutUrl(String id) {
         return CHECKOUT + id;
     }
 
+    /*
+     * Thao tác chính đi qua «signature», «body.put», «expiresAt.getEpochSecond», «fetch», «request».
+     * Đầu vào gồm «orderCode» (long), «amount» · số tiền (long), «expiresAt» (Instant).
+     * Trả về «Created».
+     * Điểm gọi trong mã gồm «HostPlanPurchaseService.start», «HostPlanPayOsTests.provider».
+     */
     public Created create(long orderCode, long amount, Instant expiresAt) {
-        String returnUrl = returnOrigin + "/host/plan";
+        return create(orderCode, amount, expiresAt, "GOI ", "/host/plan");
+    }
+
+    public Created createAdvertisement(long orderCode, long amount, Instant expiresAt, boolean property) {
+        return create(orderCode, amount, expiresAt, "ADS ", property ? "/host/advertisements" : "/my-advertisements");
+    }
+
+    private Created create(long orderCode, long amount, Instant expiresAt, String prefix, String path) {
+        String returnUrl = returnOrigin + path;
         var body = new TreeMap<String, Object>(Map.of("orderCode", orderCode, "amount", amount,
-                "description", "GOI " + String.format(java.util.Locale.ROOT, "%05d", orderCode % 100_000),
+                "description", prefix + String.format(java.util.Locale.ROOT, "%05d", orderCode % 100_000),
                 "returnUrl", returnUrl, "cancelUrl", returnUrl));
         String signature = signature(body, checksumKey);
         body.put("expiredAt", expiresAt.getEpochSecond());
@@ -82,26 +128,52 @@ public class PayOsClient {
         return readCreated(signed);
     }
 
+    /*
+     * Thao tác chính đi qua «readLink», «data.path», «transfer.bin», «transfer.accountNumber», «fits».
+     * Đầu vào gồm «data» (JsonNode).
+     * Trả về «Created».
+     * Điểm gọi trong mã gồm «PayOsClient.create».
+     */
     static Created readCreated(JsonNode data) {
         var link = readLink(data, "paymentLinkId", false);
         var transfer = new BankTransfer(data.path("bin").asText(""), data.path("accountNumber").asText(""),
                 data.path("accountName").asText(""), data.path("description").asText(""), data.path("qrCode").asText(""));
+        // Tài khoản ảo payOS có thể chứa chữ cái đầu (ví dụ VQR/CAS) nên cho phép chữ và số 1..40 ký tự.
         boolean valid = "VND".equals(data.path("currency").asText(""))
-                && transfer.bin().matches("[0-9]{6}") && transfer.accountNumber().matches("[0-9]{1,40}")
+                && transfer.bin().matches("[0-9]{6}") && transfer.accountNumber().matches("[A-Za-z0-9]{1,40}")
                 && fits(transfer.accountName(), 200) && fits(transfer.description(), 100)
                 && fits(transfer.qrPayload(), 2048);
         return new Created(link, valid ? transfer : null);
     }
 
+    /*
+     * Thao tác chính đi qua «value.isBlank», «value.length».
+     * Đầu vào gồm «value» (String), «length» (int).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «PayOsClient.readCreated».
+     */
     private static boolean fits(String value, int length) {
         return !value.isBlank() && value.length() <= length;
     }
 
+    /*
+     * Thao tác chính đi qua «fetch», «request», «readLink».
+     * Đầu vào gồm «orderCode» (long).
+     * Trả về «Optional<Link>».
+     * Điểm gọi trong mã gồm «HostPlanPurchaseService.start», «HostPlanPurchaseService.reconcile», «HostPlanPayOsTests.provider».
+     */
     public Optional<Link> lookup(long orderCode) {
         return fetch(request(REQUESTS + "/" + orderCode).GET().build(), true)
                 .map(data -> readLink(data, "id", true));
     }
 
+    /*
+     * Thao tác chính đi qua «payload.path», «enabled», «data.isObject», «provided.matches», «invalidWebhook».
+     * Đầu vào gồm «payload» (JsonNode).
+     * Trả về «long».
+     * Điểm dừng trong thân hàm gồm «(!enabled() || !data.isObject() || !provided.matches(…)) → dừng bằng ngoại lệ», «(!field.getValue().isValueNode()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostPlanPurchaseService.webhook», «HostPlanPayOsTests.provider», «PayOsClientTests.verifiesHmacOverSortedWebhookDataAndRejectsChangedAmounts».
+     */
     public long verifyWebhook(JsonNode payload) {
         var data = payload.path("data");
         var provided = payload.path("signature").asText("");
@@ -120,6 +192,13 @@ public class PayOsClient {
         return data.path("orderCode").longValue();
     }
 
+    /*
+     * Thao tác chính đi qua «entry.getKey», «entry.getValue», «Collectors.joining», «Mac.getInstance», «mac.init».
+     * Đầu vào gồm «fields» (Map<String, ?>), «key» (String).
+     * Trả về «String».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm gọi trong mã gồm «PayOsClient.create», «PayOsClient.verifyWebhook».
+     */
     static String signature(Map<String, ?> fields, String key) {
         String input = new TreeMap<>(fields).entrySet().stream()
                 .map(entry -> entry.getKey() + "=" + entry.getValue()).collect(Collectors.joining("&"));
@@ -132,11 +211,24 @@ public class PayOsClient {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «Duration.ofSeconds».
+     * Đầu vào gồm «uri» (String).
+     * Trả về «HttpRequest.Builder».
+     * Điểm gọi trong mã gồm «PayOsClient.create», «PayOsClient.lookup».
+     */
     private HttpRequest.Builder request(String uri) {
         return HttpRequest.newBuilder(URI.create(uri)).timeout(Duration.ofSeconds(8))
                 .header("x-client-id", clientId).header("x-api-key", apiKey).header("Accept", "application/json");
     }
 
+    /*
+     * Thao tác chính đi qua «http.send», «HttpResponse.BodyHandlers.ofByteArray», «result.statusCode», «Optional.empty», «result.body».
+     * Đầu vào gồm «request» · yêu cầu (HttpRequest), «allowNotFound» (boolean).
+     * Trả về «Optional<JsonNode>».
+     * Điểm dừng trong thân hàm gồm «(allowNotFound && result.statusCode() == 404) → trả về sớm», «(result.statusCode() != 200 || result.body().length > 262144) → dừng bằng ngoại lệ», «(allowNotFound && ….equals(code)) → trả về sớm».
+     * Điểm gọi trong mã gồm «PayOsClient.create», «PayOsClient.lookup».
+     */
     private Optional<JsonNode> fetch(HttpRequest request, boolean allowNotFound) {
         try {
             var result = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
@@ -156,6 +248,12 @@ public class PayOsClient {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «data.path», «id.matches», «status.isBlank», «integer», «unavailable».
+     * Đầu vào gồm «data» (JsonNode), «idField» (String), «withAmounts» (boolean).
+     * Trả về «Link».
+     * Điểm gọi trong mã gồm «PayOsClient.readCreated», «PayOsClient.lookup».
+     */
     private static Link readLink(JsonNode data, String idField, boolean withAmounts) {
         String id = data.path(idField).asText("");
         var code = data.path("orderCode");
@@ -171,10 +269,23 @@ public class PayOsClient {
                 withAmounts ? paid.longValue() : 0, withAmounts ? remaining.longValue() : amount.longValue(), status);
     }
 
+    /*
+     * Thao tác chính đi qua «node.isIntegralNumber», «node.canConvertToLong», «node.longValue».
+     * Đầu vào gồm «node» (JsonNode).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «PayOsClient.readLink».
+     */
     private static boolean integer(JsonNode node) {
         return node.isIntegralNumber() && node.canConvertToLong() && node.longValue() >= 0;
     }
 
+    /*
+     * Thao tác chính đi qua «URI.create», «uri.getHost», «uri.getRawUserInfo», «uri.getQuery», «uri.getFragment».
+     * Đầu vào gồm «value» (String).
+     * Trả về «String».
+     * Có nhánh phát sinh «IllegalArgumentException».
+     * Điểm gọi trong mã gồm «PayOsClient.PayOsClient».
+     */
     private static String webOrigin(String value) {
         URI uri = URI.create(value);
         String host = uri.getHost();
@@ -187,10 +298,20 @@ public class PayOsClient {
         return uri.getScheme() + "://" + uri.getRawAuthority();
     }
 
+    /*
+     * Xử lý «invalidWebhook» trong phạm vi webhook.
+     * Trả về «AppException».
+     * Điểm gọi trong mã gồm «PayOsClient.verifyWebhook».
+     */
     private static AppException invalidWebhook() {
         return new AppException("Webhook payOS không hợp lệ.", HttpStatus.BAD_REQUEST);
     }
 
+    /*
+     * Xử lý «unavailable» trong phạm vi «PayOsClient».
+     * Trả về «AppException».
+     * Điểm gọi trong mã gồm «PayOsClient.fetch», «PayOsClient.readLink».
+     */
     private static AppException unavailable() {
         return new AppException("Chưa thể xác minh với payOS. Vui lòng thử lại sau.", HttpStatus.BAD_GATEWAY);
     }

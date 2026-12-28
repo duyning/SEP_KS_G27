@@ -44,6 +44,11 @@ import { DateFieldButton, IsoDatePickerSheet } from './date-picker-sheet';
 /* 1. Start / Backfill Tenancy Sheet                                           */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function TenancyStartSheet({
   visible,
   room,
@@ -73,12 +78,18 @@ export function TenancyStartSheet({
       today={today}
       busy={busy}
       error={error}
-      onClose={onClose}
-      onSubmit={onSubmit}
+      /* onClose của TenancyStartContent chuyển tới onClose. E05415. Tra nơi truyền E04354. */ onClose={onClose}
+      /* onSubmit của TenancyStartContent chuyển tới onSubmit. E05416. Tra nơi truyền E04355. */ onSubmit={onSubmit}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced», «Platform.OS === 'ios'», «isOccupied».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «addMonthsIso», «useState», «Boolean».
+ * Trả về cây giao diện cho React render.
+ */
 function TenancyStartContent({
   room,
   today,
@@ -104,17 +115,34 @@ function TenancyStartContent({
   const defaultStart = room.leaseStartDate || today;
   const defaultEnd = room.leaseEndDate || addMonthsIso(defaultStart, 12);
 
+  /* Trạng thái «name» · tên được cập nhật qua «setName». K04617 · Nơi đặt lại gồm TenancyAddOccupantContent. */
   const [name, setName] = useState('');
+  /* Trạng thái «phone» · điện thoại được cập nhật qua «setPhone». K04618 · Nơi đặt lại gồm TenancyAddOccupantContent. */
   const [phone, setPhone] = useState('');
+  /* Trạng thái «startDate» · ngày bắt đầu được cập nhật qua «setStartDate». */
   const [startDate, setStartDate] = useState(defaultStart);
+  /* Trạng thái «endDate» · ngày kết thúc được cập nhật qua «setEndDate». */
   const [endDate, setEndDate] = useState(defaultEnd);
+  /* Trạng thái «fieldErrors» được cập nhật qua «setFieldErrors». K04621 · Nơi đặt lại gồm handleSubmit, TenancyAddOccupantContent. */
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  /* Trạng thái «pickerTarget» được cập nhật qua «setPickerTarget». */
   const [pickerTarget, setPickerTarget] = useState<'start' | 'end' | null>(null);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!busy».
+   * Điểm gọi chính gồm «onClose».
+   * H04672 nhận thao tác từ E05417, E05418, E05419.
+   */
   const handleClose = () => {
     if (!busy) onClose();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «Object.keys(errs).length > 0».
+   * Điểm gọi chính gồm «validateStartTenancyInput», «onSubmit», «name.trim», «phone.trim».
+   * Các lời gọi cập nhật gồm «setFieldErrors».
+   * H04673 nhận thao tác từ E05425.
+   */
   const handleSubmit = () => {
     const errs = validateStartTenancyInput({ name, phone, startDate, endDate });
     setFieldErrors(errs);
@@ -128,12 +156,12 @@ function TenancyStartContent({
   };
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={handleClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* xét !busy. E05417 → H04672. */ onRequestClose={handleClose}>
       <KeyboardAvoidingView
         style={s.backdrop}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Pressable style={s.backdropTap} onPress={handleClose} />
+        <Pressable style={s.backdropTap} /* xét !busy. E05418 → H04672. */ onPress={handleClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -147,7 +175,7 @@ function TenancyStartContent({
               disabled={busy}
               accessibilityLabel="Đóng"
               style={s.closeBtn}
-              onPress={handleClose}
+              /* khóa khi busy · xét !busy. E05419 → H04672. */ onPress={handleClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -165,7 +193,7 @@ function TenancyStartContent({
               </Text>
               <TextInput
                 value={name}
-                onChangeText={v => {
+                /* «VD: Nguyễn Văn An» · cập nhật qua setName, setFieldErrors. E05420. */ onChangeText={v => {
                   setName(v);
                   if (fieldErrors.name) setFieldErrors(e => ({ ...e, name: '' }));
                 }}
@@ -184,7 +212,7 @@ function TenancyStartContent({
               </Text>
               <TextInput
                 value={phone}
-                onChangeText={v => {
+                /* «VD: …» · cập nhật qua setPhone, setFieldErrors. E05421. */ onChangeText={v => {
                   setPhone(v);
                   if (fieldErrors.phone) setFieldErrors(e => ({ ...e, phone: '' }));
                 }}
@@ -204,7 +232,7 @@ function TenancyStartContent({
               value={startDate}
               disabled={busy}
               error={fieldErrors.startDate}
-              onPress={() => setPickerTarget('start')}
+              /* «Ngày bắt đầu thuê» · khóa khi busy · cập nhật qua setPickerTarget. E05422. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setPickerTarget('start')}
             />
 
             <DateFieldButton
@@ -213,7 +241,7 @@ function TenancyStartContent({
               value={endDate}
               disabled={busy}
               error={fieldErrors.endDate}
-              onPress={() => setPickerTarget('end')}
+              /* «Ngày dự kiến kết thúc» · khóa khi busy · cập nhật qua setPickerTarget. E05423. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setPickerTarget('end')}
             />
 
             <InlineError message={error} />
@@ -224,7 +252,7 @@ function TenancyStartContent({
               scaleTo={0.98}
               disabled={busy}
               style={s.secondaryBtn}
-              onPress={handleClose}
+              /* khóa khi busy · xét !busy. E05424 → H04672. */ onPress={handleClose}
             >
               <Text style={s.secondaryBtnText}>Hủy</Text>
             </AnimatedPressable>
@@ -233,7 +261,7 @@ function TenancyStartContent({
                 title={busy ? 'Đang lưu…' : 'Lưu hồ sơ thuê'}
                 loading={busy}
                 disabled={busy}
-                onPress={handleSubmit}
+                /* «busy ? 'Đang lưu…' : 'Lưu hồ sơ thuê'» · khóa khi busy · xét Object.keys(errs).length > 0 · cập nhật qua setFieldErrors, setDateError. E05425 → H04673. */ onPress={handleSubmit}
               />
             </View>
           </View>
@@ -245,8 +273,8 @@ function TenancyStartContent({
         title={pickerTarget === 'start' ? 'Chọn ngày bắt đầu thuê' : 'Chọn ngày dự kiến kết thúc'}
         value={pickerTarget === 'start' ? startDate : endDate}
         minDate={pickerTarget === 'end' ? startDate : undefined}
-        onClose={() => setPickerTarget(null)}
-        onSelect={iso => {
+        /* cập nhật qua setPickerTarget. E05426. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setPickerTarget(null)}
+        /* cập nhật qua setStartDate, setFieldErrors, setEndDate. E05427. */ onSelect={iso => {
           if (pickerTarget === 'start') {
             setStartDate(iso);
             if (fieldErrors.startDate) setFieldErrors(e => ({ ...e, startDate: '' }));
@@ -264,6 +292,11 @@ function TenancyStartContent({
 /* 2. Add Co-Occupant Sheet                                                    */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible || !lease».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function TenancyAddOccupantSheet({
   visible,
   lease,
@@ -291,12 +324,18 @@ export function TenancyAddOccupantSheet({
       hasActiveContract={hasActiveContract}
       busy={busy}
       error={error}
-      onClose={onClose}
-      onSubmit={onSubmit}
+      /* onClose của TenancyAddOccupantContent chuyển tới onClose. E05428. Tra nơi truyền E04356. */ onClose={onClose}
+      /* onSubmit của TenancyAddOccupantContent chuyển tới onSubmit. E05429. Tra nơi truyền E04357. */ onSubmit={onSubmit}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced», «Platform.OS === 'ios'», «fieldErrors.name».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useState», «defaultOccupantJoinDate», «formatContractIsoDate», «Boolean».
+ * Trả về cây giao diện cho React render.
+ */
 function TenancyAddOccupantContent({
   lease,
   today,
@@ -315,16 +354,32 @@ function TenancyAddOccupantContent({
   onSubmit: (payload: { name: string; phone: string | null; joinedOn: string }) => void;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Trạng thái «name» · tên được cập nhật qua «setName». K04624 · Nơi đặt lại gồm TenancyStartContent. */
   const [name, setName] = useState('');
+  /* Trạng thái «phone» · điện thoại được cập nhật qua «setPhone». K04625 · Nơi đặt lại gồm TenancyStartContent. */
   const [phone, setPhone] = useState('');
+  /* Trạng thái «joinedOn» được cập nhật qua «setJoinedOn». */
   const [joinedOn, setJoinedOn] = useState(() => defaultOccupantJoinDate(today, lease));
+  /* Trạng thái «fieldErrors» được cập nhật qua «setFieldErrors» trong «handleSubmit». K04627 · Nơi đặt lại gồm handleSubmit, TenancyStartContent. */
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  /* Trạng thái «pickerOpen» được cập nhật qua «setPickerOpen». K04628 · Nơi đặt lại gồm TenancyLeaveOccupantContent, TenancyCloseContent. */
   const [pickerOpen, setPickerOpen] = useState(false);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!busy».
+   * Điểm gọi chính gồm «onClose».
+   * H04676 nhận thao tác từ E05430, E05431, E05432.
+   */
   const handleClose = () => {
     if (!busy) onClose();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «Object.keys(errs).length > 0».
+   * Điểm gọi chính gồm «validateAddOccupantInput», «onSubmit», «name.trim», «phone.trim».
+   * Các lời gọi cập nhật gồm «setFieldErrors».
+   * H04677 nhận thao tác từ E05437.
+   */
   const handleSubmit = () => {
     const errs = validateAddOccupantInput({ name, phone, joinedOn }, lease);
     setFieldErrors(errs);
@@ -337,12 +392,12 @@ function TenancyAddOccupantContent({
   };
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={handleClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* xét !busy. E05430 → H04676. */ onRequestClose={handleClose}>
       <KeyboardAvoidingView
         style={s.backdrop}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Pressable style={s.backdropTap} onPress={handleClose} />
+        <Pressable style={s.backdropTap} /* xét !busy. E05431 → H04676. */ onPress={handleClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -357,7 +412,7 @@ function TenancyAddOccupantContent({
               disabled={busy}
               accessibilityLabel="Đóng"
               style={s.closeBtn}
-              onPress={handleClose}
+              /* khóa khi busy · xét !busy. E05432 → H04676. */ onPress={handleClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -375,7 +430,7 @@ function TenancyAddOccupantContent({
               </Text>
               <TextInput
                 value={name}
-                onChangeText={v => {
+                /* «VD: Trần Minh Anh» · cập nhật qua setName, setFieldErrors. E05433. */ onChangeText={v => {
                   setName(v);
                   if (fieldErrors.name) setFieldErrors(e => ({ ...e, name: '' }));
                 }}
@@ -392,7 +447,7 @@ function TenancyAddOccupantContent({
               <Text style={s.label}>Số điện thoại (tùy chọn)</Text>
               <TextInput
                 value={phone}
-                onChangeText={v => {
+                /* «VD: …» · cập nhật qua setPhone, setFieldErrors. E05434. */ onChangeText={v => {
                   setPhone(v);
                   if (fieldErrors.phone) setFieldErrors(e => ({ ...e, phone: '' }));
                 }}
@@ -415,7 +470,7 @@ function TenancyAddOccupantContent({
               helper={`Trong khoảng ${formatContractIsoDate(lease.startDate)} – ${formatContractIsoDate(
                 lease.endDate
               )}`}
-              onPress={() => setPickerOpen(true)}
+              /* «Ngày chuyển vào» · khóa khi busy · cập nhật qua setPickerOpen. E05435. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setPickerOpen(true)}
             />
 
             <View style={s.infoNotice}>
@@ -435,7 +490,7 @@ function TenancyAddOccupantContent({
               scaleTo={0.98}
               disabled={busy}
               style={s.secondaryBtn}
-              onPress={handleClose}
+              /* khóa khi busy · xét !busy. E05436 → H04676. */ onPress={handleClose}
             >
               <Text style={s.secondaryBtnText}>Hủy</Text>
             </AnimatedPressable>
@@ -444,7 +499,7 @@ function TenancyAddOccupantContent({
                 title={busy ? 'Đang lưu…' : 'Lưu người ở cùng'}
                 loading={busy}
                 disabled={busy}
-                onPress={handleSubmit}
+                /* «busy ? 'Đang lưu…' : 'Lưu người ở cùng'» · khóa khi busy · xét Object.keys(errs).length > 0 · cập nhật qua setFieldErrors, setDateError. E05437 → H04677. */ onPress={handleSubmit}
               />
             </View>
           </View>
@@ -457,8 +512,8 @@ function TenancyAddOccupantContent({
         value={joinedOn}
         minDate={lease.startDate}
         maxDate={lease.endDate}
-        onClose={() => setPickerOpen(false)}
-        onSelect={iso => {
+        /* «Chọn ngày chuyển vào» · cập nhật qua setPickerOpen. E05438. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setPickerOpen(false)}
+        /* «Chọn ngày chuyển vào» · cập nhật qua setJoinedOn, setFieldErrors. E05439. */ onSelect={iso => {
           setJoinedOn(iso);
           if (fieldErrors.joinedOn) setFieldErrors(e => ({ ...e, joinedOn: '' }));
         }}
@@ -471,6 +526,11 @@ function TenancyAddOccupantContent({
 /* 3. Mark Co-Occupant Left Sheet                                              */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!person».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function TenancyLeaveOccupantSheet({
   person,
   today,
@@ -493,12 +553,18 @@ export function TenancyLeaveOccupantSheet({
       today={today}
       busy={busy}
       error={error}
-      onClose={onClose}
-      onSubmit={onSubmit}
+      /* onClose của TenancyLeaveOccupantContent chuyển tới onClose. E05440. Tra nơi truyền E04358. */ onClose={onClose}
+      /* onSubmit của TenancyLeaveOccupantContent chuyển tới onSubmit. E05441. Tra nơi truyền E04359. */ onSubmit={onSubmit}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «today >= person.joinedOn», «reduced», «busy».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useState», «formatContractIsoDate».
+ * Trả về cây giao diện cho React render.
+ */
 function TenancyLeaveOccupantContent({
   person,
   today,
@@ -515,14 +581,28 @@ function TenancyLeaveOccupantContent({
   onSubmit: (date: string) => void;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Trạng thái «date» · ngày được cập nhật qua «setDate». K04630 · Nơi đặt lại gồm TenancyCloseContent. */
   const [date, setDate] = useState(() => (today >= person.joinedOn ? today : person.joinedOn));
+  /* Trạng thái «dateError» được cập nhật qua «setDateError». K04631 · Nơi đặt lại gồm handleConfirm, handleSubmit, TenancyCloseContent. */
   const [dateError, setDateError] = useState<string | null>(null);
+  /* Trạng thái «pickerOpen» được cập nhật qua «setPickerOpen». K04632 · Nơi đặt lại gồm TenancyAddOccupantContent, TenancyCloseContent. */
   const [pickerOpen, setPickerOpen] = useState(false);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!busy».
+   * Điểm gọi chính gồm «onClose».
+   * H04680 nhận thao tác từ E05442, E05443, E05444.
+   */
   const handleClose = () => {
     if (!busy) onClose();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «err».
+   * Điểm gọi chính gồm «validateOccupantLeaveDate», «onSubmit».
+   * Các lời gọi cập nhật gồm «setDateError».
+   * H04681 nhận thao tác từ E05447.
+   */
   const handleConfirm = () => {
     const err = validateOccupantLeaveDate(date, person, today);
     setDateError(err);
@@ -531,9 +611,9 @@ function TenancyLeaveOccupantContent({
   };
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={handleClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* xét !busy. E05442 → H04680. */ onRequestClose={handleClose}>
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={handleClose} />
+        <Pressable style={s.backdropTap} /* xét !busy. E05443 → H04680. */ onPress={handleClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -541,7 +621,7 @@ function TenancyLeaveOccupantContent({
               <Text style={s.sheetTitle}>Ghi nhận rời phòng</Text>
               <Text style={s.sheetSub}>{person.name}</Text>
             </View>
-            <AnimatedPressable disabled={busy} style={s.closeBtn} onPress={handleClose}>
+            <AnimatedPressable disabled={busy} style={s.closeBtn} /* khóa khi busy · xét !busy. E05444 → H04680. */ onPress={handleClose}>
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
           </View>
@@ -559,7 +639,7 @@ function TenancyLeaveOccupantContent({
               disabled={busy}
               error={dateError || undefined}
               helper={`Từ ${formatContractIsoDate(person.joinedOn)} đến ${formatContractIsoDate(today)}`}
-              onPress={() => setPickerOpen(true)}
+              /* «Ngày rời phòng thực tế» · khóa khi busy · cập nhật qua setPickerOpen. E05445. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setPickerOpen(true)}
             />
 
             <InlineError message={error} />
@@ -570,7 +650,7 @@ function TenancyLeaveOccupantContent({
               scaleTo={0.98}
               disabled={busy}
               style={s.secondaryBtn}
-              onPress={handleClose}
+              /* khóa khi busy · xét !busy. E05446 → H04680. */ onPress={handleClose}
             >
               <Text style={s.secondaryBtnText}>Hủy</Text>
             </AnimatedPressable>
@@ -579,7 +659,7 @@ function TenancyLeaveOccupantContent({
                 title={busy ? 'Đang lưu…' : 'Xác nhận rời phòng'}
                 loading={busy}
                 disabled={busy}
-                onPress={handleConfirm}
+                /* «busy ? 'Đang lưu…' : 'Xác nhận rời phòng'» · khóa khi busy · xét err · cập nhật qua setDateError. E05447 → H04681. */ onPress={handleConfirm}
               />
             </View>
           </View>
@@ -592,8 +672,8 @@ function TenancyLeaveOccupantContent({
         value={date}
         minDate={person.joinedOn}
         maxDate={today}
-        onClose={() => setPickerOpen(false)}
-        onSelect={iso => {
+        /* «Chọn ngày rời phòng» · cập nhật qua setPickerOpen. E05448. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setPickerOpen(false)}
+        /* «Chọn ngày rời phòng» · cập nhật qua setDate, setDateError. E05449. */ onSelect={iso => {
           setDate(iso);
           setDateError(null);
         }}
@@ -606,6 +686,11 @@ function TenancyLeaveOccupantContent({
 /* 4. End Tenancy Confirmation Sheet (Debt + Deposit + Date Check)             */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible || !lease».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function TenancyCloseSheet({
   visible,
   room,
@@ -635,13 +720,22 @@ export function TenancyCloseSheet({
       today={today}
       busy={busy}
       error={error}
-      onClose={onClose}
-      onOpenBilling={onOpenBilling}
-      onConfirm={onConfirm}
+      /* onClose của TenancyCloseContent chuyển tới onClose. E05450. Tra nơi truyền E04360. */ onClose={onClose}
+      /* onOpenBilling của TenancyCloseContent chuyển tới onOpenBilling. E05451. Tra nơi truyền E04361. */ onOpenBilling={onOpenBilling}
+      /* onConfirm của TenancyCloseContent chuyển tới onConfirm. E05452. Tra nơi truyền E04362. */ onConfirm={onConfirm}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!active || !token», «!active», «active».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [room.propertyId, room.roomId, today]».
+ * Điểm gọi chính gồm «useReducedMotionPreference», «earliestTenancyCloseDate», «useState», «today.slice», «tokenStore.get», «fetchBillingLedger».
+ * Các lời gọi cập nhật gồm «setDebtSummary», «setDebtLoading».
+ * Xử lý lỗi qua «catch».
+ * Trả về cây giao diện cho React render.
+ */
 function TenancyCloseContent({
   room,
   lease,
@@ -663,16 +757,22 @@ function TenancyCloseContent({
 }) {
   const reduced = useReducedMotionPreference();
   const earliest = earliestTenancyCloseDate(today, lease);
+  /* Trạng thái «date» · ngày được cập nhật qua «setDate». K04634 · Nơi đặt lại gồm TenancyLeaveOccupantContent. */
   const [date, setDate] = useState(today);
+  /* Trạng thái «dateError» được cập nhật qua «setDateError» trong «handleConfirm». K04635 · Nơi đặt lại gồm handleConfirm, TenancyLeaveOccupantContent, handleSubmit. */
   const [dateError, setDateError] = useState<string | null>(null);
   const checkout = useRoomHandover([room], busy, date);
   const [confirmed, setConfirmed] = useState(false);
+  /* Trạng thái «pickerOpen» được cập nhật qua «setPickerOpen». K04637 · Nơi đặt lại gồm TenancyAddOccupantContent, TenancyLeaveOccupantContent. */
   const [pickerOpen, setPickerOpen] = useState(false);
 
   // Check current room billing debt asynchronously (non-blocking)
+  /* Trạng thái «debtLoading» được cập nhật qua «setDebtLoading» trong «TenancyCloseContent». */
   const [debtLoading, setDebtLoading] = useState(true);
+  /* Trạng thái «debtSummary» được cập nhật qua «setDebtSummary» trong «TenancyCloseContent». */
   const [debtSummary, setDebtSummary] = useState<RoomTenancyDebtSummary | null>(null);
 
+  /* Hiệu ứng liên quan đến «today.slice», «tokenStore.get», «fetchBillingLedger» khi phụ thuộc thay đổi, gồm «room.propertyId», «room.roomId», «today». Hàm trả về phụ trách dọn dẹp. K04640 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -696,10 +796,21 @@ function TenancyCloseContent({
     };
   }, [room.propertyId, room.roomId, today]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!busy».
+   * Điểm gọi chính gồm «onClose».
+   * H04684 nhận thao tác từ E05453, E05454, E05455.
+   */
   const handleClose = () => {
     if (!busy) onClose();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «err || !confirmed».
+   * Điểm gọi chính gồm «validateCloseTenancyDate», «onConfirm».
+   * Các lời gọi cập nhật gồm «setDateError».
+   * H04685 nhận thao tác từ E05460.
+   */
   const handleSubmit = () => {
     const err = validateCloseTenancyDate(date, lease, today);
     setDateError(err);
@@ -709,9 +820,9 @@ function TenancyCloseContent({
   };
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={handleClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* xét !busy. E05453 → H04684. */ onRequestClose={handleClose}>
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={handleClose} />
+        <Pressable style={s.backdropTap} /* xét !busy. E05454 → H04684. */ onPress={handleClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={[s.sheet, { maxHeight: '88%' }]}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -724,7 +835,7 @@ function TenancyCloseContent({
                 <Text style={s.sheetSub}>Phòng {room.roomNumber}</Text>
               </View>
             </View>
-            <AnimatedPressable disabled={busy} style={s.closeBtn} onPress={handleClose}>
+            <AnimatedPressable disabled={busy} style={s.closeBtn} /* khóa khi busy · xét !busy. E05455 → H04684. */ onPress={handleClose}>
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
           </View>
@@ -773,7 +884,7 @@ function TenancyCloseContent({
                   <AnimatedPressable
                     disabled={busy}
                     style={s.debtLinkBtn}
-                    onPress={() => {
+                    /* khóa khi busy · hiển thị phụ thuộc debtSummary && debtSummary.totalOutstandingVnd > 0. E05456. */ onPress={() => {
                       onClose();
                       onOpenBilling();
                     }}
@@ -791,7 +902,7 @@ function TenancyCloseContent({
               disabled={busy}
               error={dateError || undefined}
               helper={`Chọn từ ${formatContractIsoDate(earliest)} đến ${formatContractIsoDate(today)}`}
-              onPress={() => setPickerOpen(true)}
+              /* «Ngày trả phòng thực tế» · khóa khi busy · cập nhật qua setPickerOpen. E05457. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setPickerOpen(true)}
             />
 
             {checkout.content}
@@ -802,7 +913,7 @@ function TenancyCloseContent({
               accessibilityRole="checkbox"
               accessibilityState={{ checked: confirmed }}
               style={s.consentRow}
-              onPress={() => setConfirmed(v => !v)}
+              /* khóa khi busy · cập nhật qua setConfirmed. E05458. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setConfirmed(v => !v)}
             >
               <View style={[s.checkbox, confirmed && s.checkboxActive]}>
                 {confirmed && <Feather name="check" size={13} color="#FFFFFF" />}
@@ -821,7 +932,7 @@ function TenancyCloseContent({
               scaleTo={0.98}
               disabled={busy}
               style={[s.secondaryBtn, busy && { opacity: 0.5 }]}
-              onPress={handleClose}
+              /* khóa khi busy · xét !busy. E05459 → H04684. */ onPress={handleClose}
             >
               <Text style={s.secondaryBtnText}>Hủy</Text>
             </AnimatedPressable>
@@ -830,7 +941,7 @@ function TenancyCloseContent({
               disabled={busy || !confirmed}
               accessibilityState={{ disabled: busy || !confirmed, busy }}
               style={[s.dangerBtn, (busy || !confirmed) && { opacity: 0.48 }]}
-              onPress={handleSubmit}
+              /* khóa khi busy || !confirmed · xét Object.keys(errs).length > 0 · cập nhật qua setFieldErrors, setDateError. E05460 → H04685. */ onPress={handleSubmit}
             >
               {busy ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />

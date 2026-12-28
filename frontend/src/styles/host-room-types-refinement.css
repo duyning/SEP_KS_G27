@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ · phòng · loại với nhóm bộ chọn như «.host-workspace», «.portal-modal», «.rt-create-modal».
+ * Được tham chiếu từ «HostRoomTypesPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-room-types-refinement.css · F00709 · docs/modules/M05.md.
+ */
 /* Compact host management, aligned with property detail typography. */
 .host-workspace .host-room-types-page{--rt-action:#0f766e;--rt-line:#e2e8f0;--rt-secondary:#526571;font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;font-size:14px;line-height:1.6;color:#182e37}
 .host-workspace .host-room-types-page :is(input,select,button){font-family:inherit}

@@ -1,11 +1,23 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của «favorites» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «favorites.js».
+ * Điểm đọc đầu tiên gồm «storage», «getItem», «setItem», «removeItem», «ok».
+ * favorites.test.js · F00840 · docs/modules/M05.md.
+ */
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import {favoritesApi} from '../src/services/favorites.js';
 const original=globalThis.fetch;
-const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}};
+/* Xử lý «storage» trong phạm vi «favorites.test.js». */
+const storage=()=>{const m=new Map();return {/* Điểm gọi chính gồm «m.get». Nhận «k» từ bên gọi. */ getItem:k=>m.get(k)||null,/* Điểm gọi chính gồm «m.set». Nhận «k», «v» từ bên gọi. */ setItem:(k,v)=>m.set(k,v),/* Điểm gọi chính gồm «m.delete». Nhận «k» từ bên gọi. */ removeItem:k=>m.delete(k)}};
 globalThis.localStorage=storage();globalThis.sessionStorage=storage();globalThis.window=new EventTarget();
 after(()=>{globalThis.fetch=original;});
 const favorite={favoriteId:8,roomTypeId:34,createdAt:'2026-11-05T10:00:00',available:false,accommodation:null};
+/*
+ * Xử lý «ok» trong phạm vi «favorites.test.js».
+ * Nhận «data» từ bên gọi.
+ */
 const ok=data=>new Response(JSON.stringify({success:true,data}));
 test('favorites use authenticated room type references and owned favorite IDs',async()=>{
  sessionStorage.setItem('hlrcs_access_token','test-member');const signal=new AbortController().signal;

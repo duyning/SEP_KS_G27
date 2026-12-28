@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Mobile Expo.
+ * Màn hình hoặc route cho thanh toán · cấu hình.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «auth.ts», «host-payment-settings.ts».
+ * Điểm đọc đầu tiên gồm «accountTitle», «HostPaymentSettingsMobileScreen», «fetchAll», «triggerReload», «resetForm», «handlePickQrImage», «handleCreate».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * payment-settings.tsx · F00974 · docs/modules/M02.md. Mở qua /host/payment-settings. Kiểm tra layout và phiên theo màn hình.
+ */
 import { Feather } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
@@ -30,6 +38,12 @@ import {
   type PaymentSetupMethod,
 } from '@/services/host-payment-settings';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «acc.setupMethod === 'UPLOADED_QR'», «acc.nickname», «acc.bankShortName || acc.bankName».
+ * Nhận «acc: HostBankAccountSummary» từ bên gọi.
+ * Điểm gọi trong mã gồm «HostPaymentSettingsMobileScreen».
+ * H04046 được tham chiếu từ HostPaymentSettingsMobileScreen.
+ */
 function accountTitle(acc: HostBankAccountSummary): string {
   if (acc.setupMethod === 'UPLOADED_QR') {
     if (acc.nickname) return acc.nickname;
@@ -39,30 +53,62 @@ function accountTitle(acc: HostBankAccountSummary): string {
   return `${acc.bankShortName || acc.bankName || 'Ngân hàng'}${acc.nickname ? ` · ${acc.nickname}` : ''}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!q», «loading && !data», «error».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [reloadTick]».
+ * Điểm gọi chính gồm «useState», «fetchAll», «banks.filter», «toLowerCase», «bankQuery.trim», «includes».
+ * Trả về cây giao diện cho React render.
+ */
 export default function HostPaymentSettingsMobileScreen() {
+  /* Trạng thái «data» được cập nhật qua «setData». K03698 · Nơi đặt lại gồm fetchAll. */
   const [data, setData] = useState<HostBankAccountListResponse | null>(null);
+  /* Trạng thái «banks» được cập nhật qua «setBanks». K03699 · Nơi đặt lại gồm fetchAll. */
   const [banks, setBanks] = useState<BankDirectoryItem[]>([]);
+  /* Trạng thái «loading» được cập nhật qua «setLoading». K03700 · Ban đầu true. true là đang chờ dữ liệu, false là đã ra khỏi trạng thái chờ. Nơi đặt lại gồm fetchAll, triggerReload. */
   const [loading, setLoading] = useState(true);
+  /* Trạng thái «refreshing» được cập nhật qua «setRefreshing». K03701 · Ban đầu false. true là đang làm mới, false là đã ra khỏi lượt làm mới. Nơi đặt lại gồm fetchAll, triggerReload. */
   const [refreshing, setRefreshing] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError». K03702 · Nơi đặt lại gồm fetchAll, triggerReload. */
   const [error, setError] = useState<string | null>(null);
 
+  /* Trạng thái «addOpen» được cập nhật qua «setAddOpen». K03703 · Nơi đặt lại gồm handleCreate. */
   const [addOpen, setAddOpen] = useState(false);
+  /* Trạng thái «setupMethod» được cập nhật qua «setSetupMethod». K03704 · Nơi đặt lại gồm resetForm. */
   const [setupMethod, setSetupMethod] = useState<PaymentSetupMethod>('MANUAL_ACCOUNT');
+  /* Trạng thái «bankQuery» được cập nhật qua «setBankQuery». K03705 · Nơi đặt lại gồm resetForm. */
   const [bankQuery, setBankQuery] = useState('');
+  /* Trạng thái «selectedBin» được cập nhật qua «setSelectedBin». K03706 · Nơi đặt lại gồm resetForm. */
   const [selectedBin, setSelectedBin] = useState('');
+  /* Trạng thái «accountNumber» được cập nhật qua «setAccountNumber». K03707 · Nơi đặt lại gồm resetForm. */
   const [accountNumber, setAccountNumber] = useState('');
+  /* Trạng thái «accountHolder» được cập nhật qua «setAccountHolder». K03708 · Nơi đặt lại gồm resetForm. */
   const [accountHolder, setAccountHolder] = useState('');
+  /* Trạng thái «nickname» được cập nhật qua «setNickname». K03709 · Nơi đặt lại gồm resetForm. */
   const [nickname, setNickname] = useState('');
+  /* Trạng thái «qrImageId» được cập nhật qua «setQrImageId». K03710 · Nơi đặt lại gồm resetForm, handlePickQrImage. */
   const [qrImageId, setQrImageId] = useState('');
+  /* Trạng thái «qrPreviewUri» được cập nhật qua «setQrPreviewUri». K03711 · Nơi đặt lại gồm resetForm, handlePickQrImage. */
   const [qrPreviewUri, setQrPreviewUri] = useState<string | null>(null);
+  /* Trạng thái «qrUploading» được cập nhật qua «setQrUploading». K03712 · Nơi đặt lại gồm handlePickQrImage. */
   const [qrUploading, setQrUploading] = useState(false);
+  /* Trạng thái «saving» được cập nhật qua «setSaving». K03713 · Ban đầu false. true là đang lưu thay đổi, false là không có lượt lưu đang chạy. Nơi đặt lại gồm handleCreate. */
   const [saving, setSaving] = useState(false);
+  /* Trạng thái «reloadTick» được cập nhật qua «setReloadTick». K03714 · Nơi đặt lại gồm triggerReload. */
   const [reloadTick, setReloadTick] = useState(0);
 
+  /* Hiệu ứng liên quan đến «tokenStore.get», «Promise.all», «fetchHostBankAccounts» khi phụ thuộc thay đổi, gồm «reloadTick». Hàm trả về phụ trách dọn dẹp. K03715 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «!token», «active && !controller.signal.aborted», «err instanceof Error».
+     * Điểm gọi chính gồm «tokenStore.get», «Promise.all», «fetchHostBankAccounts», «fetchSupportedBanks».
+     * Các lời gọi cập nhật gồm «setData», «setBanks», «setError», «setLoading», «setRefreshing».
+     * Xử lý lỗi qua «Error», «err».
+     * Điểm gọi trong mã gồm «HostPaymentSettingsMobileScreen».
+     * H04048 được tham chiếu từ HostPaymentSettingsMobileScreen.
+     */
     async function fetchAll() {
       try {
         const token = await tokenStore.get();
@@ -95,6 +141,13 @@ export default function HostPaymentSettingsMobileScreen() {
     };
   }, [reloadTick]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «isRefresh».
+   * Nhận «isRefresh = false» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setRefreshing», «setLoading», «setError», «setReloadTick».
+   * Điểm gọi trong mã gồm «handleCreate», «handleSetDefault».
+   * H04049 nhận thao tác từ E04046, E04047.
+   */
   const triggerReload = (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
@@ -102,6 +155,11 @@ export default function HostPaymentSettingsMobileScreen() {
     setReloadTick(t => t + 1);
   };
 
+  /*
+   * Xử lý «resetForm» trong phạm vi thanh toán · cấu hình.
+   * Các lời gọi cập nhật gồm «setSetupMethod», «setBankQuery», «setSelectedBin», «setAccountNumber», «setAccountHolder», «setNickname».
+   * H04050 được tham chiếu từ handleCreate.
+   */
   const resetForm = () => {
     setSetupMethod('MANUAL_ACCOUNT');
     setBankQuery('');
@@ -113,6 +171,13 @@ export default function HostPaymentSettingsMobileScreen() {
     setQrPreviewUri(null);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «res.canceled || !res.assets[0]?.uri», «!token», «err instanceof Error».
+   * Điểm gọi chính gồm «ImagePicker.launchImageLibraryAsync», «tokenStore.get», «uploadHostPaymentQrImage», «Alert.alert».
+   * Các lời gọi cập nhật gồm «setQrUploading», «setQrImageId», «setQrPreviewUri».
+   * Xử lý lỗi qua «Error», «err».
+   * H04051 nhận thao tác từ E04054.
+   */
   const handlePickQrImage = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
@@ -143,6 +208,13 @@ export default function HostPaymentSettingsMobileScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «setupMethod === 'UPLOADED_QR'», «!qrImageId», «!selectedBin || !/^[A-Za-z0-9]{4,32}$/.test(cleanAcc) || accountHolder.trim().length < 2».
+   * Điểm gọi chính gồm «accountNumber.replace», «Alert.alert», «test», «accountHolder.trim», «tokenStore.get», «createHostBankAccount».
+   * Các lời gọi cập nhật gồm «setSaving», «setAddOpen», «resetForm».
+   * Xử lý lỗi qua «Error», «err».
+   * H04052 nhận thao tác từ E04060.
+   */
   const handleCreate = async () => {
     const cleanAcc = accountNumber.replace(/\s+/g, '');
     if (setupMethod === 'UPLOADED_QR') {
@@ -184,6 +256,14 @@ export default function HostPaymentSettingsMobileScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!token», «err instanceof Error».
+   * Nhận «id: number» từ bên gọi.
+   * Điểm gọi chính gồm «tokenStore.get», «triggerReload», «Alert.alert».
+   * Các lời gọi cập nhật gồm «setDefaultHostBankAccount».
+   * Xử lý lỗi qua «Error», «err».
+   * H04053 nhận thao tác từ E04049.
+   */
   const handleSetDefault = async (id: number) => {
     try {
       const token = await tokenStore.get();
@@ -213,14 +293,14 @@ export default function HostPaymentSettingsMobileScreen() {
   return (
     <SafeAreaView style={s.safe} edges={['top']}>
       <View style={s.header}>
-        <Pressable style={s.backBtn} onPress={() => router.back()} accessibilityLabel="Quay lại">
+        <Pressable style={s.backBtn} /* onPress của Pressable chuyển tới router.back. E04044. */ onPress={() => router.back()} accessibilityLabel="Quay lại">
           <Feather name="arrow-left" size={20} color={c.forestInk} />
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={s.title}>Thiết lập thanh toán</Text>
           <Text style={s.subtitle}>Quản lý tài khoản &amp; ảnh QR nhận tiền trực tiếp</Text>
         </View>
-        <Pressable style={s.addBtn} onPress={() => setAddOpen(true)} accessibilityLabel="Thêm tài khoản nhận tiền">
+        <Pressable style={s.addBtn} /* cập nhật qua setAddOpen. E04045. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setAddOpen(true)} accessibilityLabel="Thêm tài khoản nhận tiền">
           <Feather name="plus" size={18} color="#FFFFFF" />
         </Pressable>
       </View>
@@ -233,14 +313,14 @@ export default function HostPaymentSettingsMobileScreen() {
       ) : error ? (
         <View style={s.center}>
           <Text style={s.errorText}>{error}</Text>
-          <Pressable style={s.secondaryBtn} onPress={() => triggerReload(false)}>
+          <Pressable style={s.secondaryBtn} /* hiển thị phụ thuộc nhánh của error · xét isRefresh · cập nhật qua setRefreshing, setLoading, setError. E04046 → H04049. */ onPress={() => triggerReload(false)}>
             <Text style={s.secondaryBtnText}>Thử lại</Text>
           </Pressable>
         </View>
       ) : (
         <ScrollView
           contentContainerStyle={s.body}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => triggerReload(true)} />}
+          refreshControl={<RefreshControl refreshing={refreshing} /* hiển thị phụ thuộc nhánh của error · xét isRefresh · cập nhật qua setRefreshing, setLoading, setError. E04047 → H04049. */ onRefresh={() => triggerReload(true)} />}
         >
           {data && (
             <View style={s.kpiRow}>
@@ -267,7 +347,7 @@ export default function HostPaymentSettingsMobileScreen() {
               <Text style={s.muted}>
                 Thêm tài khoản ngân hàng (tự động tạo VietQR động) hoặc tải lên ảnh mã QR của bạn để nhận tiền trực tiếp từ người thuê.
               </Text>
-              <Pressable style={s.primaryBtn} onPress={() => setAddOpen(true)}>
+              <Pressable style={s.primaryBtn} /* hiển thị phụ thuộc nhánh của data?.accounts.length === 0 · cập nhật qua setAddOpen. E04048. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setAddOpen(true)}>
                 <Text style={s.primaryBtnText}>Thêm tài khoản</Text>
               </Pressable>
             </View>
@@ -286,7 +366,7 @@ export default function HostPaymentSettingsMobileScreen() {
                 {acc.accountHolder ? <Text style={s.holderText}>{acc.accountHolder}</Text> : null}
                 {acc.maskedAccountNumber ? <Text style={s.monoText}>{acc.maskedAccountNumber}</Text> : null}
                 {acc.status === 'ACTIVE' && !acc.defaultAccount && (
-                  <Pressable style={s.secondaryBtn} onPress={() => void handleSetDefault(acc.id)}>
+                  <Pressable style={s.secondaryBtn} /* hiển thị phụ thuộc acc.status === 'ACTIVE' && !acc.defaultAccount · xét !token · cập nhật qua setDefaultHostBankAccount. E04049 → H04053. */ onPress={() => void handleSetDefault(acc.id)}>
                     <Text style={s.secondaryBtnText}>Đặt làm mặc định</Text>
                   </Pressable>
                 )}
@@ -296,11 +376,11 @@ export default function HostPaymentSettingsMobileScreen() {
         </ScrollView>
       )}
 
-      <Modal visible={addOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAddOpen(false)}>
+      <Modal visible={addOpen} animationType="slide" presentationStyle="pageSheet" /* cập nhật qua setAddOpen. E04050. Setter cục bộ, xem effect khi giá trị đổi. */ onRequestClose={() => setAddOpen(false)}>
         <SafeAreaView style={s.safe}>
           <View style={s.header}>
             <Text style={s.title}>Thêm tài khoản nhận tiền</Text>
-            <Pressable style={s.backBtn} onPress={() => setAddOpen(false)} accessibilityLabel="Đóng">
+            <Pressable style={s.backBtn} /* cập nhật qua setAddOpen. E04051. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setAddOpen(false)} accessibilityLabel="Đóng">
               <Feather name="x" size={18} color={c.forestInk} />
             </Pressable>
           </View>
@@ -308,13 +388,13 @@ export default function HostPaymentSettingsMobileScreen() {
             <View style={s.methodRow}>
               <Pressable
                 style={[s.methodBtn, !isUploadedQr && s.methodBtnActive]}
-                onPress={() => setSetupMethod('MANUAL_ACCOUNT')}
+                /* cập nhật qua setSetupMethod. E04052. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSetupMethod('MANUAL_ACCOUNT')}
               >
                 <Text style={[s.methodText, !isUploadedQr && s.methodTextActive]}>Nhập tài khoản</Text>
               </Pressable>
               <Pressable
                 style={[s.methodBtn, isUploadedQr && s.methodBtnActive]}
-                onPress={() => setSetupMethod('UPLOADED_QR')}
+                /* cập nhật qua setSetupMethod. E04053. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSetupMethod('UPLOADED_QR')}
               >
                 <Text style={[s.methodText, isUploadedQr && s.methodTextActive]}>Tải ảnh mã QR</Text>
               </Pressable>
@@ -322,7 +402,7 @@ export default function HostPaymentSettingsMobileScreen() {
 
             {isUploadedQr && (
               <View style={s.qrUploadBox}>
-                <Pressable style={s.secondaryBtn} disabled={qrUploading} onPress={() => void handlePickQrImage()}>
+                <Pressable style={s.secondaryBtn} disabled={qrUploading} /* khóa khi qrUploading · hiển thị phụ thuộc isUploadedQr · xét res.canceled || !res.assets[0]?.uri · cập nhật qua setQrUploading, setQrImageId, setQrPreviewUri. E04054 → H04051. */ onPress={() => void handlePickQrImage()}>
                   <Text style={s.secondaryBtnText}>
                     {qrUploading ? 'Đang tải ảnh QR…' : qrPreviewUri ? 'Thay ảnh mã QR' : 'Chọn ảnh mã QR (PNG/JPG/WEBP)'}
                   </Text>
@@ -341,14 +421,14 @@ export default function HostPaymentSettingsMobileScreen() {
               style={s.input}
               placeholder="VCB, MB, Techcombank..."
               value={bankQuery}
-              onChangeText={setBankQuery}
+              /* «VCB, MB, Techcombank...» · cập nhật qua setBankQuery. E04055. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setBankQuery}
             />
             <View style={s.bankList}>
               {filteredBanks.slice(0, 6).map(b => (
                 <Pressable
                   key={b.bin}
                   style={[s.bankItem, selectedBin === b.bin && s.bankItemSelected]}
-                  onPress={() => setSelectedBin(selectedBin === b.bin && isUploadedQr ? '' : b.bin)}
+                  /* cập nhật qua setSelectedBin. E04056. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSelectedBin(selectedBin === b.bin && isUploadedQr ? '' : b.bin)}
                 >
                   <Text style={s.bankItemText}>
                     {b.shortName} ({b.bankCode}) · BIN {b.bin}
@@ -364,7 +444,7 @@ export default function HostPaymentSettingsMobileScreen() {
               style={s.input}
               placeholder="Ví dụ: 001234567890"
               value={accountNumber}
-              onChangeText={t => setAccountNumber(t.replace(/[^A-Za-z0-9]/g, ''))}
+              /* «Ví dụ: …» · cập nhật qua setAccountNumber. E04057. */ onChangeText={t => setAccountNumber(t.replace(/[^A-Za-z0-9]/g, ''))}
             />
 
             <Text style={s.label}>
@@ -374,7 +454,7 @@ export default function HostPaymentSettingsMobileScreen() {
               style={s.input}
               placeholder="NGUYEN VAN A"
               value={accountHolder}
-              onChangeText={t => setAccountHolder(t.toUpperCase())}
+              /* «NGUYEN VAN A» · cập nhật qua setAccountHolder. E04058. */ onChangeText={t => setAccountHolder(t.toUpperCase())}
             />
 
             <Text style={s.label}>Tên gợi nhớ (không bắt buộc)</Text>
@@ -382,10 +462,10 @@ export default function HostPaymentSettingsMobileScreen() {
               style={s.input}
               placeholder="Ví dụ: TK thu tiền nhà Hòa Lạc"
               value={nickname}
-              onChangeText={setNickname}
+              /* «Ví dụ: TK thu tiền nhà Hòa Lạc» · cập nhật qua setNickname. E04059. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setNickname}
             />
 
-            <Pressable style={s.primaryBtn} disabled={saving || qrUploading} onPress={() => void handleCreate()}>
+            <Pressable style={s.primaryBtn} disabled={saving || qrUploading} /* khóa khi saving || qrUploading · xét setupMethod === 'UPLOADED_QR' · cập nhật qua setSaving, setAddOpen, resetForm. E04060 → H04052. */ onPress={() => void handleCreate()}>
               <Text style={s.primaryBtnText}>{saving ? 'Đang lưu…' : 'Lưu tài khoản'}</Text>
             </Pressable>
           </ScrollView>

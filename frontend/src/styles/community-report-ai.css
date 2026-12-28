@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Web React.
+ * Định nghĩa kiểu hiển thị cho cộng đồng · báo cáo · AI với nhóm bộ chọn như «.report-ai-status-row», «.report-ai-status-label».
+ * Được tham chiếu từ «CommunityReportAiPanel.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * community-report-ai.css · F00667 · docs/modules/M08.md.
+ */
 .report-ai-status-row {margin:0 0 12px;min-width:0}
 .report-ai-status-label {display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 9px;border-radius:6px;background:#eef6f4;color:#35605b;font-size:12px;font-weight:500;line-height:1.5;overflow-wrap:anywhere}
 .report-ai-status-label>svg {flex:none}

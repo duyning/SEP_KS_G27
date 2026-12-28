@@ -1,3 +1,11 @@
+/*
+ * Module Xem phòng và lịch hẹn · Mobile Expo.
+ * Màn hình hoặc route cho «index».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «compact-room-skeleton.tsx», «viewing-appointment-card.tsx», «motion.ts», «auth-context.tsx», «use-viewing-appointments.ts».
+ * Điểm đọc đầu tiên gồm «MyViewingAppointmentsScreen», «sections», «handleBack», «handleOpenDetail», «cycleSort».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * index.tsx · F00997 · docs/modules/M11.md. Mở qua /viewings. Kiểm tra layout và phiên theo màn hình.
+ */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -34,14 +42,26 @@ const BOOK_MUTED = '#71857B';
 const BOOK_BORDER = '#DFE7E0';
 const BOOK_BG = '#F7F8F3';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «grouped.upcoming.length > 0», «grouped.history.length > 0», «sort === 'appointment'».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [searchInput]», «useFocusEffect», «useCallback [refresh]».
+ * Điểm gọi chính gồm «useAuth», «useState», «searchInput.trim», «useViewingAppointments», «refresh», «groupAppointments».
+ * Các lời gọi cập nhật gồm «setTimeout», «setAppliedQuery».
+ * Trả về cây giao diện cho React render.
+ */
 export default function MyViewingAppointmentsScreen() {
   const { user, loading: authLoading } = useAuth();
+  /* Trạng thái «status» · trạng thái được cập nhật qua «setStatus». */
   const [status, setStatus] = useState<ViewingStatus | 'ALL'>('ALL');
+  /* Trạng thái «sort» được cập nhật qua «setSort». K04191 · Nơi đặt lại gồm cycleSort. */
   const [sort, setSort] = useState<ViewingSortOption>('newest');
+  /* Trạng thái «searchInput» được cập nhật qua «setSearchInput». */
   const [searchInput, setSearchInput] = useState('');
+  /* Trạng thái «appliedQuery» được cập nhật qua «setAppliedQuery» trong «MyViewingAppointmentsScreen». */
   const [appliedQuery, setAppliedQuery] = useState('');
 
   // Debounce search query cleanly to match website BookingsPage
+  /* Hiệu ứng liên quan đến «setTimeout», «setAppliedQuery», «searchInput.trim» khi phụ thuộc thay đổi, gồm «searchInput». Hàm trả về phụ trách dọn dẹp. K04194 · Có nhánh dọn tài nguyên qua clearTimeout. */
   useEffect(() => {
     const timer = setTimeout(() => {
       setAppliedQuery(searchInput.trim());
@@ -63,6 +83,11 @@ export default function MyViewingAppointmentsScreen() {
     }, [refresh])
   );
 
+  /* Tính lại «sections» khi phụ thuộc thay đổi, gồm «data.items». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «grouped.upcoming.length > 0», «grouped.history.length > 0».
+   * Điểm gọi chính gồm «groupAppointments», «list.push».
+   */
   const sections = useMemo(() => {
     const grouped = groupAppointments(data.items);
     const list: { title: string; key: string; data: ViewingAppointment[] }[] = [];
@@ -79,11 +104,21 @@ export default function MyViewingAppointmentsScreen() {
   const approvedCount = data.summary.counts.APPROVED ?? 0;
   const hasFilters = status !== 'ALL' || Boolean(appliedQuery);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «router.canGoBack()».
+   * Điểm gọi chính gồm «router.canGoBack», «router.back», «router.replace».
+   * H04304 nhận thao tác từ E04574, E04576.
+   */
   const handleBack = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/home');
   };
 
+  /* Giữ tham chiếu hàm «handleOpenDetail» với danh sách phụ thuộc rỗng. */
+  /*
+   * Điểm gọi chính gồm «triggerHaptic», «router.push», «String».
+   * Nhận «item: ViewingAppointment» từ bên gọi.
+   */
   const handleOpenDetail = useCallback((item: ViewingAppointment) => {
     void triggerHaptic('selection');
     router.push({
@@ -92,6 +127,12 @@ export default function MyViewingAppointmentsScreen() {
     });
   }, []);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «prev === 'newest'», «prev === 'appointment'».
+   * Điểm gọi chính gồm «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setSort».
+   * H04306 nhận thao tác từ E04577.
+   */
   const cycleSort = () => {
     void triggerHaptic('selection');
     setSort(prev =>
@@ -106,7 +147,7 @@ export default function MyViewingAppointmentsScreen() {
     return (
       <SafeAreaView style={s.screen} edges={['top', 'bottom', 'left', 'right']}>
         <View style={s.header}>
-          <AnimatedPressable style={s.backBtn} accessibilityLabel="Quay lại" onPress={handleBack}>
+          <AnimatedPressable style={s.backBtn} accessibilityLabel="Quay lại" /* xét router.canGoBack(). E04574 → H04304. */ onPress={handleBack}>
             <Feather name="arrow-left" size={20} color={BOOK_INK} />
           </AnimatedPressable>
           <View style={{ flex: 1 }}>
@@ -124,7 +165,7 @@ export default function MyViewingAppointmentsScreen() {
           </Text>
           <AnimatedPressable
             style={s.primaryBtn}
-            onPress={() => router.push('/login?redirect=%2Fviewings')}
+            /* onPress của AnimatedPressable chuyển tới router.push. E04575. */ onPress={() => router.push('/login?redirect=%2Fviewings')}
           >
             <Text style={s.primaryBtnText}>Đăng nhập ngay</Text>
           </AnimatedPressable>
@@ -141,7 +182,7 @@ export default function MyViewingAppointmentsScreen() {
           style={s.backBtn}
           accessibilityRole="button"
           accessibilityLabel="Quay lại"
-          onPress={handleBack}
+          /* xét router.canGoBack(). E04576 → H04304. */ onPress={handleBack}
         >
           <Feather name="arrow-left" size={20} color={BOOK_INK} />
         </AnimatedPressable>
@@ -153,7 +194,7 @@ export default function MyViewingAppointmentsScreen() {
           scaleTo={0.95}
           style={s.sortPill}
           accessibilityLabel={`Sắp xếp: ${sortLabel}`}
-          onPress={cycleSort}
+          /* xét prev === 'newest' · cập nhật qua setSort. E04577 → H04306. */ onPress={cycleSort}
         >
           <Feather name="sliders" size={13} color={BOOK_TEAL} />
           <Text style={s.sortPillText}>{sortLabel}</Text>
@@ -166,7 +207,7 @@ export default function MyViewingAppointmentsScreen() {
           <AnimatedPressable
             scaleTo={0.98}
             style={[s.statCard, status === 'PENDING' && s.statCardActive]}
-            onPress={() => {
+            /* cập nhật qua setStatus. E04578 → H04970. */ onPress={() => {
               void triggerHaptic('selection');
               setStatus(prev => (prev === 'PENDING' ? 'ALL' : 'PENDING'));
             }}
@@ -179,7 +220,7 @@ export default function MyViewingAppointmentsScreen() {
           <AnimatedPressable
             scaleTo={0.98}
             style={[s.statCard, status === 'APPROVED' && s.statCardActive]}
-            onPress={() => {
+            /* cập nhật qua setStatus. E04579 → H04970. */ onPress={() => {
               void triggerHaptic('selection');
               setStatus(prev => (prev === 'APPROVED' ? 'ALL' : 'APPROVED'));
             }}
@@ -195,7 +236,7 @@ export default function MyViewingAppointmentsScreen() {
           <Feather name="search" size={16} color={BOOK_MUTED} />
           <TextInput
             value={searchInput}
-            onChangeText={setSearchInput}
+            /* «Tìm theo tên nhà trọ, loại phòng...» · cập nhật qua setSearchInput. E04580. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setSearchInput}
             placeholder="Tìm theo tên nhà trọ, loại phòng..."
             placeholderTextColor={c.placeholder}
             maxLength={100}
@@ -206,7 +247,7 @@ export default function MyViewingAppointmentsScreen() {
             <AnimatedPressable
               style={s.clearBtn}
               accessibilityLabel="Xóa từ khóa tìm kiếm"
-              onPress={() => setSearchInput('')}
+              /* hiển thị phụ thuộc searchInput.length > 0 · cập nhật qua setSearchInput. E04581. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSearchInput('')}
             >
               <Feather name="x" size={15} color={BOOK_MUTED} />
             </AnimatedPressable>
@@ -232,7 +273,7 @@ export default function MyViewingAppointmentsScreen() {
                 style={[s.chip, active && s.chipActive]}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
-                onPress={() => {
+                /* cập nhật qua setStatus. E04582 → H04970. */ onPress={() => {
                   void triggerHaptic('selection');
                   setStatus(chip.id);
                 }}
@@ -266,7 +307,7 @@ export default function MyViewingAppointmentsScreen() {
           </View>
           <Text style={s.emptyTitle}>Không thể tải lịch xem phòng</Text>
           <Text style={s.emptySub}>{data.error}</Text>
-          <AnimatedPressable style={s.primaryBtn} onPress={data.retry}>
+          <AnimatedPressable style={s.primaryBtn} /* hiển thị phụ thuộc nhánh của data.error && data.items.length === 0. E04583. */ onPress={data.retry}>
             <Text style={s.primaryBtnText}>Thử lại</Text>
           </AnimatedPressable>
         </View>
@@ -281,13 +322,13 @@ export default function MyViewingAppointmentsScreen() {
           refreshControl={
             <RefreshControl
               refreshing={data.refreshing}
-              onRefresh={data.refresh}
+              /* hiển thị phụ thuộc nhánh của data.error && data.items.length === 0. E04586. */ onRefresh={data.refresh}
               tintColor={BOOK_TEAL}
               colors={[BOOK_TEAL]}
             />
           }
-          onEndReached={data.loadMore}
-          onEndReachedThreshold={0.35}
+          /* hiển thị phụ thuộc nhánh của data.error && data.items.length === 0. E04584. */ onEndReached={data.loadMore}
+          /* hiển thị phụ thuộc nhánh của data.error && data.items.length === 0. E04585. */ onEndReachedThreshold={0.35}
           renderSectionHeader={({ section }) => (
             <Text style={s.sectionHeader}>{section.title}</Text>
           )}
@@ -296,7 +337,7 @@ export default function MyViewingAppointmentsScreen() {
               item={item}
               coverImage={data.coverImages[item.roomTypeId]}
               roomMeta={data.rooms[item.roomTypeId]}
-              onPress={handleOpenDetail}
+              /* hiển thị phụ thuộc nhánh của data.error && data.items.length === 0. E04587 → H04305. */ onPress={handleOpenDetail}
             />
           )}
           ListEmptyComponent={
@@ -315,7 +356,7 @@ export default function MyViewingAppointmentsScreen() {
               {hasFilters ? (
                 <AnimatedPressable
                   style={s.secondaryBtn}
-                  onPress={() => {
+                  /* hiển thị phụ thuộc nhánh của hasFilters · cập nhật qua setStatus, setSearchInput, setAppliedQuery. E04588. */ onPress={() => {
                     setStatus('ALL');
                     setSearchInput('');
                     setAppliedQuery('');
@@ -326,7 +367,7 @@ export default function MyViewingAppointmentsScreen() {
               ) : (
                 <AnimatedPressable
                   style={s.primaryBtn}
-                  onPress={() => router.replace('/explore')}
+                  /* hiển thị phụ thuộc nhánh của hasFilters. E04589. */ onPress={() => router.replace('/explore')}
                 >
                   <Feather name="search" size={16} color="#FFFFFF" />
                   <Text style={s.primaryBtnText}>Khám phá phòng trọ</Text>
@@ -340,7 +381,7 @@ export default function MyViewingAppointmentsScreen() {
             ) : data.moreError ? (
               <View style={s.footerRetry}>
                 <Text style={s.footerRetryText}>{data.moreError}</Text>
-                <AnimatedPressable onPress={data.loadMore}>
+                <AnimatedPressable /* hiển thị phụ thuộc nhánh của data.moreError. E04590. */ onPress={data.loadMore}>
                   <Text style={s.retryLink}>Tải thêm</Text>
                 </AnimatedPressable>
               </View>

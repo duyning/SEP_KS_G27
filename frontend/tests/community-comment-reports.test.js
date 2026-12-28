@@ -1,8 +1,15 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng · bình luận qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «community-comment-reports.js».
+ * Điểm đọc đầu tiên gồm «getItem».
+ * community-comment-reports.test.js · F00829 · docs/modules/M08.md.
+ */
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import {commentReportsApi,openPostCommentReview,commentReportReviewUrl} from '../src/services/community-comment-reports.js';
 const original={fetch:globalThis.fetch,sessionStorage:globalThis.sessionStorage,localStorage:globalThis.localStorage};
-globalThis.sessionStorage={getItem:()=> 'member-token'};globalThis.localStorage={getItem:()=>null};
+globalThis.sessionStorage={/* Đọc hoặc tra cứu «getItem» trong phạm vi cộng đồng · bình luận. */ getItem:()=> 'member-token'};globalThis.localStorage={/* Đọc hoặc tra cứu «getItem» trong phạm vi cộng đồng · bình luận. */ getItem:()=>null};
 after(()=>Object.assign(globalThis,original));
 test('switching reported comments keeps navigation state but clears the previous comment reason and focus',()=>{
   const params=new URLSearchParams('post=166&id=5&status=OPEN&reportedPage=2&reason=SPAM&comment=8&root=4&commentPage=1');

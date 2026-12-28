@@ -1,3 +1,12 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Web React.
+ * Cung cấp thành phần giao diện xử lý hợp đồng.
+ * Phụ thuộc nội bộ gồm «RentalContractPreview.jsx», «VndMoneyInput.jsx», «MotionUI.jsx», «rental-contract-scan.js», «rental-contracts.js».
+ * Được tham chiếu từ «RoomStatusModal.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «rotateImageFile», «ExternalContractWizard», «utilities», «digitizedModel», «invalidateCompiledPdf», «ensureCompiledPdf», «downloadCompiledPdf».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * ExternalContractWizard.jsx · F00173 · docs/modules/M03.md. Các thao tác có thể đi qua A00295, A00306, A00305, A00302.
+ */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { useMotionTokens, useShouldReduceMotion } from '@animate-ui/react/utils/motion';
@@ -79,6 +88,15 @@ const STEPS = [
   { id: 4, label: 'Lưu trữ hợp đồng' },
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!file || !['image/jpeg', 'image/png'].includes(file.type)», «!blob».
+ * Nhận «file» · tệp từ bên gọi.
+ * Điểm gọi chính gồm «includes», «URL.createObjectURL», «document.createElement», «canvas.getContext», «ctx.translate», «ctx.rotate».
+ * Xử lý lỗi qua «catch».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * Điểm gọi trong mã gồm «handleRotateFile».
+ * H00488 được tham chiếu từ handleRotateFile.
+ */
 async function rotateImageFile(file) {
   if (!file || !['image/jpeg', 'image/png'].includes(file.type)) return file;
   const url = URL.createObjectURL(file);
@@ -106,6 +124,14 @@ async function rotateImageFile(file) {
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!controller.signal.aborted && identity», «!controller.signal.aborted && hint», «biểu thức tại chỗ».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []», «useEffect [compiledPdf]», «useEffect [room.roomId]».
+ * Điểm gọi chính gồm «useId», «useShouldReduceMotion», «useMotionTokens», «useState», «newExternalContract», «useRef».
+ * Các lời gọi cập nhật gồm «setDraft», «setHandoverHint», «setFilePreviews», «setActivePreviewIdx».
+ * Trả về cây giao diện cho React render.
+ */
 export default function ExternalContractWizard({
   room,
   property,
@@ -122,64 +148,107 @@ export default function ExternalContractWizard({
   const reduce = useShouldReduceMotion();
   const { transition } = useMotionTokens();
 
+  /* Trạng thái «step» được cập nhật qua «setStep». K00281 · Nơi đặt lại gồm runVlmScan, goFromStep1, skipVlmToVerify. */
   const [step, setStep] = useState(1);
+  /* Trạng thái «files» · các tệp được cập nhật qua «setFiles». K00282 · Nơi đặt lại gồm handleAddFiles, handleMoveFile, handleRemoveFile. */
   const [files, setFiles] = useState([]);
+  /* Trạng thái «filePreviews» được cập nhật qua «setFilePreviews» trong «ExternalContractWizard». */
   const [filePreviews, setFilePreviews] = useState([]);
+  /* Trạng thái «queueError» được cập nhật qua «setQueueError». K00284 · Nơi đặt lại gồm handleAddFiles, handleMoveFile, handleRemoveFile. */
   const [queueError, setQueueError] = useState('');
+  /* Trạng thái «dragging» được cập nhật qua «setDragging». */
   const [dragging, setDragging] = useState(false);
 
   // Compiled PDF state (created on backend via PDFBox from all uploaded pages)
+  /* Trạng thái «compiledPdf» được cập nhật qua «setCompiledPdf». K00286 · Nơi đặt lại gồm invalidateCompiledPdf, ensureCompiledPdf. */
   const [compiledPdf, setCompiledPdf] = useState(null); // { url, size, fileName }
+  /* Trạng thái «compilingPdf» được cập nhật qua «setCompilingPdf». K00287 · Nơi đặt lại gồm ensureCompiledPdf. */
   const [compilingPdf, setCompilingPdf] = useState(false);
+  /* Trạng thái «pdfError» được cập nhật qua «setPdfError». K00288 · Nơi đặt lại gồm invalidateCompiledPdf, ensureCompiledPdf. */
   const [pdfError, setPdfError] = useState('');
 
   // Step 2: VLM scan state
+  /* Trạng thái «consent» được cập nhật qua «setConsent». */
   const [consent, setConsent] = useState(false);
+  /* Trạng thái «scanProgress» được cập nhật qua «setScanProgress». K00290 · Nơi đặt lại gồm runVlmScan, onProgress. */
   const [scanProgress, setScanProgress] = useState(null);
+  /* Trạng thái «scanError» được cập nhật qua «setScanError». K00291 · Nơi đặt lại gồm runVlmScan. */
   const [scanError, setScanError] = useState('');
+  /* Trạng thái «scannedPages» được cập nhật qua «setScannedPages». K00292 · Nơi đặt lại gồm handleAddFiles, runVlmScan, rescanSinglePage. */
   const [scannedPages, setScannedPages] = useState([]);
+  /* Trạng thái «vlmDone» được cập nhật qua «setVlmDone». K00293 · Nơi đặt lại gồm handleAddFiles, handleMoveFile, handleRemoveFile. */
   const [vlmDone, setVlmDone] = useState(false);
+  /* Trạng thái «vlmEngine» được cập nhật qua «setVlmEngine». K00294 · Nơi đặt lại gồm handleAddFiles, applyVlmResult. */
   const [vlmEngine, setVlmEngine] = useState('');
+  /* Trạng thái «lowConfidenceFields» được cập nhật qua «setLowConfidenceFields». K00295 · Nơi đặt lại gồm updateField, applyVlmResult. */
   const [lowConfidenceFields, setLowConfidenceFields] = useState([]);
+  /* Trạng thái «ocrWarnings» được cập nhật qua «setOcrWarnings». K00296 · Nơi đặt lại gồm applyVlmResult, runVlmScan, skipVlmToVerify. */
   const [ocrWarnings, setOcrWarnings] = useState([]);
+  /* Trạng thái «rescanningPageId» được cập nhật qua «setRescanningPageId». K00297 · Nơi đặt lại gồm rescanSinglePage. */
   const [rescanningPageId, setRescanningPageId] = useState(null);
 
   // Step 3: Left (Old NestHub Contract Form) + Right (Digitized Online-Style Archive Contract / Source Docs)
+  /* Trạng thái «draft» được cập nhật qua «setDraft» trong «ExternalContractWizard». K00298 · Nơi đặt lại gồm updateField, applyVlmResult. */
   const [draft, setDraft] = useState(() => newExternalContract(room, user, roomType, initialTenancy));
+  /* Trạng thái «manuallyEdited» được cập nhật qua «setManuallyEdited». K00299 · Nơi đặt lại gồm updateField. */
   const [manuallyEdited, setManuallyEdited] = useState(() => new Set());
+  /* Trạng thái «vlmExtractedElec» được cập nhật qua «setVlmExtractedElec». K00300 · Nơi đặt lại gồm applyVlmResult. */
   const [vlmExtractedElec, setVlmExtractedElec] = useState(false);
+  /* Trạng thái «vlmExtractedWater» được cập nhật qua «setVlmExtractedWater». K00301 · Nơi đặt lại gồm applyVlmResult. */
   const [vlmExtractedWater, setVlmExtractedWater] = useState(false);
+  /* Trạng thái «handoverHint» được cập nhật qua «setHandoverHint» trong «ExternalContractWizard». */
   const [handoverHint, setHandoverHint] = useState(null);
+  /* Trạng thái «fieldErrors» được cập nhật qua «setFieldErrors». K00303 · Nơi đặt lại gồm updateField, runVlmScan, goFromStep3. */
   const [fieldErrors, setFieldErrors] = useState({});
+  /* Trạng thái «landlordExpanded» được cập nhật qua «setLandlordExpanded». */
   const [landlordExpanded, setLandlordExpanded] = useState(false);
+  /* Trạng thái «tenantExtraOpen» được cập nhật qua «setTenantExtraOpen». K00305 · Nơi đặt lại gồm applyVlmResult. */
   const [tenantExtraOpen, setTenantExtraOpen] = useState(false);
+  /* Trạng thái «rightTab» được cập nhật qua «setRightTab». K00306 · Nơi đặt lại gồm runVlmScan, skipVlmToVerify. */
   const [rightTab, setRightTab] = useState('contract'); // 'contract' | 'source'
+  /* Trạng thái «sourceViewMode» được cập nhật qua «setSourceViewMode». */
   const [sourceViewMode, setSourceViewMode] = useState('pages'); // 'pages' | 'pdf'
+  /* Trạng thái «fullArchivePreview» được cập nhật qua «setFullArchivePreview». K00308 · Nơi đặt lại gồm goFromStep3. */
   const [fullArchivePreview, setFullArchivePreview] = useState(false);
+  /* Trạng thái «activePreviewIdx» được cập nhật qua «setActivePreviewIdx» trong «ExternalContractWizard». */
   const [activePreviewIdx, setActivePreviewIdx] = useState(0);
+  /* Trạng thái «zoom» được cập nhật qua «setZoom». */
   const [zoom, setZoom] = useState(100);
+  /* Trạng thái «viewRotation» được cập nhật qua «setViewRotation». */
   const [viewRotation, setViewRotation] = useState(0);
+  /* Trạng thái «showRawOcr» được cập nhật qua «setShowRawOcr». */
   const [showRawOcr, setShowRawOcr] = useState(false);
+  /* Trạng thái «mobilePane» được cập nhật qua «setMobilePane». K00313 · Nơi đặt lại gồm goFromStep3. */
   const [mobilePane, setMobilePane] = useState('form'); // 'form' | 'preview'
 
   // Step 4: Submit state
+  /* Trạng thái «busy» được cập nhật qua «setBusy». K00314 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm handleFinalSubmit. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «submitError» được cập nhật qua «setSubmitError». K00315 · Nơi đặt lại gồm updateField, runVlmScan, rescanSinglePage. */
   const [submitError, setSubmitError] = useState('');
 
+  /* Giữ «fileInputRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const fileInputRef = useRef(null);
+  /* Giữ «cameraInputRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const cameraInputRef = useRef(null);
+  /* Giữ «replaceInputRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const replaceInputRef = useRef(null);
+  /* Giữ «replaceTargetIdx» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const replaceTargetIdx = useRef(-1);
+  /* Giữ «scrollBodyRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const scrollBodyRef = useRef(null);
+  /* Giữ «abortRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const abortRef = useRef(null);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  /* Hiệu ứng liên quan đến «URL.revokeObjectURL» khi phụ thuộc thay đổi, gồm «compiledPdf». */
   useEffect(() => () => {
     if (compiledPdf?.url) URL.revokeObjectURL(compiledPdf.url);
   }, [compiledPdf]);
 
   // Load landlord identity automatically if approved
+  /* Hiệu ứng liên quan đến «catch», «then», «rentalContractsApi.landlordIdentity» khi phụ thuộc thay đổi, gồm «room.roomId». Hàm trả về phụ trách dọn dẹp. K00324 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     const controller = new AbortController();
     rentalContractsApi.landlordIdentity(room.roomId, controller.signal)
@@ -217,6 +286,7 @@ export default function ExternalContractWizard({
   }, [room.roomId]);
 
   // Build object URLs for local image previews cleanly without leaking memory
+  /* Hiệu ứng liên quan đến «files.map», «file.type.startsWith», «URL.createObjectURL» khi phụ thuộc thay đổi, gồm «files». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     const entries = files.map((file, idx) => ({
       idx,
@@ -231,8 +301,12 @@ export default function ExternalContractWizard({
     };
   }, [files]);
 
+  /* Tính lại «utilities» khi phụ thuộc thay đổi, gồm «roomType». */
+  /* Điểm gọi chính gồm «extractRoomUtilities». */
   const utilities = useMemo(() => extractRoomUtilities(roomType), [roomType]);
 
+  /* Tính lại «digitizedModel» khi phụ thuộc thay đổi, gồm «draft», «property.name», «property.address», «room.roomNumber», «utilities». */
+  /* Điểm gọi chính gồm «buildContractModel». */
   const digitizedModel = useMemo(
     () =>
       buildContractModel({
@@ -251,6 +325,12 @@ export default function ExternalContractWizard({
     [draft, property?.name, property?.address, room?.roomNumber, utilities]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «prev?.url».
+   * Điểm gọi chính gồm «URL.revokeObjectURL».
+   * Các lời gọi cập nhật gồm «setCompiledPdf», «setPdfError».
+   * H00492 được tham chiếu từ handleAddFiles, handleMoveFile.
+   */
   const invalidateCompiledPdf = () => {
     setCompiledPdf(prev => {
       if (prev?.url) URL.revokeObjectURL(prev.url);
@@ -259,6 +339,16 @@ export default function ExternalContractWizard({
     setPdfError('');
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!files.length», «compiledPdf», «signal?.aborted».
+   * Nhận «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «rentalContractsApi.compilePdf», «replace», «String», «URL.createObjectURL», «URL.revokeObjectURL».
+   * Các lời gọi cập nhật gồm «setCompilingPdf», «setPdfError», «setCompiledPdf».
+   * Xử lý lỗi qua «err».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * Điểm gọi trong mã gồm «runVlmScan», «skipVlmToVerify».
+   * H00493 nhận thao tác từ E00265, E00266, E00277.
+   */
   const ensureCompiledPdf = async signal => {
     if (!files.length) return null;
     if (compiledPdf) return compiledPdf;
@@ -285,6 +375,11 @@ export default function ExternalContractWizard({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!compiledPdf?.url».
+   * Điểm gọi chính gồm «document.createElement», «document.body.appendChild», «a.click», «a.remove».
+   * H00494 nhận thao tác từ E00263, E00276.
+   */
   const downloadCompiledPdf = () => {
     if (!compiledPdf?.url) return;
     const a = document.createElement('a');
@@ -295,6 +390,11 @@ export default function ExternalContractWizard({
     a.remove();
   };
 
+  /* Tính lại «viewerPages» khi phụ thuộc thay đổi, gồm «scannedPages», «filePreviews». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «scannedPages.length > 0».
+   * Điểm gọi chính gồm «scannedPages.map», «filePreviews.map».
+   */
   const viewerPages = useMemo(() => {
     if (scannedPages.length > 0) {
       return scannedPages.map(p => ({
@@ -322,12 +422,15 @@ export default function ExternalContractWizard({
     }));
   }, [scannedPages, filePreviews]);
 
+  /* Hiệu ứng liên quan đến «setActivePreviewIdx» khi phụ thuộc thay đổi, gồm «viewerPages.length», «activePreviewIdx». */
   useEffect(() => {
     if (activePreviewIdx >= viewerPages.length && viewerPages.length > 0) {
       setActivePreviewIdx(0);
     }
   }, [viewerPages.length, activePreviewIdx]);
 
+  /* Tính lại «totalBytes» khi phụ thuộc thay đổi, gồm «files». */
+  /* Điểm gọi chính gồm «files.reduce». */
   const totalBytes = useMemo(() => files.reduce((sum, f) => sum + f.size, 0), [files]);
   const working = busy || Boolean(scanProgress) || Boolean(rescanningPageId);
   const isFutureStart = Boolean(draft.startDate && draft.startDate > contractToday());
@@ -350,12 +453,24 @@ export default function ExternalContractWizard({
   );
   const showTenantExtra = tenantExtraOpen || tenantHasExtraErrors;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «scrollBodyRef.current».
+   * Điểm gọi chính gồm «requestAnimationFrame».
+   * Điểm gọi trong mã gồm «runVlmScan», «goFromStep1», «skipVlmToVerify».
+   * H00497 nhận thao tác từ E00233, E00280.
+   */
   const scrollToTop = () => {
     requestAnimationFrame(() => {
       if (scrollBodyRef.current) scrollBodyRef.current.scrollTop = 0;
     });
   };
 
+  /*
+   * Điểm gọi chính gồm «next.add», «prev.filter».
+   * Nhận «key», «value» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setDraft», «setManuallyEdited», «setFieldErrors», «setLowConfidenceFields», «setSubmitError».
+   * H00498 nhận thao tác từ E00226, E00227, E00256.
+   */
   const updateField = (key, value) => {
     setDraft(prev => ({ ...prev, [key]: value }));
     setManuallyEdited(prev => {
@@ -368,6 +483,13 @@ export default function ExternalContractWizard({
     setSubmitError('');
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!list.length», «!error».
+   * Nhận «incoming» từ bên gọi.
+   * Điểm gọi chính gồm «mergeFileQueue».
+   * Các lời gọi cập nhật gồm «setQueueError», «setFiles», «setVlmDone», «setVlmEngine», «setScannedPages», «invalidateCompiledPdf».
+   * H00499 nhận thao tác từ E00236, E00237, E00238.
+   */
   const handleAddFiles = incoming => {
     const list = Array.from(incoming || []);
     if (!list.length) return;
@@ -382,6 +504,12 @@ export default function ExternalContractWizard({
     }
   };
 
+  /*
+   * Điểm gọi chính gồm «moveFileInQueue».
+   * Nhận «idx», «delta» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setQueueError», «setFiles», «setVlmDone», «invalidateCompiledPdf».
+   * H00500 nhận thao tác từ E00242, E00243.
+   */
   const handleMoveFile = (idx, delta) => {
     setQueueError('');
     setFiles(prev => moveFileInQueue(prev, idx, delta));
@@ -389,6 +517,12 @@ export default function ExternalContractWizard({
     invalidateCompiledPdf();
   };
 
+  /*
+   * Điểm gọi chính gồm «removeFileFromQueue».
+   * Nhận «idx» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setQueueError», «setFiles», «setVlmDone», «invalidateCompiledPdf».
+   * H00501 nhận thao tác từ E00246.
+   */
   const handleRemoveFile = idx => {
     setQueueError('');
     setFiles(prev => removeFileFromQueue(prev, idx));
@@ -396,6 +530,13 @@ export default function ExternalContractWizard({
     invalidateCompiledPdf();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!target || !target.type.startsWith('image/')», «i === idx».
+   * Nhận «idx» từ bên gọi.
+   * Điểm gọi chính gồm «target.type.startsWith», «rotateImageFile», «prev.map».
+   * Các lời gọi cập nhật gồm «setFiles», «setVlmDone», «invalidateCompiledPdf».
+   * H00502 nhận thao tác từ E00244.
+   */
   const handleRotateFile = async idx => {
     const target = files[idx];
     if (!target || !target.type.startsWith('image/')) return;
@@ -405,6 +546,13 @@ export default function ExternalContractWizard({
     invalidateCompiledPdf();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!replacement || idx < 0 || idx >= files.length», «i === idx», «err».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «files.map», «validateScanQueue».
+   * Các lời gọi cập nhật gồm «setQueueError», «setFiles», «setVlmDone», «invalidateCompiledPdf».
+   * H00503 nhận thao tác từ E00239.
+   */
   const handleReplaceFile = event => {
     const replacement = event.target.files?.[0];
     event.target.value = '';
@@ -423,6 +571,14 @@ export default function ExternalContractWizard({
     invalidateCompiledPdf();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «typeof vlmRes?.terms === 'string'», «typeof vlmRes?.rawTranscript === 'string'», «typeof v === 'string' && v.trim() && !manuallyEdited.has(k)».
+   * Nhận «vlmRes», «pages» từ bên gọi.
+   * Điểm gọi chính gồm «vlmRes.terms.trim», «v.trim», «manuallyEdited.has», «trim», «String», «pages.filter».
+   * Các lời gọi cập nhật gồm «setDraft», «setTenantExtraOpen», «setVlmExtractedElec», «setVlmExtractedWater», «setVlmEngine», «setLowConfidenceFields».
+   * Điểm gọi trong mã gồm «runVlmScan», «rescanSinglePage».
+   * H00504 được tham chiếu từ runVlmScan, rescanSinglePage.
+   */
   const applyVlmResult = (vlmRes, pages) => {
     const extractedFields = vlmRes?.fields || {};
     const extractedTerms = typeof vlmRes?.terms === 'string' ? vlmRes.terms.trim() : '';
@@ -472,6 +628,13 @@ export default function ExternalContractWizard({
     setOcrWarnings(warnings);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «working», «queueErr», «!consent».
+   * Điểm gọi chính gồm «validateScanQueue», «ensureCompiledPdf», «finally», «rentalContractsApi.scanVlm», «clearTimeout», «vlmRes.pages.map».
+   * Các lời gọi cập nhật gồm «setQueueError», «setStep», «setScanError», «setOcrWarnings», «setFieldErrors», «setSubmitError».
+   * Xử lý lỗi qua «error», «throw», «Error».
+   * H00505 nhận thao tác từ E00248, E00251.
+   */
   const runVlmScan = async () => {
     if (working) return;
     const queueErr = validateScanQueue(files);
@@ -526,6 +689,11 @@ export default function ExternalContractWizard({
         pages = await scanExternalContractPages(room.roomId, files, {
           signal: controller.signal,
           provider: scanProvider,
+          /*
+           * Xử lý thao tác «onProgress» trong phạm vi hợp đồng.
+           * Nhận «current», «total» từ bên gọi.
+           * Các lời gọi cập nhật gồm «setScanProgress».
+           */
           onProgress: (current, total) => {
             setScanProgress({
               current,
@@ -587,6 +755,14 @@ export default function ExternalContractWizard({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!targetPage || working», «!sourceFile», «controller.signal.aborted».
+   * Nhận «targetPage» từ bên gọi.
+   * Điểm gọi chính gồm «rentalContractsApi.scanPage», «replaceSinglePage», «buildFullTranscript», «rentalContractsApi.extractExternalFields», «applyVlmResult», «prev.map».
+   * Các lời gọi cập nhật gồm «setRescanningPageId», «setSubmitError», «setScannedPages».
+   * Xử lý lỗi qua «catch», «err».
+   * H00507 nhận thao tác từ E00274.
+   */
   const rescanSinglePage = async targetPage => {
     if (!targetPage || working) return;
     const sourceFile = files[targetPage.fileIndex];
@@ -644,6 +820,12 @@ export default function ExternalContractWizard({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «err».
+   * Điểm gọi chính gồm «validateScanQueue», «scrollToTop».
+   * Các lời gọi cập nhật gồm «setQueueError», «setStep».
+   * H00508 nhận thao tác từ E00281.
+   */
   const goFromStep1 = () => {
     const err = validateScanQueue(files);
     if (err) {
@@ -655,6 +837,12 @@ export default function ExternalContractWizard({
     scrollToTop();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «controller.signal.aborted».
+   * Điểm gọi chính gồm «ensureCompiledPdf», «scrollToTop».
+   * Các lời gọi cập nhật gồm «setOcrWarnings», «setRightTab», «setStep».
+   * H00509 nhận thao tác từ E00249, E00282.
+   */
   const skipVlmToVerify = async () => {
     const controller = new AbortController();
     abortRef.current = controller;
@@ -666,6 +854,12 @@ export default function ExternalContractWizard({
     scrollToTop();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «Object.keys(allErrors).length > 0».
+   * Điểm gọi chính gồm «validateExternalContract», «scrollToTop».
+   * Các lời gọi cập nhật gồm «setFieldErrors», «setSubmitError», «setMobilePane», «setFullArchivePreview», «setStep».
+   * H00510 nhận thao tác từ E00233, E00283.
+   */
   const goFromStep3 = () => {
     const allErrors = validateExternalContract({ ...draft, confirmedExternalSigned: true }, files);
     setFieldErrors(allErrors);
@@ -680,7 +874,16 @@ export default function ExternalContractWizard({
     scrollToTop();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «working», «Object.keys(allErrors).length > 0», «allErrors.files».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «event.preventDefault», «validateExternalContract», «some», «rentalContractsApi.uploadExternalContract», «externalContractPayload», «onSaved».
+   * Các lời gọi cập nhật gồm «setFieldErrors», «setQueueError», «setStep», «setSubmitError», «setBusy».
+   * Xử lý lỗi qua «err».
+   * H00511 nhận thao tác từ E00230.
+   */
   const handleFinalSubmit = async event => {
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     event.preventDefault();
     if (working) return;
     const allErrors = validateExternalContract(draft, files);
@@ -722,8 +925,22 @@ export default function ExternalContractWizard({
   };
 
   const activePage = viewerPages[activePreviewIdx] || null;
+  /*
+   * Điểm gọi chính gồm «lowConfidenceFields.includes».
+   * Nhận «key» từ bên gọi.
+   * Điểm gọi trong mã gồm «renderInput».
+   * H00512 được tham chiếu từ renderInput.
+   */
   const isLowConf = key => lowConfidenceFields.includes(key);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «full», «flagged», «money».
+   * Nhận «key», «label», «giá trị theo khai báo» từ bên gọi.
+   * Điểm gọi chính gồm «isLowConf», «Boolean».
+   * Trả về cây giao diện cho React render.
+   * Điểm gọi trong mã gồm «ExternalContractWizard».
+   * H00513 được tham chiếu từ ExternalContractWizard.
+   */
   const renderInput = (
     key,
     label,
@@ -742,7 +959,7 @@ export default function ExternalContractWizard({
           <VndMoneyInput
             id={id}
             value={draft[key]}
-            onChange={e => updateField(key, e.target.value)}
+            /* «placeholder» · hiển thị phụ thuộc nhánh của money · cập nhật qua setDraft, setManuallyEdited, setFieldErrors. E00226 → H00498. */ onChange={e => updateField(key, e.target.value)}
             maxLength={13}
             placeholder={placeholder}
             aria-required={required}
@@ -754,7 +971,7 @@ export default function ExternalContractWizard({
             id={id}
             type={type}
             value={draft[key] || ''}
-            onChange={e => updateField(key, e.target.value)}
+            /* «placeholder» · hiển thị phụ thuộc nhánh của money · cập nhật qua setDraft, setManuallyEdited, setFieldErrors. E00227 → H00498. */ onChange={e => updateField(key, e.target.value)}
             placeholder={placeholder}
             maxLength={maxLength}
             inputMode={inputMode}
@@ -774,15 +991,16 @@ export default function ExternalContractWizard({
     <MotionDialog
       className="portal-modal hr-editor hm-status-modal rc-status-modal rc-wizard-modal rsc-ext-modal"
       aria-labelledby={titleId}
-      onCancel={e => {
+      /* onCancel của MotionDialog chuyển tới e.preventDefault, onClose. E00228. Tra nơi truyền E00794, E02930. */ onCancel={e => {
+        /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
         e.preventDefault();
         if (!working) onClose();
       }}
-      onClick={e => {
+      /* onClick của MotionDialog chuyển tới onClose. E00229. Tra nơi truyền E00794, E02930. */ onClick={e => {
         if (e.target === e.currentTarget && !working) onClose();
       }}
     >
-      <form onSubmit={handleFinalSubmit} noValidate aria-busy={working} className="rc-wizard-form">
+      <form /* xét working · có thể gọi POST /api/host/rental-contracts/rooms/{}/external · cập nhật qua setFieldErrors, setQueueError, setStep. E00230 → H00511. Tra nơi truyền E00795, E02932. Đích có thể có A00295. */ onSubmit={handleFinalSubmit} noValidate aria-busy={working} className="rc-wizard-form">
         {/* HEADER */}
         <header className="rc-wizard-header">
           <div className="rc-wizard-header-top">
@@ -803,7 +1021,7 @@ export default function ExternalContractWizard({
                     type="button"
                     className="rc-exit-contract-link"
                     disabled={working}
-                    onClick={onBackToMethod}
+                    /* «Đổi hình thức hợp đồng» · khóa khi working · hiển thị phụ thuộc onBackToMethod. E00231. Tra nơi truyền E00793. */ onClick={onBackToMethod}
                   >
                     Đổi hình thức hợp đồng
                   </button>
@@ -816,7 +1034,7 @@ export default function ExternalContractWizard({
               aria-label="Đóng"
               title="Đóng"
               disabled={working}
-              onClick={onClose}
+              /* «Đóng» · khóa khi working. E00232. Tra nơi truyền E00794, E02930. */ onClick={onClose}
             >
               <X size={20} />
             </MotionButton>
@@ -835,7 +1053,7 @@ export default function ExternalContractWizard({
                     className={`rc-step-btn ${active ? 'is-active' : ''} ${done ? 'is-complete' : ''}`}
                     aria-current={active ? 'step' : undefined}
                     disabled={disabled}
-                    onClick={() => {
+                    /* khóa khi disabled · xét scrollBodyRef.current · cập nhật qua setFullArchivePreview, setStep, setFieldErrors. E00233 → H00510, H00497. */ onClick={() => {
                       if (item.id === 4) { goFromStep3(); return; }
                       setFullArchivePreview(false);
                       setStep(item.id);
@@ -867,9 +1085,10 @@ export default function ExternalContractWizard({
               >
                 <div
                   className={`rc-dropzone rsc-dropzone ${dragging ? 'is-dragging' : ''}`}
-                  onDragOver={e => { e.preventDefault(); if (!working) setDragging(true); }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={e => {
+                  /* hiển thị phụ thuộc step === 1 · cập nhật qua setDragging. E00234. */ onDragOver={e => { e.preventDefault(); if (!working) setDragging(true); }}
+                  /* hiển thị phụ thuộc step === 1 · cập nhật qua setDragging. E00235. Setter cục bộ, xem effect khi giá trị đổi. */ onDragLeave={() => setDragging(false)}
+                  /* hiển thị phụ thuộc step === 1 · xét !list.length · cập nhật qua setDragging, setQueueError, setFiles. E00236 → H00499. */ onDrop={e => {
+                    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
                     e.preventDefault();
                     setDragging(false);
                     if (!working) handleAddFiles(e.dataTransfer?.files);
@@ -889,7 +1108,7 @@ export default function ExternalContractWizard({
                     className="rm-sr-only"
                     accept="image/jpeg,image/png,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                     disabled={working}
-                    onChange={e => { handleAddFiles(e.target.files); e.target.value = ''; }}
+                    /* khóa khi working · hiển thị phụ thuộc step === 1 · xét !list.length · cập nhật qua setQueueError, setFiles, setVlmDone. E00237 → H00499. */ onChange={e => { handleAddFiles(e.target.files); e.target.value = ''; }}
                   />
                   <input
                     ref={cameraInputRef}
@@ -898,7 +1117,7 @@ export default function ExternalContractWizard({
                     capture="environment"
                     className="rm-sr-only"
                     disabled={working}
-                    onChange={e => { handleAddFiles(e.target.files); e.target.value = ''; }}
+                    /* khóa khi working · hiển thị phụ thuộc step === 1 · xét !list.length · cập nhật qua setQueueError, setFiles, setVlmDone. E00238 → H00499. */ onChange={e => { handleAddFiles(e.target.files); e.target.value = ''; }}
                   />
                   <input
                     ref={replaceInputRef}
@@ -906,14 +1125,14 @@ export default function ExternalContractWizard({
                     accept="image/jpeg,image/png,application/pdf"
                     className="rm-sr-only"
                     disabled={working}
-                    onChange={handleReplaceFile}
+                    /* khóa khi working · hiển thị phụ thuộc step === 1 · xét !replacement || idx < 0 || idx >= files.length · cập nhật qua setQueueError, setFiles, setVlmDone. E00239 → H00503. */ onChange={handleReplaceFile}
                   />
                   <div className="rsc-upload-btn-row">
-                    <MotionButton type="button" className="p-button primary" disabled={working} onClick={() => fileInputRef.current?.click()}>
+                    <MotionButton type="button" className="p-button primary" disabled={working} /* khóa khi working · hiển thị phụ thuộc step === 1. E00240. */ onClick={() => fileInputRef.current?.click()}>
                       <Upload size={15} aria-hidden="true" />
                       <span>Chọn ảnh / PDF / Word</span>
                     </MotionButton>
-                    <MotionButton type="button" className="p-button" disabled={working} onClick={() => cameraInputRef.current?.click()}>
+                    <MotionButton type="button" className="p-button" disabled={working} /* khóa khi working · hiển thị phụ thuộc step === 1. E00241. */ onClick={() => cameraInputRef.current?.click()}>
                       <Camera size={15} aria-hidden="true" />
                       <span>Chụp ảnh hợp đồng</span>
                     </MotionButton>
@@ -947,14 +1166,14 @@ export default function ExternalContractWizard({
                           <small>{item.type === 'application/pdf' ? 'PDF' : 'Ảnh'} · {formatFileSize(item.size)}</small>
                         </div>
                         <div className="rsc-file-actions">
-                          <button type="button" className="rc-icon-btn" title="Đưa lên trước" aria-label={`Đưa ${item.name} lên trước`} disabled={idx === 0 || working} onClick={() => handleMoveFile(idx, -1)}>
+                          <button type="button" className="rc-icon-btn" title="Đưa lên trước" aria-label={`Đưa ${item.name} lên trước`} disabled={idx === 0 || working} /* khóa khi idx === 0 || working · hiển thị phụ thuộc filePreviews.length > 0 · cập nhật qua setQueueError, setFiles, setVlmDone. E00242 → H00500. */ onClick={() => handleMoveFile(idx, -1)}>
                             <ArrowUp size={14} />
                           </button>
-                          <button type="button" className="rc-icon-btn" title="Đưa xuống sau" aria-label={`Đưa ${item.name} xuống sau`} disabled={idx === filePreviews.length - 1 || working} onClick={() => handleMoveFile(idx, 1)}>
+                          <button type="button" className="rc-icon-btn" title="Đưa xuống sau" aria-label={`Đưa ${item.name} xuống sau`} disabled={idx === filePreviews.length - 1 || working} /* khóa khi idx === filePreviews.length - 1 || working · hiển thị phụ thuộc filePreviews.length > 0 · cập nhật qua setQueueError, setFiles, setVlmDone. E00243 → H00500. */ onClick={() => handleMoveFile(idx, 1)}>
                             <ArrowDown size={14} />
                           </button>
                           {item.url && (
-                            <button type="button" className="rc-icon-btn" title="Xoay 90°" aria-label={`Xoay ảnh ${item.name}`} disabled={working} onClick={() => handleRotateFile(idx)}>
+                            <button type="button" className="rc-icon-btn" title="Xoay 90°" aria-label={`Xoay ảnh ${item.name}`} disabled={working} /* khóa khi working · hiển thị phụ thuộc item.url · xét !target || !target.type.startsWith('image/') · cập nhật qua setFiles, setVlmDone, invalidateCompiledPdf. E00244 → H00502. */ onClick={() => handleRotateFile(idx)}>
                               <RotateCw size={14} />
                             </button>
                           )}
@@ -964,11 +1183,11 @@ export default function ExternalContractWizard({
                             title="Thay thế tệp"
                             aria-label={`Thay thế ${item.name}`}
                             disabled={working}
-                            onClick={() => { replaceTargetIdx.current = idx; replaceInputRef.current?.click(); }}
+                            /* khóa khi working · hiển thị phụ thuộc filePreviews.length > 0. E00245. */ onClick={() => { replaceTargetIdx.current = idx; replaceInputRef.current?.click(); }}
                           >
                             <Upload size={14} />
                           </button>
-                          <button type="button" className="rc-icon-btn is-danger" title="Xóa tệp" aria-label={`Xóa ${item.name}`} disabled={working} onClick={() => handleRemoveFile(idx)}>
+                          <button type="button" className="rc-icon-btn is-danger" title="Xóa tệp" aria-label={`Xóa ${item.name}`} disabled={working} /* khóa khi working · hiển thị phụ thuộc filePreviews.length > 0 · cập nhật qua setQueueError, setFiles, setVlmDone. E00246 → H00501. */ onClick={() => handleRemoveFile(idx)}>
                             <Trash2 size={14} />
                           </button>
                         </div>
@@ -1017,7 +1236,7 @@ export default function ExternalContractWizard({
                       type="checkbox"
                       checked={consent}
                       disabled={working}
-                      onChange={e => { setConsent(e.target.checked); setScanError(''); }}
+                      /* khóa khi working · hiển thị phụ thuộc step === 2 · cập nhật qua setConsent, setScanError. E00247. */ onChange={e => { setConsent(e.target.checked); setScanError(''); }}
                     />
                     <span>
                       <strong>Tôi đồng ý gửi tài liệu hợp đồng tới {scanProvider} để đọc ảnh và điền thông tin.</strong>
@@ -1055,7 +1274,7 @@ export default function ExternalContractWizard({
                       type="button"
                       className="p-button primary"
                       disabled={working || !consent}
-                      onClick={runVlmScan}
+                      /* khóa khi working || !consent · hiển thị phụ thuộc step === 2 · xét working · có thể gọi POST /api/host/rental-contracts/scan/compile-pdf, POST /api/host/rental-contracts/scan/vlm · cập nhật qua setQueueError, setStep, setScanError. E00248 → H00505. Đích có thể có A00306, A00305, A00302. */ onClick={runVlmScan}
                     >
                       {scanProgress ? <LoaderCircle size={15} className="spin" /> : <Sparkles size={15} />}
                       <span>{scanProgress ? 'Đang scan VLM & tạo PDF…' : 'Bắt đầu scan VLM & tạo PDF'}</span>
@@ -1064,7 +1283,7 @@ export default function ExternalContractWizard({
                       type="button"
                       className="p-button"
                       disabled={working || compilingPdf}
-                      onClick={skipVlmToVerify}
+                      /* khóa khi working || compilingPdf · hiển thị phụ thuộc step === 2 · xét controller.signal.aborted · có thể gọi POST /api/host/rental-contracts/scan/compile-pdf · cập nhật qua setOcrWarnings, setRightTab, setStep. E00249 → H00509. Đích có thể có A00306. */ onClick={skipVlmToVerify}
                     >
                       <span>Bỏ qua VLM, tạo PDF &amp; nhập thủ công</span>
                       <ArrowRight size={15} />
@@ -1092,7 +1311,7 @@ export default function ExternalContractWizard({
                         <span className="rc-pill is-room">Phòng {room.roomNumber}</span>
                         <span className="rsc-source-pill is-external">Hợp đồng bên ngoài</span>
                       </div>
-                      <MotionButton type="button" className="p-button rc-preview-back-btn" onClick={() => setFullArchivePreview(false)}>
+                      <MotionButton type="button" className="p-button rc-preview-back-btn" /* hiển thị phụ thuộc nhánh của fullArchivePreview · cập nhật qua setFullArchivePreview. E00250. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setFullArchivePreview(false)}>
                         <Minimize2 size={15} aria-hidden="true" />
                         <span>Quay lại chỉnh sửa</span>
                       </MotionButton>
@@ -1114,7 +1333,7 @@ export default function ExternalContractWizard({
                             type="button"
                             className="p-button rc-btn-compact"
                             disabled={working}
-                            onClick={runVlmScan}
+                            /* khóa khi working · hiển thị phụ thuộc consent · xét working · có thể gọi POST /api/host/rental-contracts/scan/compile-pdf, POST /api/host/rental-contracts/scan/vlm · cập nhật qua setQueueError, setStep, setScanError. E00251 → H00505. Đích có thể có A00306, A00305, A00302. */ onClick={runVlmScan}
                           >
                             <RefreshCw size={13} />
                             <span>Quét lại bằng VLM</span>
@@ -1124,10 +1343,10 @@ export default function ExternalContractWizard({
                     )}
 
                     <div className="rc-mobile-pane-switch" role="group" aria-label="Chuyển đổi khung xem trên di động">
-                      <button type="button" aria-pressed={mobilePane === 'form'} onClick={() => setMobilePane('form')}>
+                      <button type="button" aria-pressed={mobilePane === 'form'} /* «Form thông tin» · hiển thị phụ thuộc nhánh của fullArchivePreview · cập nhật qua setMobilePane. E00252. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setMobilePane('form')}>
                         <Pencil size={14} /> Form thông tin
                       </button>
-                      <button type="button" aria-pressed={mobilePane === 'preview'} onClick={() => setMobilePane('preview')}>
+                      <button type="button" aria-pressed={mobilePane === 'preview'} /* «Bản hợp đồng lưu trữ» · hiển thị phụ thuộc nhánh của fullArchivePreview · cập nhật qua setMobilePane. E00253. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setMobilePane('preview')}>
                         <FileText size={14} /> Bản hợp đồng lưu trữ
                       </button>
                     </div>
@@ -1191,7 +1410,7 @@ export default function ExternalContractWizard({
                                 type="button"
                                 className="p-button rc-btn-compact"
                                 aria-expanded={showLandlordFields}
-                                onClick={() => setLandlordExpanded(v => !v)}
+                                /* hiển thị phụ thuộc !landlordNeedsInput · cập nhật qua setLandlordExpanded. E00254. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setLandlordExpanded(v => !v)}
                               >
                                 {showLandlordFields ? <><ChevronUp size={14} /> Thu gọn</> : <><Pencil size={14} /> Chỉnh sửa</>}
                               </MotionButton>
@@ -1264,7 +1483,7 @@ export default function ExternalContractWizard({
                               type="button"
                               className="rc-subtoggle-btn"
                               aria-expanded={showTenantExtra}
-                              onClick={() => setTenantExtraOpen(v => !v)}
+                              /* hiển thị phụ thuộc nhánh của fullArchivePreview · cập nhật qua setTenantExtraOpen. E00255. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setTenantExtraOpen(v => !v)}
                             >
                               {showTenantExtra ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
                               <span>Thông tin bổ sung theo mẫu hợp đồng (Ngày sinh, ngày cấp &amp; nơi cấp CMND)</span>
@@ -1327,7 +1546,7 @@ export default function ExternalContractWizard({
                                   maxLength={13}
                                   placeholder="Nhập chỉ số công tơ điện hiện tại"
                                   value={draft.initialElectricityReading ?? ''}
-                                  onChange={e => updateField('initialElectricityReading', e.target.value.replace(',', '.'))}
+                                  /* «Nhập chỉ số công tơ điện hiện tại» · hiển thị phụ thuộc nhánh của fullArchivePreview · cập nhật qua setDraft, setManuallyEdited, setFieldErrors. E00256 → H00498. */ onChange={e => updateField('initialElectricityReading', e.target.value.replace(',', '.'))}
                                   aria-required="true"
                                   aria-invalid={Boolean(fieldErrors.initialElectricityReading)}
                                 />
@@ -1354,7 +1573,7 @@ export default function ExternalContractWizard({
                               <select
                                 id={`ext-${room.roomId}-waterUnit`}
                                 value={draft.waterUnit || 'người'}
-                                onChange={e => {
+                                /* hiển thị phụ thuộc nhánh của fullArchivePreview · cập nhật qua setFieldErrors, setDraft, setManuallyEdited. E00257 → H00498, H03115. */ onChange={e => {
                                   const nextUnit = e.target.value;
                                   updateField('waterUnit', nextUnit);
                                   if (!isMeteredWaterUnit(nextUnit)) {
@@ -1383,7 +1602,7 @@ export default function ExternalContractWizard({
                                     maxLength={13}
                                     placeholder="Nhập chỉ số đồng hồ nước hiện tại"
                                     value={draft.initialWaterReading ?? ''}
-                                    onChange={e => updateField('initialWaterReading', e.target.value.replace(',', '.'))}
+                                    /* «Nhập chỉ số đồng hồ nước hiện tại» · hiển thị phụ thuộc isMeteredWaterUnit(draft.waterUnit) · cập nhật qua setDraft, setManuallyEdited, setFieldErrors. E00258 → H00498. */ onChange={e => updateField('initialWaterReading', e.target.value.replace(',', '.'))}
                                     aria-required="true"
                                     aria-invalid={Boolean(fieldErrors.initialWaterReading)}
                                   />
@@ -1428,7 +1647,7 @@ export default function ExternalContractWizard({
                               rows={6}
                               maxLength={30000}
                               value={draft.terms || ''}
-                              onChange={e => updateField('terms', e.target.value)}
+                              /* «Nội dung quyền lợi, trách nhiệm Bên A, Bên B và các thỏa thuận khác...» · hiển thị phụ thuộc nhánh của fullArchivePreview · cập nhật qua setDraft, setManuallyEdited, setFieldErrors. E00259 → H00498. */ onChange={e => updateField('terms', e.target.value)}
                               placeholder="Nội dung quyền lợi, trách nhiệm Bên A, Bên B và các thỏa thuận khác..."
                             />
                             {fieldErrors.terms && <small className="rc-error" role="alert">{fieldErrors.terms}</small>}
@@ -1445,7 +1664,7 @@ export default function ExternalContractWizard({
                               role="tab"
                               aria-selected={rightTab === 'contract'}
                               className={`rsc-doc-mode-tab ${rightTab === 'contract' ? 'is-active' : ''}`}
-                              onClick={() => setRightTab('contract')}
+                              /* hiển thị phụ thuộc nhánh của fullArchivePreview · cập nhật qua setRightTab. E00260. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setRightTab('contract')}
                             >
                               <FileText size={14} aria-hidden="true" />
                               <span>Bản hợp đồng lưu trữ</span>
@@ -1455,7 +1674,7 @@ export default function ExternalContractWizard({
                               role="tab"
                               aria-selected={rightTab === 'source'}
                               className={`rsc-doc-mode-tab ${rightTab === 'source' ? 'is-active' : ''}`}
-                              onClick={() => setRightTab('source')}
+                              /* hiển thị phụ thuộc nhánh của fullArchivePreview · cập nhật qua setRightTab. E00261. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setRightTab('source')}
                             >
                               <ImageIcon size={14} aria-hidden="true" />
                               <span>Ảnh gốc / PDF ({viewerPages.length})</span>
@@ -1466,13 +1685,13 @@ export default function ExternalContractWizard({
                             <MotionButton
                               type="button"
                               className="p-button rc-btn-compact"
-                              onClick={() => setFullArchivePreview(true)}
+                              /* hiển thị phụ thuộc nhánh của rightTab === 'contract' · cập nhật qua setFullArchivePreview. E00262. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setFullArchivePreview(true)}
                             >
                               <Maximize2 size={13} aria-hidden="true" />
                               <span>Xem toàn màn hình</span>
                             </MotionButton>
                           ) : compiledPdf ? (
-                            <button type="button" className="p-button rc-btn-compact" onClick={downloadCompiledPdf}>
+                            <button type="button" className="p-button rc-btn-compact" /* hiển thị phụ thuộc nhánh của compiledPdf · xét !compiledPdf?.url. E00263 → H00494. */ onClick={downloadCompiledPdf}>
                               <Download size={13} aria-hidden="true" />
                               <span>Tải PDF gốc</span>
                             </button>
@@ -1499,7 +1718,7 @@ export default function ExternalContractWizard({
                                   type="button"
                                   aria-pressed={sourceViewMode === 'pages'}
                                   className={sourceViewMode === 'pages' ? 'is-active' : ''}
-                                  onClick={() => setSourceViewMode('pages')}
+                                  /* «Từng trang ( )» · hiển thị phụ thuộc nhánh của rightTab === 'contract' · cập nhật qua setSourceViewMode. E00264. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setSourceViewMode('pages')}
                                 >
                                   Từng trang ({viewerPages.length})
                                 </button>
@@ -1507,7 +1726,7 @@ export default function ExternalContractWizard({
                                   type="button"
                                   aria-pressed={sourceViewMode === 'pdf'}
                                   className={sourceViewMode === 'pdf' ? 'is-active' : ''}
-                                  onClick={() => {
+                                  /* «Bản PDF đã ghép» · hiển thị phụ thuộc nhánh của rightTab === 'contract' · xét !files.length · có thể gọi POST /api/host/rental-contracts/scan/compile-pdf · cập nhật qua setSourceViewMode, setCompilingPdf, setPdfError. E00265 → H00493. Đích có thể có A00306. */ onClick={() => {
                                     setSourceViewMode('pdf');
                                     if (!compiledPdf && !compilingPdf) ensureCompiledPdf();
                                   }}
@@ -1539,7 +1758,7 @@ export default function ExternalContractWizard({
                                   <div className="rsc-pdf-preview-note">
                                     <FileText size={28} aria-hidden="true" />
                                     <p>{pdfError || 'Chưa tạo bản xem trước PDF.'}</p>
-                                    <MotionButton type="button" className="p-button rc-btn-compact" onClick={() => ensureCompiledPdf()}>
+                                    <MotionButton type="button" className="p-button rc-btn-compact" /* «Tạo bản xem trước PDF» · hiển thị phụ thuộc nhánh của compiledPdf · xét !files.length · có thể gọi POST /api/host/rental-contracts/scan/compile-pdf · cập nhật qua setCompilingPdf, setPdfError, setCompiledPdf. E00266 → H00493. Đích có thể có A00306. */ onClick={() => ensureCompiledPdf()}>
                                       <RefreshCw size={13} /> Tạo bản xem trước PDF
                                     </MotionButton>
                                   </div>
@@ -1553,18 +1772,18 @@ export default function ExternalContractWizard({
                                     {activePage && <small title={activePage.fileName}>{activePage.fileName}</small>}
                                   </div>
                                   <div className="rc-zoom-controls">
-                                    <button type="button" className="rc-icon-btn" aria-label="Thu nhỏ" disabled={zoom <= 75} onClick={() => setZoom(z => Math.max(75, z - 25))}>
+                                    <button type="button" className="rc-icon-btn" aria-label="Thu nhỏ" disabled={zoom <= 75} /* «Thu nhỏ» · khóa khi zoom <= 75 · hiển thị phụ thuộc nhánh của sourceViewMode === 'pdf' · cập nhật qua setZoom. E00267. */ onClick={() => setZoom(z => Math.max(75, z - 25))}>
                                       <ZoomOut size={14} />
                                     </button>
                                     <span className="rc-zoom-val">{zoom}%</span>
-                                    <button type="button" className="rc-icon-btn" aria-label="Phóng to" disabled={zoom >= 225} onClick={() => setZoom(z => Math.min(225, z + 25))}>
+                                    <button type="button" className="rc-icon-btn" aria-label="Phóng to" disabled={zoom >= 225} /* «Phóng to» · khóa khi zoom >= 225 · hiển thị phụ thuộc nhánh của sourceViewMode === 'pdf' · cập nhật qua setZoom. E00268. */ onClick={() => setZoom(z => Math.min(225, z + 25))}>
                                       <ZoomIn size={14} />
                                     </button>
-                                    <button type="button" className="rc-icon-btn" aria-label="Xoay khung xem" onClick={() => setViewRotation(r => (r + 90) % 360)}>
+                                    <button type="button" className="rc-icon-btn" aria-label="Xoay khung xem" /* «Xoay khung xem» · hiển thị phụ thuộc nhánh của sourceViewMode === 'pdf' · cập nhật qua setViewRotation. E00269. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setViewRotation(r => (r + 90) % 360)}>
                                       <RotateCw size={14} />
                                     </button>
                                     {(zoom !== 100 || viewRotation !== 0) && (
-                                      <button type="button" className="rc-icon-btn" aria-label="Đặt lại góc nhìn" onClick={() => { setZoom(100); setViewRotation(0); }}>
+                                      <button type="button" className="rc-icon-btn" aria-label="Đặt lại góc nhìn" /* «Đặt lại góc nhìn» · hiển thị phụ thuộc zoom !== 100 || viewRotation !== 0 · cập nhật qua setZoom, setViewRotation. E00270. */ onClick={() => { setZoom(100); setViewRotation(0); }}>
                                         <RotateCcw size={13} />
                                       </button>
                                     )}
@@ -1573,7 +1792,7 @@ export default function ExternalContractWizard({
 
                                 {viewerPages.length > 1 && (
                                   <div className="rsc-page-nav" role="navigation" aria-label="Chuyển trang hợp đồng gốc">
-                                    <button type="button" className="rc-icon-btn" aria-label="Trang trước" disabled={activePreviewIdx <= 0} onClick={() => setActivePreviewIdx(i => Math.max(0, i - 1))}>
+                                    <button type="button" className="rc-icon-btn" aria-label="Trang trước" disabled={activePreviewIdx <= 0} /* «Trang trước» · khóa khi activePreviewIdx <= 0 · hiển thị phụ thuộc viewerPages.length > 1 · cập nhật qua setActivePreviewIdx. E00271. */ onClick={() => setActivePreviewIdx(i => Math.max(0, i - 1))}>
                                       <ChevronLeft size={15} />
                                     </button>
                                     <div className="rsc-page-dots">
@@ -1585,14 +1804,14 @@ export default function ExternalContractWizard({
                                             type="button"
                                             className={`rsc-page-chip ${idx === activePreviewIdx ? 'is-active' : ''} ${hasErr ? 'is-err' : ''}`}
                                             title={hasErr ? `Trang ${idx + 1}: Chưa đọc rõ` : `Trang ${idx + 1}`}
-                                            onClick={() => setActivePreviewIdx(idx)}
+                                            /* hiển thị phụ thuộc viewerPages.length > 1 · cập nhật qua setActivePreviewIdx. E00272. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setActivePreviewIdx(idx)}
                                           >
                                             {idx + 1}
                                           </button>
                                         );
                                       })}
                                     </div>
-                                    <button type="button" className="rc-icon-btn" aria-label="Trang sau" disabled={activePreviewIdx >= viewerPages.length - 1} onClick={() => setActivePreviewIdx(i => Math.min(viewerPages.length - 1, i + 1))}>
+                                    <button type="button" className="rc-icon-btn" aria-label="Trang sau" disabled={activePreviewIdx >= viewerPages.length - 1} /* «Trang sau» · khóa khi activePreviewIdx >= viewerPages.length - 1 · hiển thị phụ thuộc viewerPages.length > 1 · cập nhật qua setActivePreviewIdx. E00273. */ onClick={() => setActivePreviewIdx(i => Math.min(viewerPages.length - 1, i + 1))}>
                                       <ChevronRight size={15} />
                                     </button>
                                   </div>
@@ -1608,7 +1827,7 @@ export default function ExternalContractWizard({
                                       type="button"
                                       className="p-button rc-btn-compact"
                                       disabled={working}
-                                      onClick={() => rescanSinglePage(activePage.rawPage)}
+                                      /* khóa khi working · hiển thị phụ thuộc activePage?.rawPage && (activePage.error || activePage.pageStatus === 'unreadable') · xét !targetPage || working · có thể gọi POST /api/host/rental-contracts/scan/page, POST /api/host/rental-contracts/scan/extract · cập nhật qua setRescanningPageId, setSubmitError, setScannedPages. E00274 → H00507. Đích có thể có A00303, A00304. */ onClick={() => rescanSinglePage(activePage.rawPage)}
                                     >
                                       {rescanningPageId === activePage.pageId ? (
                                         <LoaderCircle size={13} className="spin" />
@@ -1649,7 +1868,7 @@ export default function ExternalContractWizard({
                                   type="button"
                                   className="rc-subtoggle-btn"
                                   aria-expanded={showRawOcr}
-                                  onClick={() => setShowRawOcr(v => !v)}
+                                  /* hiển thị phụ thuộc draft.ocrRawTranscript · cập nhật qua setShowRawOcr. E00275. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setShowRawOcr(v => !v)}
                                 >
                                   <Eye size={14} aria-hidden="true" />
                                   <span>{showRawOcr ? 'Ẩn văn bản VLM nguyên bản' : 'Xem văn bản VLM trích xuất (chỉ đọc)'}</span>
@@ -1705,12 +1924,12 @@ export default function ExternalContractWizard({
                     </div>
                     <div className="rsc-compiled-pdf-actions">
                       {compiledPdf ? (
-                        <MotionButton type="button" className="p-button rc-btn-compact" onClick={downloadCompiledPdf}>
+                        <MotionButton type="button" className="p-button rc-btn-compact" /* hiển thị phụ thuộc nhánh của compiledPdf · xét !compiledPdf?.url. E00276 → H00494. */ onClick={downloadCompiledPdf}>
                           <Download size={14} aria-hidden="true" />
                           <span>Tải bản PDF xem thử</span>
                         </MotionButton>
                       ) : (
-                        <MotionButton type="button" className="p-button rc-btn-compact" disabled={compilingPdf} onClick={() => ensureCompiledPdf()}>
+                        <MotionButton type="button" className="p-button rc-btn-compact" disabled={compilingPdf} /* khóa khi compilingPdf · hiển thị phụ thuộc nhánh của compiledPdf · xét !files.length · có thể gọi POST /api/host/rental-contracts/scan/compile-pdf · cập nhật qua setCompilingPdf, setPdfError, setCompiledPdf. E00277 → H00493. Đích có thể có A00306. */ onClick={() => ensureCompiledPdf()}>
                           {compilingPdf ? <LoaderCircle size={14} className="spin" /> : <Eye size={14} />}
                           <span>Tạo bản PDF xem thử</span>
                         </MotionButton>
@@ -1769,7 +1988,7 @@ export default function ExternalContractWizard({
                       type="checkbox"
                       checked={Boolean(draft.confirmedExternalSigned)}
                       disabled={working}
-                      onChange={e => updateField('confirmedExternalSigned', e.target.checked)}
+                      /* khóa khi working · hiển thị phụ thuộc step === 4 · cập nhật qua setDraft, setManuallyEdited, setFieldErrors. E00278 → H00498. */ onChange={e => updateField('confirmedExternalSigned', e.target.checked)}
                     />
                     <span>
                       <strong>Tôi xác nhận đây là hợp đồng thuê phòng đã được các bên ký kết và thông tin cung cấp là chính xác.</strong>
@@ -1790,7 +2009,7 @@ export default function ExternalContractWizard({
           <div className="rc-footer-row">
             <div className="rc-footer-left">
               {step === 1 ? (
-                <MotionButton type="button" className="p-button" disabled={working} onClick={onBackToMethod || onClose}>
+                <MotionButton type="button" className="p-button" disabled={working} /* khóa khi working · hiển thị phụ thuộc nhánh của step === 1. E00279. */ onClick={onBackToMethod || onClose}>
                   <ArrowLeft size={15} aria-hidden="true" />
                   <span>{onBackToMethod ? 'Quay lại chọn hình thức' : 'Hủy'}</span>
                 </MotionButton>
@@ -1799,7 +2018,7 @@ export default function ExternalContractWizard({
                   type="button"
                   className="p-button"
                   disabled={working}
-                  onClick={() => {
+                  /* khóa khi working · hiển thị phụ thuộc nhánh của step === 1 · xét scrollBodyRef.current · cập nhật qua setFullArchivePreview, setStep. E00280 → H00497. */ onClick={() => {
                     if (fullArchivePreview) {
                       setFullArchivePreview(false);
                       return;
@@ -1816,19 +2035,19 @@ export default function ExternalContractWizard({
 
             <div className="rc-footer-right">
               {step === 1 && (
-                <MotionButton type="button" className="p-button primary" disabled={working || files.length === 0} onClick={goFromStep1}>
+                <MotionButton type="button" className="p-button primary" disabled={working || files.length === 0} /* khóa khi working || files.length === 0 · hiển thị phụ thuộc step === 1 · xét err · cập nhật qua setQueueError, setStep. E00281 → H00508. */ onClick={goFromStep1}>
                   <span>Tiếp tục scan VLM &amp; tạo PDF</span>
                   <ArrowRight size={15} aria-hidden="true" />
                 </MotionButton>
               )}
               {step === 2 && (
-                <MotionButton type="button" className="p-button" disabled={working || compilingPdf} onClick={skipVlmToVerify}>
+                <MotionButton type="button" className="p-button" disabled={working || compilingPdf} /* khóa khi working || compilingPdf · hiển thị phụ thuộc step === 2 · xét controller.signal.aborted · có thể gọi POST /api/host/rental-contracts/scan/compile-pdf · cập nhật qua setOcrWarnings, setRightTab, setStep. E00282 → H00509. Đích có thể có A00306. */ onClick={skipVlmToVerify}>
                   <span>Sang bước đối chiếu</span>
                   <ArrowRight size={15} aria-hidden="true" />
                 </MotionButton>
               )}
               {step === 3 && (
-                <MotionButton type="button" className="p-button primary" disabled={working} onClick={goFromStep3}>
+                <MotionButton type="button" className="p-button primary" disabled={working} /* khóa khi working · hiển thị phụ thuộc step === 3 · xét Object.keys(allErrors).length > 0 · cập nhật qua setFieldErrors, setSubmitError, setMobilePane. E00283 → H00510. */ onClick={goFromStep3}>
                   <span>Tiếp tục xác nhận lưu</span>
                   <ArrowRight size={15} aria-hidden="true" />
                 </MotionButton>

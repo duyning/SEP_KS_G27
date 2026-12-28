@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho nhà trọ · dịch vụ.
+ * Phụ thuộc nội bộ gồm «Service.java», «UserStatus.java», «AuthService.java».
+ * Được tham chiếu từ «PropertyWritingController.java», «PropertyDescriptionLiveTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PropertyDescriptionService», «Facts», «RoomTypeFacts», «Suggestion», «CachedSuggestion», «cachedOrReserve», «remember».
+ * PropertyDescriptionService.java · F01808 · docs/modules/M05.md.
+ */
 package org.hlrcs.service;
 
 import jakarta.validation.constraints.*;
@@ -15,20 +23,33 @@ import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
+/* Cung cấp «PropertyDescriptionService» trong phạm vi nhà trọ · dịch vụ. */
 @Service
 public class PropertyDescriptionService {
     private static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger(PropertyDescriptionService.class);
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Facts». */
     public record Facts(@NotBlank @Size(min=3,max=100) String name,@NotBlank @Size(min=2,max=100) String propertyType,
+            /* Trường «commune» có ràng buộc «@Size» khi được kiểm tra bằng Bean Validation. */
             @Size(max=100) String commune,@Size(max=255) String nearby,
+            /* Trường «amenities» có ràng buộc «@NotNull», «@Size» khi được kiểm tra bằng Bean Validation. */
             @NotNull @Size(max=18) List<@NotBlank @Size(max=100) String> amenities,
+            /* Trường «rules» có ràng buộc «@NotNull», «@Size» khi được kiểm tra bằng Bean Validation. */
             @NotNull @Size(max=12) List<@NotBlank @Size(max=100) String> rules,
+            /* Trường «existingDescription» có ràng buộc «@Size» khi được kiểm tra bằng Bean Validation. */
             @Size(max=2000) String existingDescription) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý phòng · loại. */
     public record RoomTypeFacts(@NotBlank @Size(min=3,max=100) String name,
+            /* Trường «areaSqm» có ràng buộc «@NotNull», «@DecimalMin», «@DecimalMax» khi được kiểm tra bằng Bean Validation. */
             @NotNull @DecimalMin("1") @DecimalMax("10000") java.math.BigDecimal areaSqm,
+            /* Trường «capacity» có ràng buộc «@NotNull», «@Min», «@Max» khi được kiểm tra bằng Bean Validation. */
             @NotNull @Min(1) @Max(20) Integer capacity,
+            /* Trường «price» · đơn giá có ràng buộc «@NotNull», «@Min», «@Max» khi được kiểm tra bằng Bean Validation. */
             @NotNull @Min(1) @Max(999999999) Integer price,
+            /* Trường «amenities» có ràng buộc «@NotNull», «@Size» khi được kiểm tra bằng Bean Validation. */
             @NotNull @Size(max=23) List<@NotBlank @Size(max=100) String> amenities) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Suggestion». */
     public record Suggestion(String description) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «CachedSuggestion». */
     private record CachedSuggestion(Record facts, Suggestion suggestion, long createdAt) {}
     private static final long CACHE_TTL_MS = 120_000;
     private static final int CACHE_LIMIT = 256;
@@ -54,17 +75,37 @@ public class PropertyDescriptionService {
     private final Map<Integer,Long> recent=new HashMap<>();
     private final LinkedHashMap<Integer, CachedSuggestion> suggestions = new LinkedHashMap<>();
     private final HttpClient http;
+    /*
+     * Khởi tạo «PropertyDescriptionService» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «auth» (AuthService), «json» (ObjectMapper), «key» (String @Value(…)), «model» (String @Value(…)).
+     * Thao tác chính đi qua «this», «HttpClient.newBuilder», «Duration.ofSeconds».
+     */
     @org.springframework.beans.factory.annotation.Autowired
     public PropertyDescriptionService(AuthService auth,ObjectMapper json,
             @Value("${property.description.ai.key:${community.ai.key:}}") String key,
             @Value("${property.description.ai.model:${community.ai.model:gemini-3.1-flash-lite}}") String model){
         this(auth,json,key,model,HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build());
     }
+    /*
+     * Khởi tạo «PropertyDescriptionService» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «auth» (AuthService), «json» (ObjectMapper), «key» (String), «model» (String), «http» (HttpClient).
+     * Thao tác chính đi qua «key.strip», «model.matches», «LOG.info», «this.key.isBlank».
+     * Có nhánh phát sinh «IllegalArgumentException».
+     * Điểm dừng trong thân hàm gồm «(!model.matches(…)) → dừng bằng ngoại lệ».
+     */
     PropertyDescriptionService(AuthService auth,ObjectMapper json,String key,String model,HttpClient http){
         this.auth=auth;this.json=json;this.key=key.strip();this.model=model;this.http=http;
         if(!model.matches("[a-zA-Z0-9._-]+"))throw new IllegalArgumentException("Invalid property description model ID");
         LOG.info("Property description AI: configured={}, model={}",!this.key.isBlank(),model);
     }
+    /*
+     * Thao tác chính đi qua «System.currentTimeMillis», «suggestions.values», «saved.createdAt», «suggestions.get», «saved.facts».
+     * Đầu vào gồm «user» (Integer), «facts» (Record).
+     * Trả về «Suggestion» với các giá trị trực tiếp như «null».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(saved != null && saved.facts().equals(facts)) → trả về sớm», «(now - recent.getOrDefault(user, 0L) < 15000 || recent.size() > 10000) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «PropertyDescriptionService.generate».
+     */
     private synchronized Suggestion cachedOrReserve(Integer user, Record facts) {
         long now = System.currentTimeMillis();
         suggestions.values().removeIf(saved -> now - saved.createdAt() >= CACHE_TTL_MS);
@@ -78,17 +119,42 @@ public class PropertyDescriptionService {
         return null;
     }
 
+    /*
+     * Thao tác chính đi qua «suggestions.remove», «suggestions.size», «suggestions.keySet», «suggestions.put», «System.currentTimeMillis».
+     * Đầu vào gồm «user» (Integer), «facts» (Record), «suggestion» (Suggestion).
+     * Điểm gọi trong mã gồm «PropertyDescriptionService.generate».
+     */
     private synchronized void remember(Integer user, Record facts, Suggestion suggestion) {
         suggestions.remove(user);
         if (suggestions.size() >= CACHE_LIMIT) suggestions.remove(suggestions.keySet().iterator().next());
         suggestions.put(user, new CachedSuggestion(facts, suggestion, System.currentTimeMillis()));
     }
+    /*
+     * Thao tác chính đi qua «generate».
+     * Đầu vào gồm «facts» (Facts).
+     * Trả về «Suggestion».
+     * Điểm gọi trong mã gồm «PropertyWritingController.description», «PropertyDescriptionService.generate», «PropertyDescriptionService.generateRoomType».
+     */
     public Suggestion generate(Facts facts){
         return generate(facts, INSTRUCTION);
     }
+    /*
+     * Thao tác chính đi qua «generate».
+     * Đầu vào gồm «facts» (RoomTypeFacts).
+     * Trả về «Suggestion».
+     * Điểm gọi trong mã gồm «PropertyWritingController.roomTypeDescription».
+     */
     public Suggestion generateRoomType(RoomTypeFacts facts){
         return generate(facts, ROOM_TYPE_INSTRUCTION);
     }
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «me.getStatus», «key.isBlank», «cachedOrReserve», «me.getUserId».
+     * Đầu vào gồm «facts» (Record), «instruction» (String).
+     * Trả về «Suggestion» với các giá trị trực tiếp như «cached», «suggestion».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(me.getStatus() != UserStatus.ACTIVE) → dừng bằng ngoại lệ», «(key.isBlank()) → dừng bằng ngoại lệ», «(cached != null) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyWritingController.description», «PropertyDescriptionService.generate», «PropertyDescriptionService.generateRoomType».
+     */
     private Suggestion generate(Record facts, String instruction){
         var me=auth.getCurrentUser();if(me.getStatus()!=UserStatus.ACTIVE)throw new AppException("Tài khoản không hoạt động.",HttpStatus.FORBIDDEN);
         if(key.isBlank())throw new AppException("Chức năng AI chưa được cấu hình. Bạn có thể tự nhập mô tả hoặc liên hệ quản trị viên.",HttpStatus.SERVICE_UNAVAILABLE);
@@ -113,6 +179,13 @@ public class PropertyDescriptionService {
         catch(Exception e){LOG.warn("Property description AI failed: model={}, category={}",model,e.getClass().getSimpleName());throw unavailable();}
     }
 
+    /*
+     * Thao tác chính đi qua «HttpResponse.BodyHandlers.ofByteArray», «System.nanoTime», «REQUEST_TIMEOUT.toNanos», «http.send», «request.timeout».
+     * Đầu vào gồm «request» · yêu cầu (HttpRequest.Builder).
+     * Trả về «HttpResponse<byte[]>» với các giá trị trực tiếp như «response».
+     * Điểm dừng trong thân hàm gồm «(!RETRYABLE_PROVIDER_STATUSES.contains(response.statusCode())) → trả về sớm», «(deadline - System.nanoTime() <= TimeUnit.MILLISECONDS.toNanos(delayMillis)) → trả về sớm», «(remainingNanos <= 0) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyDescriptionService.generate».
+     */
     private HttpResponse<byte[]> sendWithRetry(HttpRequest.Builder request) throws IOException, InterruptedException {
         var handler = HttpResponse.BodyHandlers.ofByteArray();
         long deadline = System.nanoTime() + REQUEST_TIMEOUT.toNanos();
@@ -129,6 +202,14 @@ public class PropertyDescriptionService {
         return http.send(request.timeout(Duration.ofNanos(remainingNanos)).build(), handler);
     }
 
+    /*
+     * Thao tác chính đi qua «json.readTree», «root.path», «candidate.path», «part.path», «text.append».
+     * Đầu vào gồm «bytes» (byte[]), «json» (ObjectMapper).
+     * Trả về «Suggestion».
+     * Có nhánh phát sinh «ParseFailure».
+     * Điểm dừng trong thân hàm gồm «(bytes.length > 65536) → dừng bằng ngoại lệ», «(!root.path(…).path(…).asText(…).isEmpty() || Set.of(…, …, …, …, …).contains(finish)) → dừng bằng ngoại lệ», «(!….equals(finish)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «PropertyDescriptionService.generate».
+     */
     static Suggestion parse(byte[] bytes,ObjectMapper json){
         if(bytes.length>65536)throw new ParseFailure("OVERSIZED");
         var root=json.readTree(bytes);var candidate=root.path("candidates").path(0);
@@ -139,7 +220,18 @@ public class PropertyDescriptionService {
         var value=text.toString().strip();if(value.length()<30||value.length()>2000||value.contains("<")||value.contains(">"))throw new ParseFailure("INVALID_TEXT");
         return new Suggestion(value);
     }
+    /*
+     * Xử lý «unavailable» trong phạm vi nhà trọ · dịch vụ.
+     * Trả về «AppException».
+     * Điểm gọi trong mã gồm «PropertyDescriptionService.generate».
+     */
     private AppException unavailable(){return new AppException("AI chưa tạo được mô tả. Vui lòng thử lại sau hoặc tự nhập; nội dung đang viết vẫn được giữ nguyên.",HttpStatus.BAD_GATEWAY);}
+    /*
+     * Xử lý «providerFailure» trong phạm vi nhà trọ · dịch vụ.
+     * Đầu vào gồm «status» · trạng thái (int).
+     * Trả về «AppException».
+     * Điểm gọi trong mã gồm «PropertyDescriptionService.generate».
+     */
     private AppException providerFailure(int status){return new AppException(switch(status){
         case 400,401->"Khóa hoặc cấu hình AI không được Gemini chấp nhận. Vui lòng kiểm tra cấu hình AI trên backend.";
         case 403->"Khóa AI chưa có quyền sử dụng Gemini hoặc đang bị giới hạn truy cập. Vui lòng kiểm tra quyền của khóa.";
@@ -148,5 +240,9 @@ public class PropertyDescriptionService {
         case 500,502,503,504->"Dịch vụ Gemini đang tạm thời gián đoạn. Vui lòng thử lại sau; mô tả đang viết được giữ nguyên.";
         default->"Gemini chưa xử lý được yêu cầu tạo mô tả. Vui lòng thử lại sau.";
     },status==429?HttpStatus.TOO_MANY_REQUESTS:status==503?HttpStatus.SERVICE_UNAVAILABLE:HttpStatus.BAD_GATEWAY);}
-    private static class ParseFailure extends IllegalArgumentException {final String reason;ParseFailure(String reason){this.reason=reason;}}
+    /*
+     * Cung cấp «ParseFailure» trong phạm vi «ParseFailure».
+     * Kế thừa «IllegalArgumentException».
+     */
+    private static class ParseFailure extends IllegalArgumentException {final String reason;/* Khởi tạo «ParseFailure» và nhận cấu hình hoặc phụ thuộc qua tham số. Đầu vào gồm «reason» · lý do (String). */ ParseFailure(String reason){this.reason=reason;}}
 }

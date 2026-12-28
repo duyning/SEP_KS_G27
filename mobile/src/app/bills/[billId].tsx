@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Màn hình hoặc route cho «[billId]».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «use-realtime-resource.ts», «auth.ts», «payment-qr-utils.ts», «tenant-billing.ts».
+ * Điểm đọc đầu tiên gồm «makeIdempotencyKey», «TenantBillDetailScreen», «fetchDetail», «handleCopy», «handleSaveQr», «handleShareQr», «pickImage».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * [billId].tsx · F00961 · docs/modules/M04.md. Mở qua /bills/[billId]. Kiểm tra layout và phiên theo màn hình.
+ */
 import { Feather } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -47,36 +55,69 @@ const PROOF_STATUS_TEXT: Record<string, { label: string; bg: string; fg: string 
   REJECTED: { label: 'Bị từ chối', bg: '#FEF2F2', fg: '#B91C1C' },
 };
 
+/*
+ * Điểm gọi chính gồm «Date.now», «slice», «toString».
+ * Điểm gọi trong mã gồm «TenantBillDetailScreen», «handleSubmitConfirmation».
+ * H03925 nhận thao tác từ E03814.
+ */
 function makeIdempotencyKey(): string {
   return `mob-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «event.type==='foreground'||Number(event.resourceId)===numericId», «sData», «loading».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [numericId, reloadTick]».
+ * Điểm gọi chính gồm «useLocalSearchParams», «Number», «useState», «makeIdempotencyKey», «useRealtimeResource», «fetchDetail».
+ * Các lời gọi cập nhật gồm «setReloadTick».
+ * Trả về cây giao diện cho React render.
+ */
 export default function TenantBillDetailScreen() {
   const { billId } = useLocalSearchParams<{ billId: string }>();
   const numericId = Number(billId);
 
+  /* Trạng thái «detail» được cập nhật qua «setDetail». K03418 · Nơi đặt lại gồm fetchDetail, handleSubmitConfirmation. */
   const [detail, setDetail] = useState<TenantBillDetail | null>(null);
+  /* Trạng thái «loading» được cập nhật qua «setLoading». K03419 · Ban đầu true. true là đang chờ dữ liệu, false là đã ra khỏi trạng thái chờ. Nơi đặt lại gồm fetchDetail. */
   const [loading, setLoading] = useState(true);
+  /* Trạng thái «error» được cập nhật qua «setError». K03420 · Nơi đặt lại gồm fetchDetail. */
   const [error, setError] = useState<string | null>(null);
 
+  /* Trạng thái «copiedKey» được cập nhật qua «setCopiedKey». K03421 · Nơi đặt lại gồm handleCopy. */
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  /* Trạng thái «qrBusy» được cập nhật qua «setQrBusy». K03422 · Nơi đặt lại gồm handleSaveQr, handleShareQr. */
   const [qrBusy, setQrBusy] = useState(false);
 
+  /* Trạng thái «showProofForm» được cập nhật qua «setShowProofForm». K03423 · Nơi đặt lại gồm handleSubmitConfirmation. */
   const [showProofForm, setShowProofForm] = useState(false);
+  /* Trạng thái «proofAmount» được cập nhật qua «setProofAmount». K03424 · Nơi đặt lại gồm fetchDetail. */
   const [proofAmount, setProofAmount] = useState('');
+  /* Trạng thái «proofNote» được cập nhật qua «setProofNote». K03425 · Nơi đặt lại gồm handleSubmitConfirmation. */
   const [proofNote, setProofNote] = useState('');
+  /* Trạng thái «proofImage» được cập nhật qua «setProofImage». K03426 · Nơi đặt lại gồm pickImage, handleSubmitConfirmation. */
   const [proofImage, setProofImage] = useState<string | null>(null);
+  /* Trạng thái «proofIdempotencyKey» được cập nhật qua «setProofIdempotencyKey». K03427 · Nơi đặt lại gồm handleSubmitConfirmation. */
   const [proofIdempotencyKey, setProofIdempotencyKey] = useState(() => makeIdempotencyKey());
+  /* Trạng thái «submitting» được cập nhật qua «setSubmitting». K03428 · Ban đầu false. true là đang gửi biểu mẫu, false là biểu mẫu không trong lượt gửi. Nơi đặt lại gồm handleSubmitConfirmation. */
   const [submitting, setSubmitting] = useState(false);
+  /* Trạng thái «reloadTick» được cập nhật qua «setReloadTick» trong «TenantBillDetailScreen». */
   const [reloadTick, setReloadTick] = useState(0);
   useRealtimeResource(['invoice.*'],event=>{
     if(event.type==='foreground'||Number(event.resourceId)===numericId)setReloadTick(value=>value+1);
   },Number.isSafeInteger(numericId)&&numericId>0);
 
+  /* Hiệu ứng liên quan đến «Number.isSafeInteger», «setError», «setLoading» khi phụ thuộc thay đổi, gồm «numericId», «reloadTick». Hàm trả về phụ trách dọn dẹp. K03431 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isSafeInteger(numericId) || numericId <= 0», «active», «!token».
+     * Điểm gọi chính gồm «tokenStore.get», «fetchTenantBillDetail».
+     * Các lời gọi cập nhật gồm «setError», «setLoading», «setDetail», «setProofAmount».
+     * Xử lý lỗi qua «Error», «err».
+     * Điểm gọi trong mã gồm «TenantBillDetailScreen».
+     * H03927 được tham chiếu từ TenantBillDetailScreen.
+     */
     async function fetchDetail() {
       if (!Number.isSafeInteger(numericId) || numericId <= 0) {
         if (active) {
@@ -112,6 +153,14 @@ export default function TenantBillDetailScreen() {
     };
   }, [numericId, reloadTick]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!value», «prev === key».
+   * Nhận «value: string | null | undefined», «key: string», «label: string» từ bên gọi.
+   * Điểm gọi chính gồm «copyPaymentText», «Alert.alert», «label.toLowerCase».
+   * Các lời gọi cập nhật gồm «setCopiedKey», «setTimeout».
+   * Xử lý lỗi qua «catch».
+   * H03928 nhận thao tác từ E03810, E03811, E03812.
+   */
   const handleCopy = async (value: string | null | undefined, key: string, label: string) => {
     if (!value) return;
     try {
@@ -123,6 +172,13 @@ export default function TenantBillDetailScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!qr?.qrDataUrl || qrBusy», «err instanceof Error».
+   * Điểm gọi chính gồm «saveQrImageToGallery», «Alert.alert».
+   * Các lời gọi cập nhật gồm «setQrBusy».
+   * Xử lý lỗi qua «err».
+   * H03929 nhận thao tác từ E03808.
+   */
   const handleSaveQr = async () => {
     const qr = detail?.paymentQr;
     if (!qr?.qrDataUrl || qrBusy) return;
@@ -138,6 +194,13 @@ export default function TenantBillDetailScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!qr?.qrDataUrl || qrBusy», «err instanceof Error».
+   * Điểm gọi chính gồm «formatTenantVnd», «shareQrImage», «Alert.alert».
+   * Các lời gọi cập nhật gồm «setQrBusy».
+   * Xử lý lỗi qua «err».
+   * H03930 nhận thao tác từ E03809.
+   */
   const handleShareQr = async () => {
     const qr = detail?.paymentQr;
     if (!qr?.qrDataUrl || qrBusy) return;
@@ -153,6 +216,12 @@ export default function TenantBillDetailScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!res.canceled && res.assets[0]?.base64».
+   * Điểm gọi chính gồm «ImagePicker.launchImageLibraryAsync».
+   * Các lời gọi cập nhật gồm «setProofImage».
+   * H03931 nhận thao tác từ E03817.
+   */
   const pickImage = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
@@ -165,6 +234,13 @@ export default function TenantBillDetailScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!detail || submitting», «!digits || BigInt(digits) <= 0n», «BigInt(digits) > BigInt(detail.summary.outstanding)».
+   * Điểm gọi chính gồm «proofAmount.replace», «BigInt», «Alert.alert», «tokenStore.get», «submitTenantPaymentConfirmation», «slice».
+   * Các lời gọi cập nhật gồm «setSubmitting», «setDetail», «setShowProofForm», «setProofNote», «setProofImage», «setProofIdempotencyKey».
+   * Xử lý lỗi qua «Error», «err».
+   * H03932 nhận thao tác từ E03819.
+   */
   const handleSubmitConfirmation = async () => {
     if (!detail || submitting) return;
     const digits = proofAmount.replace(/[^\d]/g, '');
@@ -223,7 +299,7 @@ export default function TenantBillDetailScreen() {
   return (
     <SafeAreaView style={s.safe} edges={['top']}>
       <View style={s.header}>
-        <Pressable style={s.backBtn} onPress={() => router.back()} accessibilityLabel="Quay lại">
+        <Pressable style={s.backBtn} /* onPress của Pressable chuyển tới router.back. E03806. */ onPress={() => router.back()} accessibilityLabel="Quay lại">
           <Feather name="arrow-left" size={20} color={c.forestInk} />
         </Pressable>
         <View style={{ flex: 1 }}>
@@ -246,7 +322,7 @@ export default function TenantBillDetailScreen() {
           <Text style={s.errorText}>{error || 'Không tìm thấy hóa đơn.'}</Text>
           <Pressable
             style={[s.secondaryBtn, { flex: 0, paddingHorizontal: 18 }]}
-            onPress={() => {
+            /* hiển thị phụ thuộc nhánh của error || !detail || !sData · cập nhật qua setLoading, setError, setReloadTick. E03807. */ onPress={() => {
               setLoading(true);
               setError(null);
               setReloadTick(t => t + 1);
@@ -315,7 +391,7 @@ export default function TenantBillDetailScreen() {
                     <Pressable
                       style={s.secondaryBtn}
                       disabled={qrBusy}
-                      onPress={() => void handleSaveQr()}
+                      /* khóa khi qrBusy · hiển thị phụ thuộc nhánh của (display?.showQr ?? true) && detail.paymentQr.qrDataUrl · xét !qr?.qrDataUrl || qrBusy · cập nhật qua setQrBusy. E03808 → H03929. */ onPress={() => void handleSaveQr()}
                       accessibilityLabel="Lưu ảnh mã QR"
                     >
                       <Feather name="download" size={15} color="#183B34" />
@@ -324,7 +400,7 @@ export default function TenantBillDetailScreen() {
                     <Pressable
                       style={s.secondaryBtn}
                       disabled={qrBusy}
-                      onPress={() => void handleShareQr()}
+                      /* khóa khi qrBusy · hiển thị phụ thuộc nhánh của (display?.showQr ?? true) && detail.paymentQr.qrDataUrl · xét !qr?.qrDataUrl || qrBusy · cập nhật qua setQrBusy. E03809 → H03930. */ onPress={() => void handleShareQr()}
                       accessibilityLabel="Chia sẻ mã QR"
                     >
                       <Feather name="share-2" size={15} color="#183B34" />
@@ -362,7 +438,7 @@ export default function TenantBillDetailScreen() {
                       </View>
                       <Pressable
                         style={s.copyChip}
-                        onPress={() => void handleCopy(detail.paymentQr?.accountNumber, 'acc', 'Số tài khoản')}
+                        /* hiển thị phụ thuộc nhánh của detail.paymentQr.accountNumber · xét !value · cập nhật qua setCopiedKey, setTimeout. E03810 → H03928. */ onPress={() => void handleCopy(detail.paymentQr?.accountNumber, 'acc', 'Số tài khoản')}
                         accessibilityLabel="Sao chép số tài khoản"
                       >
                         <Feather name={copiedKey === 'acc' ? 'check' : 'copy'} size={14} color="#087E70" />
@@ -380,7 +456,7 @@ export default function TenantBillDetailScreen() {
                 </View>
                 <Pressable
                   style={s.copyChip}
-                  onPress={() => void handleCopy(detail.paymentQr?.amount, 'amt', 'Số tiền')}
+                  /* hiển thị phụ thuộc nhánh của showQrBlock && detail.paymentQr · xét !value · cập nhật qua setCopiedKey, setTimeout. E03811 → H03928. */ onPress={() => void handleCopy(detail.paymentQr?.amount, 'amt', 'Số tiền')}
                   accessibilityLabel="Sao chép số tiền"
                 >
                   <Feather name={copiedKey === 'amt' ? 'check' : 'copy'} size={14} color="#087E70" />
@@ -396,7 +472,7 @@ export default function TenantBillDetailScreen() {
                   </View>
                   <Pressable
                     style={s.copyChip}
-                    onPress={() => void handleCopy(detail.paymentQr?.transferContent, 'memo', 'Nội dung chuyển khoản')}
+                    /* hiển thị phụ thuộc nhánh của (display?.showTransferContent ?? true) && detail.paymentQr.transferContent · xét !value · cập nhật qua setCopiedKey, setTimeout. E03812 → H03928. */ onPress={() => void handleCopy(detail.paymentQr?.transferContent, 'memo', 'Nội dung chuyển khoản')}
                     accessibilityLabel="Sao chép nội dung chuyển khoản"
                   >
                     <Feather name={copiedKey === 'memo' ? 'check' : 'copy'} size={14} color="#087E70" />
@@ -492,7 +568,7 @@ export default function TenantBillDetailScreen() {
                   {detail.hostContact?.phone && (
                     <Pressable
                       style={s.secondaryBtn}
-                      onPress={() => void Linking.openURL(`tel:${detail.hostContact?.phone}`)}
+                      /* hiển thị phụ thuộc detail.hostContact?.phone. E03813. */ onPress={() => void Linking.openURL(`tel:${detail.hostContact?.phone}`)}
                     >
                       <Feather name="phone" size={15} color="#183B34" />
                       <Text style={s.secondaryBtnText}>Gọi chủ trọ</Text>
@@ -500,7 +576,7 @@ export default function TenantBillDetailScreen() {
                   )}
                   <Pressable
                     style={s.primaryBtn}
-                    onPress={() => {
+                    /* hiển thị phụ thuộc nhánh của !showProofForm · cập nhật qua setProofIdempotencyKey, setShowProofForm. E03814 → H03925. */ onPress={() => {
                       setProofIdempotencyKey(makeIdempotencyKey());
                       setShowProofForm(true);
                     }}
@@ -519,16 +595,16 @@ export default function TenantBillDetailScreen() {
                     style={s.input}
                     keyboardType="numeric"
                     value={proofAmount}
-                    onChangeText={setProofAmount}
+                    /* hiển thị phụ thuộc nhánh của !showProofForm · cập nhật qua setProofAmount. E03815. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setProofAmount}
                   />
                   <Text style={s.inputLabel}>Ghi chú / Mã giao dịch (không bắt buộc)</Text>
                   <TextInput
                     style={s.input}
                     placeholder="Ví dụ: Đã chuyển khoản qua VCB..."
                     value={proofNote}
-                    onChangeText={setProofNote}
+                    /* «Ví dụ: Đã chuyển khoản qua VCB...» · hiển thị phụ thuộc nhánh của !showProofForm · cập nhật qua setProofNote. E03816. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setProofNote}
                   />
-                  <Pressable style={s.secondaryBtn} onPress={() => void pickImage()}>
+                  <Pressable style={s.secondaryBtn} /* hiển thị phụ thuộc nhánh của !showProofForm · xét !res.canceled && res.assets[0]?.base64 · cập nhật qua setProofImage. E03817 → H03931. */ onPress={() => void pickImage()}>
                     <Feather name="image" size={15} color="#183B34" />
                     <Text style={s.secondaryBtnText}>
                       {proofImage ? 'Đổi ảnh biên lai' : 'Đính kèm ảnh biên lai (tùy chọn)'}
@@ -536,10 +612,10 @@ export default function TenantBillDetailScreen() {
                   </Pressable>
                   {proofImage && <Image source={{ uri: proofImage }} style={s.previewImg} />}
                   <View style={s.actionRow}>
-                    <Pressable style={s.secondaryBtn} disabled={submitting} onPress={() => setShowProofForm(false)}>
+                    <Pressable style={s.secondaryBtn} disabled={submitting} /* khóa khi submitting · hiển thị phụ thuộc nhánh của !showProofForm · cập nhật qua setShowProofForm. E03818. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setShowProofForm(false)}>
                       <Text style={s.secondaryBtnText}>Hủy</Text>
                     </Pressable>
-                    <Pressable style={s.primaryBtn} disabled={submitting} onPress={() => void handleSubmitConfirmation()}>
+                    <Pressable style={s.primaryBtn} disabled={submitting} /* khóa khi submitting · hiển thị phụ thuộc nhánh của !showProofForm · xét !detail || submitting · cập nhật qua setSubmitting, setDetail, setShowProofForm. E03819 → H03932. */ onPress={() => void handleSubmitConfirmation()}>
                       <Text style={s.primaryBtnText}>{submitting ? 'Đang gửi…' : 'Gửi xác nhận'}</Text>
                     </Pressable>
                   </View>

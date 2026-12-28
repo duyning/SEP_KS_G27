@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho «reverification» với nhóm bộ chọn như «.reverification-notice», «.reverification-icon», «.reverification-content», «.reverification-feedback».
+ * Được tham chiếu từ «ReverificationNotice.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * reverification.css · F00757 · docs/modules/M04.md.
+ */
 .reverification-notice{--rv-border:#fde2a4;--rv-surface:#fffbef;--rv-text:#78350f;display:grid;grid-template-columns:32px minmax(0,1fr);align-items:start;gap:12px;padding:18px 20px;margin:12px 0;border:1px solid var(--rv-border);border-radius:12px;background:var(--rv-surface);color:var(--rv-text);min-width:0;text-align:left;font-size:.875rem;line-height:1.6;overflow-wrap:anywhere}
 .reverification-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:#fff3d6;color:#92400e}
 .reverification-content{min-width:0}.reverification-notice .reverification-title{display:block;margin:2px 0 0;font-size:.9375rem;font-weight:700;line-height:1.5;color:var(--rv-text)}

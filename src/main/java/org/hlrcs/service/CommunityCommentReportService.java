@@ -1,3 +1,11 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho cộng đồng · bình luận · báo cáo · dịch vụ.
+ * Phụ thuộc nội bộ gồm «CommunityReportRequest.java», «Service.java», «UserRepository.java», «AuthService.java», «CommunityService.java», «NoticeService.java».
+ * Được tham chiếu từ «CommunityCommentReportController.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «CommunityCommentReportService», «adminNotifier», «Receipt», «ReportItem», «CommentView», «Focus», «Detail».
+ * CommunityCommentReportService.java · F01739 · docs/modules/M08.md. Bảng liên quan gồm users, moderation_logs.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -15,6 +23,7 @@ import java.util.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
+/* Cung cấp «CommunityCommentReportService» trong phạm vi cộng đồng · bình luận · báo cáo · dịch vụ. */
 @Service @RequiredArgsConstructor
 public class CommunityCommentReportService {
     private final CommunityCommentReportRepository reports;
@@ -26,26 +35,49 @@ public class CommunityCommentReportService {
     private final org.springframework.context.ApplicationEventPublisher events;
     private NoticeService adminNotices;
     private UserRepository adminUsers;
+    /*
+     * Xử lý «adminNotifier» trong phạm vi quản trị.
+     * Đầu vào gồm «notices» (NoticeService), «users» (UserRepository).
+     */
     @org.springframework.beans.factory.annotation.Autowired
     void adminNotifier(NoticeService notices, UserRepository users) {
         this.adminNotices = notices;
         this.adminUsers = users;
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Receipt». */
     public record Receipt(Integer id, LocalDateTime createdAt) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý báo cáo. */
     public record ReportItem(Integer id, String reporter, CommunityReportReason reason, String details, String contentSnapshot,
         LocalDateTime commentUpdatedAt, ReportStatus status, LocalDateTime createdAt, String handler, String resolutionNote, LocalDateTime resolvedAt) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý bình luận. */
     public record CommentView(Integer id, Integer postId, String postTitle, String authorName, String content,
         boolean hidden, boolean available, String version, LocalDateTime updatedAt) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Focus». */
     public record Focus(Integer commentId, Integer rootId, long page) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Detail». */
     public record Detail(CommentView comment, List<ReportItem> reports, org.hlrcs.dto.response.CommunityPostResponse post, Focus focus, boolean postDeleted) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Row». */
     public record Row(Integer commentId, Integer selectedId, String postTitle, String authorName, String excerpt,
         long reportCount, long openCount, LocalDateTime latestAt) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Queue». */
     public record Queue(List<Row> content, int number, int totalPages, long totalElements) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý bài đăng. */
     public record PostRow(Integer postId, Integer selectedReportId, String postTitle, long commentCount, long reportCount, long openCount, LocalDateTime latestAt) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý bài đăng. */
     public record PostQueue(List<PostRow> content, int number, int totalPages, long totalElements) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Count». */
     public record Count(long posts, long comments, long reports) {}
 
+    /*
+     * Thao tác chính đi qua «active», «posts.findForReview», «p.getStatus», «comments.findForModeration», «c.getHiddenAt».
+     * Đầu vào gồm «postId» (Integer), «commentId» (Integer), «request» · yêu cầu (CommunityReportRequest).
+     * Trả về «Receipt».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException», «FieldValidationException».
+     * Điểm dừng trong thân hàm gồm «(authorHidden && !canSeeAuthorHidden) → dừng bằng ngoại lệ», «(Objects.equals(comment.getAuthor().getUserId(), user.getUserId())) → dừng bằng ngoại lệ», «(reports.lockForComment(commentId).stream().anyMatch((r)->r.getReporter().getUserId().equals(user.getUserId()))) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityCommentReportController.submit».
+     */
     @Transactional
     public Receipt submit(Integer postId, Integer commentId, CommunityReportRequest request) {
         var user = active();
@@ -72,6 +104,13 @@ public class CommunityCommentReportService {
         return new Receipt(row.getId(), row.getCreatedAt());
     }
 
+    /*
+     * Thao tác chính đi qua «reporter.getFullName», «comment.getAuthor», «CommunityReportService.reasonLabel», «details.isBlank», «row.getId».
+     * Đầu vào gồm «row» (CommunityCommentReport), «post» (Post), «comment» (Comment), «reporter» (User), «reason» · lý do (CommunityReportReason), «details» (String).
+     * Điểm dừng trong thân hàm gồm «(adminNotices == null || adminUsers == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityCommentReportService.submit».
+     * H07740 · users.
+     */
     private void notifyAdmins(CommunityCommentReport row, Post post, Comment comment, User reporter, CommunityReportReason reason, String details) {
         if (adminNotices == null || adminUsers == null) return;
         String summary = reporter.getFullName() + " đã báo cáo bình luận của " + comment.getAuthor().getFullName()
@@ -83,11 +122,27 @@ public class CommunityCommentReportService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «queue».
+     * Đầu vào gồm «status» · trạng thái (String), «page» · trang kết quả (int).
+     * Trả về «Queue».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «CommunityCommentReportController.queue», «CommunityCommentReportService.queue».
+     */
     @Transactional(readOnly = true)
     public Queue queue(String status, int page) {
         return queue(status, page, null);
     }
 
+    /*
+     * Thao tác chính đi qua «admin», «reports.grouped», «statuses», «PageRequest.of», «reports.findAllById».
+     * Đầu vào gồm «status» · trạng thái (String), «page» · trang kết quả (int), «postId» (Integer).
+     * Trả về «Queue».
+     * Thực thi trong transaction chỉ đọc.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(page < 0 || page > 1000000) → dừng bằng ngoại lệ», «(postId != null && postId < 1) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityCommentReportController.queue», «CommunityCommentReportService.queue».
+     */
     @Transactional(readOnly = true)
     public Queue queue(String status, int page, Integer postId) {
         admin();
@@ -104,6 +159,15 @@ public class CommunityCommentReportService {
         }).toList(), result.getNumber(), result.getTotalPages(), result.getTotalElements());
     }
 
+    /*
+     * Thao tác chính đi qua «admin», «reports.groupedPosts», «statuses», «PageRequest.of», «reports.findAllById».
+     * Đầu vào gồm «status» · trạng thái (String), «page» · trang kết quả (int).
+     * Trả về «PostQueue».
+     * Thực thi trong transaction chỉ đọc.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(page < 0 || page > 1000000) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityCommentReportController.posts».
+     */
     @Transactional(readOnly = true)
     public PostQueue postQueue(String status, int page) {
         admin();
@@ -115,6 +179,12 @@ public class CommunityCommentReportService {
             row.getCommentCount(), row.getReportCount(), row.getOpenCount(), row.getLatestAt())).toList(), result.getNumber(), result.getTotalPages(), result.getTotalElements());
     }
 
+    /*
+     * Thao tác chính đi qua «admin», «reports.totals», «statuses», «counts.put», «total.getPosts».
+     * Trả về «Map<String, Count>» với các giá trị trực tiếp như «counts».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «CommunityCommentReportController.stats».
+     */
     @Transactional(readOnly = true)
     public Map<String, Count> stats() {
         admin(); var counts = new LinkedHashMap<String, Count>();
@@ -124,6 +194,13 @@ public class CommunityCommentReportService {
         return counts;
     }
 
+    /*
+     * Thao tác chính đi qua «admin», «reports.findById», «detail», «comments.findByCommentIdAndPost_PostId», «report.getCommentId».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Trả về «Detail».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «CommunityCommentReportController.detail», «CommunityCommentReportService.detail», «CommunityCommentReportService.resolve».
+     */
     @Transactional(readOnly = true)
     public Detail detail(Integer id) {
         admin();
@@ -131,6 +208,16 @@ public class CommunityCommentReportService {
         return detail(report, comments.findByCommentIdAndPost_PostId(report.getCommentId(), report.getPostId()).orElse(null));
     }
 
+    /*
+     * Thao tác chính đi qua «admin», «reason.strip», «reports.locate», «posts.findForReview», «report.getPostId».
+     * Đầu vào gồm «id» · định danh (Integer), «action» (String), «reason» · lý do (String), «expectedVersion» (String).
+     * Trả về «Detail».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException», «FieldValidationException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(!Set.of(…, …).contains(action)) → dừng bằng ngoại lệ», «(reason == null || reason.strip().length() < 10 || reason.strip().length() > 1000) → dừng bằng ngoại lệ», «(selected.getStatus() != ReportStatus.OPEN) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityCommentReportController.resolve».
+     * H07746 · moderation_logs.
+     */
     @Transactional
     public Detail resolve(Integer id, String action, String reason, String expectedVersion) {
         var handler = admin();
@@ -164,6 +251,12 @@ public class CommunityCommentReportService {
         return detail(selected, comment);
     }
 
+    /*
+     * Thao tác chính đi qua «report.getCommentId», «report.getPostId», «report.getPostTitle», «report.getAuthorName», «comment.getContent».
+     * Đầu vào gồm «report» (CommunityCommentReport), «comment» (Comment).
+     * Trả về «Detail».
+     * Điểm gọi trong mã gồm «CommunityCommentReportController.detail», «CommunityCommentReportService.detail», «CommunityCommentReportService.resolve».
+     */
     private Detail detail(CommunityCommentReport report, Comment comment) {
         var view = new CommentView(report.getCommentId(), report.getPostId(), report.getPostTitle(), report.getAuthorName(),
             comment == null ? null : comment.getContent(), comment != null && comment.getHiddenAt() != null,
@@ -181,6 +274,14 @@ public class CommunityCommentReportService {
             r.getStatus(), r.getCreatedAt(), r.getHandler() == null ? null : r.getHandler().getFullName(), r.getResolutionNote(), r.getResolvedAt())).toList(),
             post == null ? CommunityReportSnapshot.read(report.getPostSnapshot()) : community.response(post, true), focus, post == null);
     }
+    /*
+     * Thao tác chính đi qua «HexFormat.of», «MessageDigest.getInstance», «comment.getContent», «comment.getUpdatedAt», «comment.getHiddenAt».
+     * Đầu vào gồm «comment» (Comment).
+     * Trả về «String».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm dừng trong thân hàm gồm «(comment == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityCommentReportService.resolve», «CommunityCommentReportService.detail».
+     */
     private String version(Comment comment) {
         if (comment == null) return "deleted";
         try {
@@ -188,6 +289,13 @@ public class CommunityCommentReportService {
                 (comment.getContent()+"|"+comment.getUpdatedAt()+"|"+comment.getHiddenAt()).getBytes(StandardCharsets.UTF_8)));
         } catch (java.security.NoSuchAlgorithmException e) {throw new IllegalStateException(e);}
     }
+    /*
+     * Xử lý «statuses» trong phạm vi cộng đồng · bình luận · báo cáo · dịch vụ.
+     * Đầu vào gồm «status» · trạng thái (String).
+     * Trả về «Set<ReportStatus>».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm gọi trong mã gồm «CommunityCommentReportService.queue», «CommunityCommentReportService.postQueue», «CommunityCommentReportService.stats».
+     */
     private Set<ReportStatus> statuses(String status) {
         return switch(status) {
             case "OPEN" -> Set.of(ReportStatus.OPEN); case "RESOLVED" -> Set.of(ReportStatus.RESOLVED);
@@ -195,17 +303,46 @@ public class CommunityCommentReportService {
             default -> throw new BadRequestException("Trạng thái báo cáo không hợp lệ.");
         };
     }
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «user.getStatus».
+     * Trả về «User» với các giá trị trực tiếp như «user».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(user.getStatus() != UserStatus.ACTIVE) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityCommentReportService.submit», «CommunityCommentReportService.admin».
+     */
     private User active() {
         var user = auth.getCurrentUser();
         if (user.getStatus() != UserStatus.ACTIVE) throw new AppException("Tài khoản không hoạt động.", HttpStatus.FORBIDDEN);
         return user;
     }
+    /*
+     * Thao tác chính đi qua «active», «user.getRole».
+     * Trả về «User» với các giá trị trực tiếp như «user».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(user.getRole() != UserRole.ADMIN) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityCommentReportService.queue», «CommunityCommentReportService.postQueue», «CommunityCommentReportService.stats».
+     */
     private User admin() {
         var user = active();
         if (user.getRole() != UserRole.ADMIN) throw new AppException("Chỉ Admin được xử lý báo cáo.", HttpStatus.FORBIDDEN);
         return user;
     }
+    /*
+     * Xử lý «missing» trong phạm vi cộng đồng · bình luận · báo cáo · dịch vụ.
+     * Trả về «ResourceNotFoundException».
+     * Điểm gọi trong mã gồm «CommunityCommentReportService.submit».
+     */
     private ResourceNotFoundException missing() {return new ResourceNotFoundException("Không tìm thấy bình luận hoặc báo cáo khả dụng.");}
+    /*
+     * Xử lý «conflict» trong phạm vi cộng đồng · bình luận · báo cáo · dịch vụ.
+     * Trả về «AppException».
+     * Điểm gọi trong mã gồm «CommunityCommentReportService.resolve».
+     */
     private AppException conflict() {return new AppException("Báo cáo hoặc bình luận đã được xử lý. Vui lòng tải lại.", HttpStatus.CONFLICT);}
+    /*
+     * Thao tác chính đi qua «events.publishEvent».
+     * Đầu vào gồm «postId» (Integer).
+     * Điểm gọi trong mã gồm «CommunityCommentReportService.submit», «CommunityCommentReportService.resolve».
+     */
     private void changed(Integer postId) {events.publishEvent(new CommunityRealtimeEvent("comment-reports", postId, null, false, false, true));}
 }

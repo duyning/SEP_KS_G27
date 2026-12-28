@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-map-step-navigation.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «TestMap», «constructor», «addListener», «remove», «panTo», «unbindAll», «TestMarker».
+ * check-map-step-navigation.cjs · F00072 · docs/modules/M05.md.
+ */
 // Dev-server regression. Configure VITE_GOOGLE_MAPS_API_KEY=test-only if no key
 // is configured; the SDK is mocked before boot and never contacts Google.
 const assert=require('node:assert/strict');
@@ -11,25 +17,51 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   await page.addInitScript(()=>{
    sessionStorage.setItem('hlrcs_access_token','map-regression');
    window.__mapTest={mode:'normal',delay:0,created:0,detachAttempts:0,connectedDetach:0,removedListeners:0};
+   /* Tổ chức phương thức và trạng thái cho bản đồ. */
    class TestMap{
+    /*
+     * Điểm gọi chính gồm «element.append», «document.createElement».
+     * Nhận «element» từ bên gọi.
+     */
     constructor(element){this.element=element;window.__mapTest.created++;element.append(document.createElement('div'));}
-    addListener(){return {remove(){if(window.__mapTest.mode==='listener-error')throw new Error('SDK listener already disposed');window.__mapTest.removedListeners++;}};}
+    /* Tạo hoặc ghi nhận «addListener» trong phạm vi bản đồ. */
+    addListener(){return {/* Các điều kiện ảnh hưởng đến kết quả gồm «window.__mapTest.mode==='listener-error'». Xử lý lỗi qua «Error». */ remove(){if(window.__mapTest.mode==='listener-error')throw new Error('SDK listener already disposed');window.__mapTest.removedListeners++;}};}
+    /* Xử lý «panTo» trong phạm vi bản đồ. */
     panTo(){}
+    /* Xử lý «unbindAll» trong phạm vi bản đồ. */
     unbindAll(){}
    }
+   /* Tổ chức phương thức và trạng thái cho nhà trọ, phòng và tìm kiếm. */
    class TestMarker{
+    /*
+     * Xử lý «constructor» trong phạm vi bản đồ.
+     * Nhận «options» từ bên gọi.
+     */
     constructor(options){this.map=options.map;this.position=options.position;}
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «value===null», «this.host?.isConnected», «window.__mapTest.mode==='marker-error'||!this.host?.isConnected».
+     * Nhận «value» từ bên gọi.
+     * Xử lý lỗi qua «TypeError».
+     */
     set map(value){
      if(value===null){window.__mapTest.detachAttempts++;if(this.host?.isConnected)window.__mapTest.connectedDetach++;
       if(window.__mapTest.mode==='marker-error'||!this.host?.isConnected)throw new TypeError("Cannot read properties of undefined (reading 'getRootNode')");}
      this.host=value?.element;
     }
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «value&&window.__mapTest.mode==='update-error'».
+     * Nhận «value» từ bên gọi.
+     * Xử lý lỗi qua «Error».
+     */
     set position(value){if(value&&window.__mapTest.mode==='update-error')throw new Error('SDK position unavailable');this.point=value;}
+    /* Xử lý «position» trong phạm vi bản đồ. */
     get position(){return this.point;}
+    /* Tạo hoặc ghi nhận «addEventListener» trong phạm vi bản đồ. */
     addEventListener(){}
+    /* Gỡ hoặc kết thúc «removeEventListener» trong phạm vi bản đồ. */
     removeEventListener(){}
    }
-   window.google={maps:{event:{trigger(){}},importLibrary:async kind=>{
+   window.google={maps:{event:{/* Xử lý «trigger» trong phạm vi bản đồ. */ trigger(){}},/* Các điều kiện ảnh hưởng đến kết quả gồm «kind==='maps'». Nhận «kind» từ bên gọi. Trả về Promise khi thao tác bất đồng bộ kết thúc. */ importLibrary:async kind=>{
     await new Promise(resolve=>setTimeout(resolve,window.__mapTest.delay));
     return kind==='maps'?{Map:TestMap}:{AdvancedMarkerElement:TestMarker};
    }}};
@@ -45,7 +77,9 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   await page.goto(base+'/host/property/new');
   await page.locator('#name').fill('Nhà trọ kiểm thử bản đồ');
   await page.locator('#description').fill('Nhà trọ yên tĩnh, thông tin liên hệ rõ ràng và có bãi để xe chung.');
+  /* Điểm gọi chính gồm «click», «page.getByRole». */
   const next=()=>page.getByRole('button',{name:'Tiếp tục',exact:true}).click();
+  /* Điểm gọi chính gồm «click», «page.getByRole». */
   const back=()=>page.getByRole('button',{name:'Quay lại',exact:true}).click();
   for(const mode of ['normal','marker-error','listener-error','auth-error','update-error']){
    await page.evaluate(mode=>{window.__mapTest.mode=mode;window.__mapTest.delay=0;},mode);

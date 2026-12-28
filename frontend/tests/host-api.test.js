@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của chủ trọ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «host.js».
+ * Điểm đọc đầu tiên gồm «getItem».
+ * host-api.test.js · F00846 · docs/modules/M04.md.
+ */
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { hostApi } from '../src/services/host.js';
@@ -15,8 +22,8 @@ test('batch room creation sends preview and photos together and verifies linked 
  globalThis.fetch=async()=>new Response(JSON.stringify({success:true,data:{...details,roomTypeId:34,amenities:[],rooms:[]}}));
  await assert.rejects(hostApi.createRoomTypeWithRooms(details,layout,[]),error=>error.status===502);
 });
-globalThis.sessionStorage = { getItem: () => 'test-token' };
-globalThis.localStorage = { getItem: () => null };
+globalThis.sessionStorage = { /* Đọc hoặc tra cứu «getItem» trong phạm vi chủ trọ. */ getItem: () => 'test-token' };
+globalThis.localStorage = { /* Đọc hoặc tra cứu «getItem» trong phạm vi chủ trọ. */ getItem: () => null };
 after(() => Object.assign(globalThis, original));
 
 test('eligibility is authoritative and malformed data never grants access', async()=>{

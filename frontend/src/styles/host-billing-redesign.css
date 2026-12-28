@@ -1,3 +1,9 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ · hóa đơn và công nợ với nhóm bộ chọn như «.hb-page», «.hb-month-timeline», «.hb-month-pill», «.hb-missing-card».
+ * Được tham chiếu từ «RoomBillingPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-billing-redesign.css · F00684 · docs/modules/M02.md.
+ */
 /* ==========================================================================
    NestHub Host Portal — Task-First Redesign for "Hóa đơn & công nợ"
    Clean, compact, scannable property management dashboard styling.

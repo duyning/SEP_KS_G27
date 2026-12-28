@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp các định danh và thao tác dùng cho vận hành.
+ * Được tham chiếu từ «support-tickets-store.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * mockStaffData.js · F00449 · docs/modules/M04.md.
+ */
 // Prototype Demo Fixtures for nhân viên Portal (HL_RCS)
 export const MOCK_STAFF_VERIFICATIONS = [
   {

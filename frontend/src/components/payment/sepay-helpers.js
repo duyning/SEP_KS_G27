@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý SePay.
+ * Được tham chiếu từ «SepaySettings.jsx», «RoomListingQRModal.jsx», «AssignPropertyAccountDialog.jsx», «ReceivingAccountsSection.jsx», «sepay-and-qr-redesign.test.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «formatSepayDateTime», «pick», «maskAccountNumber», «resolveSepayStatus», «resolveWebhookStatus», «resolveTokenStatus», «normalizeBankToken».
+ * sepay-helpers.js · F00366 · docs/modules/M02.md.
+ */
 const dateTimeFormatter = new Intl.DateTimeFormat('vi-VN', {
   hour: '2-digit',
   minute: '2-digit',
@@ -6,6 +13,11 @@ const dateTimeFormatter = new Intl.DateTimeFormat('vi-VN', {
   year: 'numeric',
 });
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!value», «Number.isNaN(parsed.getTime())», «!dd || !mo || !yyyy».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «parsed.getTime», «dateTimeFormatter.formatToParts», «pick», «dateTimeFormatter.format».
+ */
 /**
  * Format an ISO timestamp to Vietnamese display "HH:mm · dd/MM/yyyy".
  * Returns null if the timestamp is absent or invalid.
@@ -15,6 +27,12 @@ export function formatSepayDateTime(value) {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return null;
   const parts = dateTimeFormatter.formatToParts(parsed);
+  /*
+   * Điểm gọi chính gồm «parts.find».
+   * Nhận «type» · loại từ bên gọi.
+   * Điểm gọi trong mã gồm «formatSepayDateTime».
+   * H01560 được tham chiếu từ formatSepayDateTime.
+   */
   const pick = type => parts.find(p => p.type === type)?.value || '';
   const hh = pick('hour');
   const mm = pick('minute');
@@ -25,6 +43,11 @@ export function formatSepayDateTime(value) {
   return `${hh}:${mm} · ${dd}/${mo}/${yyyy}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!cleaned», «cleaned.startsWith('****')».
+ * Nhận «rawAccount» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «replace», «String», «cleaned.startsWith», «cleaned.slice».
+ */
 /**
  * Mask a bank account number to show only the last 4 characters ("****6248").
  * Never exposes the full account number in summary or selection UI.
@@ -37,6 +60,11 @@ export function maskAccountNumber(rawAccount) {
   return `****${tail}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «checking», «!link», «loadError».
+ * Nhận «{ link, checking = false, loadError = '' } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «test».
+ */
 /**
  * Resolve the UI status badge metadata strictly from backend link data and live request states.
  * Never infers connection success or invalid token without backend confirmation.
@@ -66,6 +94,10 @@ export function resolveSepayStatus({ link, checking = false, loadError = '' } = 
   return { key: 'linked', label: 'Đã liên kết', tone: 'success' };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!link || !link.linked», «link.syncError», «link.lastWebhookAt».
+ * Nhận «{ link, webhookLoaded = false } = {}» từ bên gọi.
+ */
 /**
  * Resolve Webhook verification status strictly from real backend fields.
  * Never claims Webhook is verified simply because SePay is linked.
@@ -86,6 +118,11 @@ export function resolveWebhookStatus({ link, webhookLoaded = false } = {}) {
   return { key: 'not_received', label: 'Chưa nhận Webhook', tone: 'warning' };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «inspectError», «inspectedValid», «!link?.linked».
+ * Nhận «{ link, inspectedValid = false, inspectError = '' } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «test».
+ */
 /**
  * Resolve API Token status metadata strictly from backend connection & live inspection state.
  */
@@ -105,17 +142,36 @@ export function resolveTokenStatus({ link, inspectedValid = false, inspectError 
   return { key: 'configured', label: 'Đang hoạt động', tone: 'success' };
 }
 
+/*
+ * Điểm gọi chính gồm «replace», «toLowerCase», «String».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «matchesSepayAccount».
+ * H01565 được tham chiếu từ matchesSepayAccount.
+ */
 function normalizeBankToken(value) {
   return String(value ?? '')
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «digits.length >= 4».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «replace», «String», «digits.slice».
+ * Điểm gọi trong mã gồm «matchesSepayAccount».
+ * H01566 được tham chiếu từ matchesSepayAccount.
+ */
 function extractLastFourDigits(value) {
   const digits = String(value ?? '').replace(/\D/g, '');
   return digits.length >= 4 ? digits.slice(-4) : '';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!account || account.status !== 'ACTIVE'», «account.setupMethod === 'UPLOADED_QR'», «typeof account.sepaySupported === 'boolean'».
+ * Nhận «account», «sepayLink» từ bên gọi.
+ * Điểm gọi chính gồm «Boolean», «extractLastFourDigits», «filter», «map», «sepayLink.supportedAccounts.some», «Number».
+ * Điểm gọi trong mã gồm «resolveAccountPurposes».
+ */
 /**
  * Determine whether a BankAccount record supports automated SePay reconciliation.
  * Prefers the authoritative backend `sepaySupported` flag when present; falls back to
@@ -159,6 +215,11 @@ export function matchesSepayAccount(account, sepayLink) {
   return candidates.some(token => token === sepayBank || token.includes(sepayBank) || sepayBank.includes(token));
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(account?.assignedProperties)», «assignedCount > 0».
+ * Nhận «account» từ bên gọi.
+ * Điểm gọi trong mã gồm «resolveAccountPurposes».
+ */
 /**
  * Derive unified payment scope strictly from property assignments.
  * Under the unified property payment account model, any account assigned to a property
@@ -184,6 +245,11 @@ export function resolveUnifiedPaymentScope(account) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!scope.assigned», «matchesSepayAccount(account, sepayLink)».
+ * Nhận «account», «sepayLink» từ bên gọi.
+ * Điểm gọi chính gồm «resolveUnifiedPaymentScope», «matchesSepayAccount», «items.push».
+ */
 /**
  * @deprecated Kept as compatibility alias for existing imports; returns unified scope list.
  */
@@ -197,6 +263,13 @@ export function resolveAccountPurposes(account, sepayLink) {
   return items;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!text», «typeof navigator === 'undefined' || !navigator.clipboard?.writeText».
+ * Nhận «value», «label = 'nội dung'» từ bên gọi.
+ * Điểm gọi chính gồm «String», «navigator.clipboard.writeText».
+ * Xử lý lỗi qua «catch».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 /**
  * Copy text using Clipboard API with safe error handling.
  * Returns { ok: boolean, message: string } so callers never report false success.

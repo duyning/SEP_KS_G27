@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý nhà trọ.
+ * Phụ thuộc nội bộ gồm «inline-error.tsx», «tokens.ts», «animated-pressable.tsx», «property-change-upload.ts», «property-change.ts», «property-registration.ts».
+ * Được tham chiếu từ «property-change.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PropertyChangeReviewProps», «PropertyChangeReview».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * property-change-review.tsx · F01065 · docs/modules/M05.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
@@ -14,6 +23,7 @@ import {
 import { hostPropertyPhotoSource } from '@/services/property-change-upload';
 import type { RegistrationAsset, RegistrationValues } from '@/services/property-registration';
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ. */
 interface PropertyChangeReviewProps {
   diff: PropertyChangeDiff;
   baseline: RegistrationValues;
@@ -30,6 +40,12 @@ interface PropertyChangeReviewProps {
   onEditSection: (section: PropertyChangeSectionId) => void;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «firstRetained», «newPhotos[0]», «!diff.hasAnyChange».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «originalPhotos.find», «retainedPhotoIds.includes», «hostPropertyPhotoSource», «diff.fieldDiffs.filter», «diff.reverificationReasons.map», «basicDiffs.map».
+ * Trả về cây giao diện cho React render.
+ */
 export function PropertyChangeReview({
   diff,
   baseline,
@@ -110,7 +126,7 @@ export function PropertyChangeReview({
         <View style={s.card}>
           <View style={s.cardHead}>
             <Text style={s.cardTitle}>Thông tin cơ bản ({basicDiffs.length})</Text>
-            <AnimatedPressable onPress={() => onEditSection('basic')}>
+            <AnimatedPressable /* hiển thị phụ thuộc nhánh của basicDiffs.length > 0. E05223. Tra nơi truyền E04085. */ onPress={() => onEditSection('basic')}>
               <Text style={s.editLink}>Sửa</Text>
             </AnimatedPressable>
           </View>
@@ -139,7 +155,7 @@ export function PropertyChangeReview({
         <View style={s.card}>
           <View style={s.cardHead}>
             <Text style={s.cardTitle}>Vị trí nhà trọ</Text>
-            <AnimatedPressable onPress={() => onEditSection('location')}>
+            <AnimatedPressable /* hiển thị phụ thuộc nhánh của locationDiffs.length > 0 || diff.locationChanged. E05224. Tra nơi truyền E04085. */ onPress={() => onEditSection('location')}>
               <Text style={s.editLink}>Sửa</Text>
             </AnimatedPressable>
           </View>
@@ -177,7 +193,7 @@ export function PropertyChangeReview({
         <View style={s.card}>
           <View style={s.cardHead}>
             <Text style={s.cardTitle}>Tiện ích & Quy định</Text>
-            <AnimatedPressable onPress={() => onEditSection('amenities')}>
+            <AnimatedPressable /* hiển thị phụ thuộc nhánh của hasAmenitiesOrRulesDiff. E05225. Tra nơi truyền E04085. */ onPress={() => onEditSection('amenities')}>
               <Text style={s.editLink}>Sửa</Text>
             </AnimatedPressable>
           </View>
@@ -255,7 +271,7 @@ export function PropertyChangeReview({
         <View style={s.card}>
           <View style={s.cardHead}>
             <Text style={s.cardTitle}>Hình ảnh nhà trọ</Text>
-            <AnimatedPressable onPress={() => onEditSection('photos')}>
+            <AnimatedPressable /* hiển thị phụ thuộc nhánh của diff.photosChanged. E05226. Tra nơi truyền E04085. */ onPress={() => onEditSection('photos')}>
               <Text style={s.editLink}>Sửa</Text>
             </AnimatedPressable>
           </View>
@@ -288,7 +304,7 @@ export function PropertyChangeReview({
         <View style={s.card}>
           <View style={s.cardHead}>
             <Text style={s.cardTitle}>Hồ sơ xác minh ({diff.replacedDocuments.length})</Text>
-            <AnimatedPressable onPress={() => onEditSection('documents')}>
+            <AnimatedPressable /* hiển thị phụ thuộc nhánh của diff.replacedDocuments.length > 0. E05227. Tra nơi truyền E04085. */ onPress={() => onEditSection('documents')}>
               <Text style={s.editLink}>Sửa</Text>
             </AnimatedPressable>
           </View>
@@ -320,7 +336,7 @@ export function PropertyChangeReview({
           placeholder="Ghi chú ngắn lý do cập nhật (ví dụ: Đổi số hotline quản lý, cập nhật ảnh mặt tiền mới)..."
           placeholderTextColor={c.textMuted}
           value={changeReason}
-          onChangeText={onChangeReason}
+          /* «Ghi chú ngắn lý do cập nhật (ví dụ: Đổi số hotline quản lý, cập nhật ảnh mặt tiền mới)...» · điểm xử lý onChangeReason. E05228. Tra nơi truyền E04083. */ onChangeText={onChangeReason}
           maxLength={1000}
         />
       </View>
@@ -333,7 +349,7 @@ export function PropertyChangeReview({
           accessibilityState={{ checked: termsAccepted }}
           accessibilityLabel="Tôi xác nhận các thông tin đề nghị thay đổi là chính xác"
           style={s.checkboxRow}
-          onPress={onToggleTerms}
+          /* onPress của AnimatedPressable chuyển tới onToggleTerms. E05229. Tra nơi truyền E04084. */ onPress={onToggleTerms}
         >
           <Feather
             name={termsAccepted ? 'check-square' : 'square'}

@@ -1,9 +1,19 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-community-price.cjs» cho cộng đồng và kiểm duyệt.
+ * Điểm đọc đầu tiên gồm «checkBrowser», «close», «cancel», «open», «main».
+ * check-community-price.cjs · F00043 · docs/modules/M08.md.
+ */
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.FRONTEND_URL || 'http://127.0.0.1:5173';
 
 // Exercises the form only. It does not submit a post or modify database records.
+/*
+ * Điểm gọi chính gồm «chromium.launch», «browser.newContext», «context.newPage», «page.on», «errors.push», «page.goto».
+ * Nhận «channel» từ bên gọi.
+ */
 async function checkBrowser(channel) {
   const browser = await chromium.launch({ channel, headless: true });
   try {
@@ -83,8 +93,23 @@ async function checkBrowser(channel) {
     assert.equal(await price.inputValue(), '');
     let confirmationCount = 0;
     page.on('dialog', async dialog => { confirmationCount++; await dialog.dismiss(); });
+    /*
+     * Điểm gọi chính gồm «click», «getByRole», «page.getByRole».
+     * Điểm gọi trong mã gồm «checkBrowser».
+     * H00074 được tham chiếu từ checkBrowser.
+     */
     const close = () => page.getByRole('dialog').getByRole('button', { name: 'Đóng', exact: true }).click();
+    /*
+     * Điểm gọi chính gồm «click», «getByRole», «page.getByRole».
+     * Điểm gọi trong mã gồm «checkBrowser».
+     * H00075 được tham chiếu từ checkBrowser.
+     */
     const cancel = () => page.getByRole('dialog').getByRole('button', { name: 'Hủy', exact: true }).click();
+    /*
+     * Điểm gọi chính gồm «click», «page.getByRole».
+     * Điểm gọi trong mã gồm «checkBrowser».
+     * H00076 được tham chiếu từ checkBrowser.
+     */
     const open = () => page.getByRole('button', { name: 'Đăng bài viết mới', exact: true }).click();
     await page.locator('#postTitle').fill('a');
     await close();
@@ -114,6 +139,10 @@ async function checkBrowser(channel) {
     console.log(`PASS ${channel} ${browser.version()} on ${base}: price editing/IME, clearing all draft text or price closes without warning, remaining text still requires confirmation. No post submitted.`);
   } finally { await browser.close(); }
 }
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «process.env.BROWSER_CHANNEL».
+ * Điểm gọi chính gồm «Promise.all», «channels.map».
+ */
 async function main() {
   const channels = process.env.BROWSER_CHANNEL ? [process.env.BROWSER_CHANNEL] : ['msedge', 'chrome'];
   await Promise.all(channels.map(checkBrowser));

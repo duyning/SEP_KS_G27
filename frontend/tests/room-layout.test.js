@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của phòng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «room-layout.js».
+ * room-layout.test.js · F00889 · docs/modules/M05.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateRoomLayout,layoutIssues,nextRoomSequence,applyLayoutPattern,copyFloorLayout,selectLayoutNumbers} from '../src/services/room-layout.js';

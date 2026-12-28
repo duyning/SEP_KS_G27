@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp các định danh và thao tác dùng cho «motion».
+ * Được tham chiếu từ «community.tsx», «explore.tsx», «services.tsx», «[postId].tsx», «create.tsx», «mine.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «triggerHaptic», «useReducedMotionPreference».
+ * motion.ts · F01120 · docs/modules/M04.md.
+ */
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
@@ -82,6 +89,12 @@ export const MotionTokens = {
   },
 } as const;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Platform.OS === 'web'», «type».
+ * Nhận «type: 'light' | 'medium' | 'success' | 'selection' = 'light'» từ bên gọi.
+ * Điểm gọi chính gồm «Haptics.impactAsync», «Haptics.notificationAsync», «Haptics.selectionAsync».
+ * Xử lý lỗi qua «catch».
+ */
 /**
  * Safe Haptics feedback utility
  */
@@ -109,12 +122,20 @@ export async function triggerHaptic(
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «mounted».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []».
+ * Điểm gọi chính gồm «useState», «then», «AccessibilityInfo.isReduceMotionEnabled», «AccessibilityInfo.addEventListener».
+ * Các lời gọi cập nhật gồm «setReduceMotion».
+ */
 /**
  * Hook to detect and observe system Reduced Motion preference
  */
 export function useReducedMotionPreference(): boolean {
+  /* Trạng thái «reduceMotion» được cập nhật qua «setReduceMotion» trong «useReducedMotionPreference». K05068 · Nơi đặt lại gồm useReducedMotionPreference. */
   const [reduceMotion, setReduceMotion] = useState(false);
 
+  /* Hiệu ứng liên quan đến «then», «AccessibilityInfo.isReduceMotionEnabled», «setReduceMotion» với danh sách phụ thuộc rỗng. Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     let mounted = true;
     void AccessibilityInfo.isReduceMotionEnabled().then(enabled => {

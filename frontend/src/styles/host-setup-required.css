@@ -1,3 +1,8 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ với nhóm bộ chọn như «.hsr», «.hsr-heading», «.hsr-eyebrow», «.hsr-refresh».
+ * host-setup-required.css · F00714 · docs/modules/M04.md.
+ */
 .hsr{--hsr-ink:#142b35;--hsr-muted:#526573;--hsr-action:#0f766e;--hsr-line:#dce7e9;max-width:1280px;margin:auto;color:var(--hsr-ink);min-width:0}
 .hsr-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:24px}
 .hsr-eyebrow{font-size:.65rem;font-weight:800;letter-spacing:.11em;color:var(--hsr-action);line-height:1.7}

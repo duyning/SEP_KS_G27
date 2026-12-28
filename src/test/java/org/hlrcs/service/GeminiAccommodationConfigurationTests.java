@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của tìm phòng qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «GeminiAccommodationConfigurationTests», «accommodationCanReuseThePropertyDescriptionKeyUnlessAnOverrideIsConfigured».
+ * GeminiAccommodationConfigurationTests.java · F01972 · docs/modules/M05.md.
+ */
 package org.hlrcs.service;
 
 import org.junit.jupiter.api.Test;
@@ -8,7 +14,9 @@ import java.io.IOException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+/* Kiểm thử các trường hợp của tìm phòng. */
 class GeminiAccommodationConfigurationTests {
+    /* Thao tác chính đi qua «environment.getPropertySources», «assertEquals», «environment.getRequiredProperty», «environment.setProperty». T01201 đối chiếu qua assertEquals. */
     @Test
     void accommodationCanReuseThePropertyDescriptionKeyUnlessAnOverrideIsConfigured() throws IOException {
         var environment = new MockEnvironment();

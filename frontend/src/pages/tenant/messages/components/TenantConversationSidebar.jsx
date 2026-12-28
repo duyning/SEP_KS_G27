@@ -1,3 +1,12 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Màn hình hoặc route cho người thuê · hội thoại.
+ * Phụ thuộc nội bộ gồm «messaging.js».
+ * Được tham chiếu từ «MessagesPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «TenantConversationSidebar».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * TenantConversationSidebar.jsx · F00536 · docs/modules/M13.md. Các thao tác có thể đi qua A00222.
+ */
 import {
   Building2,
   Home,
@@ -17,6 +26,12 @@ const FILTERS = [
   { key: 'UNREAD', label: 'Chưa đọc' },
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «filter === f.key», «rentals.length > 1», «active».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «rentals.find», «FILTERS.map», «rentals.map», «landlordItems.map», «Boolean», «toUpperCase».
+ * Trả về cây giao diện cho React render.
+ */
 export default function TenantConversationSidebar({
   searchQ,
   onSearchChange,
@@ -64,10 +79,10 @@ export default function TenantConversationSidebar({
             placeholder="Tìm chủ trọ hoặc nhóm nhà trọ..."
             maxLength={100}
             value={searchQ}
-            onChange={e => onSearchChange(e.target.value)}
+            /* «Tìm chủ trọ hoặc nhóm nhà trọ» · điểm xử lý onSearchChange. E03633. Tra nơi truyền E02544. */ onChange={e => onSearchChange(e.target.value)}
           />
           {searchQ && (
-            <button type="button" aria-label="Xóa từ khóa tìm kiếm" onClick={() => onSearchChange('')}>
+            <button type="button" aria-label="Xóa từ khóa tìm kiếm" /* «Xóa từ khóa tìm kiếm» · hiển thị phụ thuộc searchQ. E03634. Tra nơi truyền E02544. */ onClick={() => onSearchChange('')}>
               <X size={14} />
             </button>
           )}
@@ -82,7 +97,7 @@ export default function TenantConversationSidebar({
               role="tab"
               aria-selected={filter === f.key}
               className={filter === f.key ? 'is-active' : ''}
-              onClick={() => onFilterChange(f.key)}
+              /* onClick của button chuyển tới onFilterChange. E03635. Tra nơi truyền E02545. */ onClick={() => onFilterChange(f.key)}
             >
               {f.label}
             </button>
@@ -99,7 +114,7 @@ export default function TenantConversationSidebar({
               <select
                 aria-label="Chọn nhà trọ và phòng đang thuê"
                 value={`${activeRental.propertyId}:${activeRental.roomId}`}
-                onChange={e => onSelectRentalKey?.(e.target.value)}
+                /* «Chọn nhà trọ và phòng đang thuê» · hiển thị phụ thuộc nhánh của rentals.length > 1. E03636. Tra nơi truyền E02546. */ onChange={e => onSelectRentalKey?.(e.target.value)}
               >
                 {rentals.map(r => (
                   <option key={`${r.propertyId}:${r.roomId}`} value={`${r.propertyId}:${r.roomId}`}>
@@ -133,7 +148,7 @@ export default function TenantConversationSidebar({
                       type="button"
                       disabled={busy}
                       className={`tm-item ${active ? 'is-active' : ''} ${unread > 0 ? 'is-unread' : ''}`}
-                      onClick={() => onOpenLandlord(contact, conversation)}
+                      /* khóa khi busy · hiển thị phụ thuộc showLandlords && landlordItems.length > 0. E03637. Tra nơi truyền E02547. Đích có thể có A00222. */ onClick={() => onOpenLandlord(contact, conversation)}
                     >
                       <span className="tm-avatar is-user is-landlord" aria-hidden="true">
                         {contact.landlordName?.charAt(0).toUpperCase() || 'C'}
@@ -188,7 +203,7 @@ export default function TenantConversationSidebar({
                     <button
                       type="button"
                       className={`tm-item ${active ? 'is-active' : ''} ${g.unreadCount > 0 ? 'is-unread' : ''}`}
-                      onClick={() => onSelectGroup(g.id)}
+                      /* hiển thị phụ thuộc showGroups && groups.length > 0. E03638. Tra nơi truyền E02548. */ onClick={() => onSelectGroup(g.id)}
                     >
                       <span className="tm-avatar is-group" aria-hidden="true">
                         <Building2 size={17} />
@@ -232,7 +247,7 @@ export default function TenantConversationSidebar({
                     <button
                       type="button"
                       className={`tm-item ${active ? 'is-active' : ''} ${conv.unreadCount > 0 ? 'is-unread' : ''}`}
-                      onClick={() => onSelectConversation(conv.id)}
+                      /* hiển thị phụ thuộc showOtherDirect && otherDirectItems.length > 0. E03639. Tra nơi truyền E02549. */ onClick={() => onSelectConversation(conv.id)}
                     >
                       <span className="tm-avatar is-user is-muted" aria-hidden="true">
                         {conv.peer?.name?.charAt(0).toUpperCase() || '?'}

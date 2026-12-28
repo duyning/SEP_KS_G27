@@ -1,3 +1,11 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho sự cố · báo cáo · dịch vụ.
+ * Phụ thuộc nội bộ gồm «IncidentReportAttachment.java», «PropertyGroupMember.java», «Service.java», «UserStatus.java», «AppException.java», «BadRequestException.java», «ResourceNotFoundException.java».
+ * Được tham chiếu từ «IncidentReportController.java», «MessagingHubController.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «IncidentReportService», «EligibleRoomView», «AttachmentView», «HistoryEntryView», «ReportSummaryView», «ReportDetailView», «DashboardStats».
+ * IncidentReportService.java · F01785 · docs/modules/M13.md. Bảng liên quan gồm property_group_members, rooms, rental_contracts, incident_reports.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -25,6 +33,7 @@ import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Collectors;
 
+/* Cung cấp «IncidentReportService» trong phạm vi sự cố · báo cáo · dịch vụ. */
 /**
  * Tenant -> Landlord Incident Reporting Workflow integrated with 1-to-1 Messaging & Property Group Chat.
  */
@@ -51,6 +60,7 @@ public class IncidentReportService {
     private final NoticeService notices;
     private final RealtimeOutbox realtime;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý phòng. */
     public record EligibleRoomView(
             Integer propertyId,
             String propertyName,
@@ -62,6 +72,7 @@ public class IncidentReportService {
             Long groupId
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «AttachmentView». */
     public record AttachmentView(
             Long id,
             String stage,
@@ -70,6 +81,7 @@ public class IncidentReportService {
             long size
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «HistoryEntryView». */
     public record HistoryEntryView(
             Long id,
             String previousStatus,
@@ -80,6 +92,7 @@ public class IncidentReportService {
             Instant createdAt
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý báo cáo. */
     public record ReportSummaryView(
             Long id,
             String reportCode,
@@ -104,6 +117,7 @@ public class IncidentReportService {
             Instant resolvedAt
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý báo cáo. */
     public record ReportDetailView(
             ReportSummaryView summary,
             String description,
@@ -115,6 +129,7 @@ public class IncidentReportService {
             List<HistoryEntryView> history
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý tổng quan. */
     public record DashboardStats(
             long total,
             long pending,
@@ -122,8 +137,10 @@ public class IncidentReportService {
             long resolved
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý nhà trọ. */
     public record PropertyOption(Integer propertyId, String name) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý chủ trọ · tổng quan. */
     public record LandlordDashboardView(
             DashboardStats stats,
             List<ReportSummaryView> items,
@@ -133,6 +150,13 @@ public class IncidentReportService {
             List<PropertyOption> properties
     ) {}
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «u.getStatus».
+     * Trả về «User» với các giá trị trực tiếp như «u».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(u.getStatus() != UserStatus.ACTIVE) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «IncidentReportService.getEligibleRoomsForTenant», «IncidentReportService.createReport», «IncidentReportService.getDetail».
+     */
     private User viewer() {
         User u = auth.getCurrentUser();
         if (u.getStatus() != UserStatus.ACTIVE) {
@@ -141,6 +165,13 @@ public class IncidentReportService {
         return u;
     }
 
+    /*
+     * Thao tác chính đi qua «viewer», «PropertyGroupLifecycleService.isVerifiedEmailUser», «lifecycle.syncForVerifiedUser», «members.findActiveMembershipsWithGroup», «tenant.getUserId».
+     * Trả về «List<EligibleRoomView>» với các giá trị trực tiếp như «out».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(!PropertyGroupLifecycleService.isVerifiedEmailUser(tenant)) → trả về sớm», «(activeMemberships.isEmpty()) → trả về sớm», «(prop == null || prop.getOwner() == null) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «IncidentReportController.eligibleRooms», «MessagingHubController.hub», «IncidentReportService.createReport».
+     */
     /**
      * Auto-resolves eligible (property, room, contract) pairs for the logged-in tenant so
      * they never have to manually retype property or room info when reporting an incident.
@@ -200,6 +231,16 @@ public class IncidentReportService {
         return out;
     }
 
+    /*
+     * Chọn phòng từ các hợp đồng đang có hiệu lực của người gửi. Trường hợp không có phòng đủ điều kiện bị từ chối ngay trước khi lưu ảnh và báo cáo. Thao tác chính đi qua «viewer», «getEligibleRoomsForTenant», «eligible.isEmpty», «eligible.stream», «e.propertyId».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «roomId» · phòng cần xử lý (Integer), «rawCategory» (String), «rawTitle» (String), «rawDescription» (String), «rawPriority» (String), «rawVisibility» (String), «photos» (List<MultipartFile>).
+     * Trả về «ReportDetailView».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(eligible.isEmpty()) → dừng bằng ngoại lệ», «(title.length() < 3 || title.length() > 180) → dừng bằng ngoại lệ», «(description.length() < 5 || description.length() > 3000) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «IncidentReportController.createJson», «IncidentReportController.createMultipart».
+     * H08140 · incident_reports, incident_report_history, property_group_chats.
+     */
     @Transactional
     public ReportDetailView createReport(
             Integer propertyId,
@@ -313,6 +354,14 @@ public class IncidentReportService {
         return buildDetail(saved, tenant.getUserId());
     }
 
+    /*
+     * Thao tác chính đi qua «viewer», «reports.findById», «verifyReadAccess», «current.getUserId», «buildDetail».
+     * Đầu vào gồm «reportId» (Long).
+     * Trả về «ReportDetailView».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «IncidentReportController.detail».
+     * H08141 · incident_reports.
+     */
     @Transactional(readOnly = true)
     public ReportDetailView getDetail(Long reportId) {
         User current = viewer();
@@ -322,6 +371,16 @@ public class IncidentReportService {
         return buildDetail(report, current.getUserId());
     }
 
+    /*
+     * Thao tác chính đi qua «viewer», «reports.findById», «report.getLandlordId», «landlord.getUserId», «report.getStatus».
+     * Đầu vào gồm «reportId» (Long), «rawStatus» (String), «rawNote» (String), «estimatedCompletionAt» (Instant), «resolutionPhotos» (List<MultipartFile>).
+     * Trả về «ReportDetailView».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(!Objects.equals(report.getLandlordId(), landlord.getUserId())) → dừng bằng ngoại lệ», «(prev == Status.CANCELLED) → dừng bằng ngoại lệ», «(note != null && note.length() > 2000) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «IncidentReportController.hostUpdateJson», «IncidentReportController.hostUpdateMultipart».
+     * H08142 · incident_reports, incident_report_history, users.
+     */
     @Transactional
     public ReportDetailView updateByLandlord(
             Long reportId,
@@ -393,6 +452,16 @@ public class IncidentReportService {
         return buildDetail(report, landlord.getUserId());
     }
 
+    /*
+     * Thao tác chính đi qua «viewer», «reports.findById», «report.getReporterId», «tenant.getUserId», «action.trim».
+     * Đầu vào gồm «reportId» (Long), «action» (String), «rawNote» (String), «extraPhotos» (List<MultipartFile>).
+     * Trả về «ReportDetailView».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(!Objects.equals(report.getReporterId(), tenant.getUserId())) → dừng bằng ngoại lệ», «(note != null && note.length() > 2000) → dừng bằng ngoại lệ», «(prev == Status.RESOLVED || prev == Status.CANCELLED) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «IncidentReportController.tenantActionJson», «IncidentReportController.tenantActionMultipart».
+     * H08143 · incident_reports, incident_report_history, users.
+     */
     @Transactional
     public ReportDetailView tenantAction(
             Long reportId,
@@ -478,6 +547,14 @@ public class IncidentReportService {
         return buildDetail(report, tenant.getUserId());
     }
 
+    /*
+     * Thao tác chính đi qua «viewer», «rawStatus.isBlank», «parseEnum», «rawCategory.isBlank», «rawPriority.isBlank».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «rawStatus» (String), «rawCategory» (String), «rawPriority» (String), «query» · truy vấn (String), «page» · trang kết quả (int), «size» · kích thước (int).
+     * Trả về «LandlordDashboardView».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «IncidentReportController.hostDashboard».
+     * H08144 · incident_reports.
+     */
     @Transactional(readOnly = true)
     public LandlordDashboardView getLandlordDashboard(
             Integer propertyId,
@@ -528,18 +605,42 @@ public class IncidentReportService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «reports.countByLandlordIdAndStatus».
+     * Đầu vào gồm «landlordId» (Integer).
+     * Trả về «long» với các giá trị trực tiếp như «0L».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm dừng trong thân hàm gồm «(landlordId == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «MessagingHubController.hub».
+     * H08145 · incident_reports.
+     */
     @Transactional(readOnly = true)
     public long countPendingForLandlord(Integer landlordId) {
         if (landlordId == null) return 0L;
         return reports.countByLandlordIdAndStatus(landlordId, Status.PENDING);
     }
 
+    /*
+     * Thao tác chính đi qua «viewer», «toSummaryViews», «reports.findByReporterIdOrderByCreatedAtDescIdDesc», «current.getUserId».
+     * Trả về «List<ReportSummaryView>».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «IncidentReportController.myReports».
+     * H08146 · incident_reports.
+     */
     @Transactional(readOnly = true)
     public List<ReportSummaryView> listMyTenantReports() {
         User current = viewer();
         return toSummaryViews(reports.findByReporterIdOrderByCreatedAtDescIdDesc(current.getUserId()), current.getUserId());
     }
 
+    /*
+     * Thao tác chính đi qua «viewer», «members.findByGroup_IdAndUserIdAndMembershipStatus», «current.getUserId», «me.getGroup», «reports.findByPropertyIdOrderByCreatedAtDescIdDesc».
+     * Đầu vào gồm «groupId» · nhóm (Long).
+     * Trả về «List<ReportSummaryView>».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «MessagingHubController.groupIncidents».
+     * H08147 · property_group_members, incident_reports.
+     */
     @Transactional(readOnly = true)
     public List<ReportSummaryView> listForGroup(Long groupId) {
         User current = viewer();
@@ -557,6 +658,14 @@ public class IncidentReportService {
         return toSummaryViews(visible, current.getUserId());
     }
 
+    /*
+     * Thao tác chính đi qua «viewer», «directConversations.findById», «c.getLowUser», «current.getUserId», «c.getHighUser».
+     * Đầu vào gồm «conversationId» (Long).
+     * Trả về «List<ReportSummaryView>».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «MessagingHubController.directIncidents».
+     * H08148 · messaging_conversations, incident_reports.
+     */
     @Transactional(readOnly = true)
     public List<ReportSummaryView> listForDirectConversation(Long conversationId) {
         User current = viewer();
@@ -581,6 +690,15 @@ public class IncidentReportService {
         return toSummaryViews(combined.stream().limit(30).toList(), current.getUserId());
     }
 
+    /*
+     * Thao tác chính đi qua «viewer», «reports.findById», «report.getReporterId», «current.getUserId», «report.getLandlordId».
+     * Đầu vào gồm «reportId» (Long), «attachmentId» (Long).
+     * Trả về «CommunityImageService.ImageContent».
+     * Thực thi trong transaction chỉ đọc.
+     * Có nhánh phát sinh «AppException».
+     * Điểm gọi trong mã gồm «IncidentReportController.downloadAttachment».
+     * H08149 · incident_reports.
+     */
     @Transactional(readOnly = true)
     public CommunityImageService.ImageContent downloadAttachment(Long reportId, Long attachmentId) {
         User current = viewer();
@@ -597,6 +715,14 @@ public class IncidentReportService {
         return new CommunityImageService.ImageContent(file.getContent(), file.getContentType(), file.getFileName());
     }
 
+    /*
+     * Thao tác chính đi qua «report.getReporterId», «report.getLandlordId», «report.getVisibility», «report.getGroupId», «members.findByGroup_IdAndUserIdAndMembershipStatus».
+     * Đầu vào gồm «report» (IncidentReport), «userId» · tài khoản (Integer).
+     * Có nhánh phát sinh «ResourceNotFoundException».
+     * Điểm dừng trong thân hàm gồm «(Objects.equals(report.getReporterId(), userId) || Objects.equals(report.getLandlordId(), userId)) → trả về sớm».
+     * Điểm gọi trong mã gồm «IncidentReportService.getDetail».
+     * H08150 · property_group_members.
+     */
     private void verifyReadAccess(IncidentReport report, Integer userId) {
         if (Objects.equals(report.getReporterId(), userId) || Objects.equals(report.getLandlordId(), userId)) {
             return;
@@ -608,6 +734,13 @@ public class IncidentReportService {
         throw new ResourceNotFoundException("Không tìm thấy báo cáo sự cố hoặc bạn không có quyền xem.");
     }
 
+    /*
+     * Thao tác chính đi qua «r.getLandlordId», «r.getReporterId», «toSummaryViews», «attachments.metadata», «r.getId».
+     * Đầu vào gồm «r» (IncidentReport), «viewerId» (Integer).
+     * Trả về «ReportDetailView».
+     * Điểm gọi trong mã gồm «IncidentReportService.createReport», «IncidentReportService.getDetail», «IncidentReportService.updateByLandlord».
+     * H08151 · incident_report_history, users.
+     */
     private ReportDetailView buildDetail(IncidentReport r, Integer viewerId) {
         boolean isLandlord = Objects.equals(r.getLandlordId(), viewerId);
         boolean isReporter = Objects.equals(r.getReporterId(), viewerId);
@@ -657,6 +790,14 @@ public class IncidentReportService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «rows.isEmpty», «rows.stream», «Collectors.toSet», «userIds.add», «r.getReporterId».
+     * Đầu vào gồm «rows» (List<IncidentReport>), «viewerId» (Integer).
+     * Trả về «List<ReportSummaryView>».
+     * Điểm dừng trong thân hàm gồm «(rows.isEmpty()) → trả về sớm».
+     * Điểm gọi trong mã gồm «IncidentReportService.getLandlordDashboard», «IncidentReportService.listMyTenantReports», «IncidentReportService.listForGroup».
+     * H08152 · users.
+     */
     private List<ReportSummaryView> toSummaryViews(List<IncidentReport> rows, Integer viewerId) {
         if (rows.isEmpty()) return List.of();
         Set<Integer> propIds = rows.stream().map(IncidentReport::getPropertyId).collect(Collectors.toSet());
@@ -701,6 +842,12 @@ public class IncidentReportService {
         }).toList();
     }
 
+    /*
+     * Thao tác chính đi qua «scopes.add», «report.getReporterId», «report.getLandlordId», «report.getVisibility», «report.getGroupId».
+     * Đầu vào gồm «report» (IncidentReport).
+     * Điểm gọi trong mã gồm «IncidentReportService.createReport», «IncidentReportService.updateByLandlord», «IncidentReportService.tenantAction».
+     * H08153 · property_group_members.
+     */
     private void emitIncidentRealtime(IncidentReport report) {
         Set<String> scopes = new HashSet<>();
         scopes.add("user:" + report.getReporterId());
@@ -713,8 +860,17 @@ public class IncidentReportService {
         realtime.record("message.created", report.getId(), scopes);
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ValidatedPhoto». */
     private record ValidatedPhoto(String fileName, String contentType, String digest, byte[] bytes) {}
 
+    /*
+     * Thao tác chính đi qua «files.isEmpty», «files.size», «file.isEmpty», «CommunityImageService.validate», «out.add».
+     * Đầu vào gồm «files» · các tệp (List<MultipartFile>).
+     * Trả về «List<ValidatedPhoto>» với các giá trị trực tiếp như «out».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(files == null || files.isEmpty()) → trả về sớm», «(files.size() > MAX_ATTACHMENTS_PER_ACTION) → dừng bằng ngoại lệ», «(file == null || file.isEmpty()) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «IncidentReportService.createReport», «IncidentReportService.updateByLandlord», «IncidentReportService.tenantAction».
+     */
     private List<ValidatedPhoto> validatePhotos(List<MultipartFile> files) {
         if (files == null || files.isEmpty()) return List.of();
         if (files.size() > MAX_ATTACHMENTS_PER_ACTION) {
@@ -729,6 +885,11 @@ public class IncidentReportService {
         return out;
     }
 
+    /*
+     * Thao tác chính đi qua «attachments.save», «IncidentReportAttachment.builder», «p.fileName», «p.contentType», «p.bytes».
+     * Đầu vào gồm «report» (IncidentReport), «uploaderId» (Integer), «stage» (Stage), «photos» (List<ValidatedPhoto>), «now» (Instant).
+     * Điểm gọi trong mã gồm «IncidentReportService.createReport», «IncidentReportService.updateByLandlord», «IncidentReportService.tenantAction».
+     */
     private void savePhotos(IncidentReport report, Integer uploaderId, Stage stage, List<ValidatedPhoto> photos, Instant now) {
         for (ValidatedPhoto p : photos) {
             attachments.save(IncidentReportAttachment.builder()
@@ -746,6 +907,14 @@ public class IncidentReportService {
         if (!photos.isEmpty()) attachments.flush();
     }
 
+    /*
+     * Thao tác chính đi qua «raw.isBlank», «Enum.valueOf», «raw.trim».
+     * Đầu vào gồm «type» · loại (Class<E>), «raw» (String), «fallback» (E), «errorMsg» (String).
+     * Trả về «E» với các giá trị trực tiếp như «fallback».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(fallback != null) → trả về sớm».
+     * Điểm gọi trong mã gồm «IncidentReportService.createReport», «IncidentReportService.updateByLandlord», «IncidentReportService.getLandlordDashboard».
+     */
     private static <E extends Enum<E>> E parseEnum(Class<E> type, String raw, E fallback, String errorMsg) {
         if (raw == null || raw.isBlank()) {
             if (fallback != null) return fallback;
@@ -758,6 +927,13 @@ public class IncidentReportService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «HexFormat.of», «MessageDigest.getInstance».
+     * Đầu vào gồm «bytes» (byte[]).
+     * Trả về «String».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm gọi trong mã gồm «IncidentReportService.validatePhotos».
+     */
     private static String sha256Hex(byte[] bytes) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
@@ -766,6 +942,12 @@ public class IncidentReportService {
         }
     }
 
+    /*
+     * Xử lý «statusLabel» trong phạm vi sự cố · báo cáo · dịch vụ.
+     * Đầu vào gồm «s» (Status).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «IncidentReportService.updateByLandlord».
+     */
     public static String statusLabel(Status s) {
         return switch (s) {
             case PENDING -> "Chờ tiếp nhận";

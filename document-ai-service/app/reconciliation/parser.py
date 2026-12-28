@@ -1,3 +1,7 @@
+# Module Thanh toán, hóa đơn và đặt cọc · Dịch vụ xử lý tài liệu. parser.py · F00021 · docs/modules/M02.md.
+# Cung cấp các định danh và thao tác dùng cho «parser».
+# Được tham chiếu từ «routes.py», «test_pipeline.py». Tra cứu thêm trong tài liệu đường gọi hàm.
+# Điểm đọc đầu tiên gồm «_strip_accents», «normalize_iso_date», «_make_field», «parse_vietnamese_identity_ocr», «find_after».
 from __future__ import annotations
 
 import re
@@ -5,11 +9,18 @@ import unicodedata
 from typing import Any
 
 
+# Xử lý «_strip_accents» trong phạm vi «parser.py».
+# Đầu vào gồm «value».
+# Điểm gọi trong thân hàm gồm «unicodedata.normalize», «replace», «join», «unicodedata.category».
+# Kết quả theo kiểu «str».
 def _strip_accents(value: str) -> str:
     nfkd = unicodedata.normalize("NFD", value)
     return "".join(ch for ch in nfkd if unicodedata.category(ch) != "Mn").replace("đ", "d").replace("Đ", "D")
 
 
+# Chuẩn hóa hoặc chuyển đổi «normalize_iso_date» trong phạm vi «parser.py».
+# Đầu vào gồm «raw».
+# Điểm gọi trong thân hàm gồm «raw.strip», «re.search», «int», «m.group», «m2.group».
 def normalize_iso_date(raw: str | None) -> str | None:
     if not raw:
         return None
@@ -27,6 +38,9 @@ def normalize_iso_date(raw: str | None) -> str | None:
     return None
 
 
+# Xử lý «_make_field» trong phạm vi «parser.py».
+# Đầu vào gồm «field_name», «raw_value», «normalized_value», «confidence», «bbox», «page».
+# Điểm gọi trong thân hàm gồm «strip», «str», «raw_value.strip», «round», «float».
 def _make_field(
     field_name: str,
     raw_value: str | None,
@@ -63,6 +77,9 @@ def _make_field(
     }
 
 
+# Chuẩn hóa hoặc chuyển đổi «parse_vietnamese_identity_ocr» trong phạm vi định danh · nhận dạng ký tự.
+# Đầu vào gồm «lines», «side».
+# Điểm gọi trong thân hàm gồm «upper», «_strip_accents», «str», «line.get», «re.search», «m.group».
 def parse_vietnamese_identity_ocr(lines: list[dict[str, Any]], side: str = "FRONT") -> dict[str, dict[str, Any]]:
     """Deterministic OCR line parser for Vietnamese CCCD/CMND without hallucination.
 
@@ -72,6 +89,9 @@ def parse_vietnamese_identity_ocr(lines: list[dict[str, Any]], side: str = "FRON
     fields: dict[str, dict[str, Any]] = {}
     normalized_lines = [(_strip_accents(str(line.get("text", ""))).upper(), line) for line in lines]
 
+    # Đọc hoặc tra cứu «find_after» trong phạm vi «parser.py».
+    # Đầu vào gồm «patterns», «next_line_fallback».
+    # Điểm gọi trong thân hàm gồm «enumerate», «strip», «str», «line.get», «re.search», «raw_text.find».
     def find_after(patterns: list[str], next_line_fallback: bool = True) -> tuple[str | None, float | None, Any]:
         for idx, (norm_text, line) in enumerate(normalized_lines):
             raw_text = str(line.get("text", "")).strip()

@@ -1,9 +1,20 @@
+/*
+ * Module Xem phòng và lịch hẹn · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-host-viewings.cjs» cho xem phòng và lịch hẹn.
+ * Điểm đọc đầu tiên gồm «main».
+ * check-host-viewings.cjs · F00067 · docs/modules/M11.md.
+ */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.FRONTEND_URL || 'http://127.0.0.1:5173';
 const output = process.env.CHECK_OUTPUT || path.resolve(__dirname, '../migration/host-viewings-check');
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!actual.data.properties.length && !actual.data.pendingRegistrationCount», «response.status === 200», «width === 390».
+ * Dùng đường dẫn API làm dữ liệu của kịch bản kiểm tra.
+ * Điểm gọi chính gồm «fs.mkdirSync», «assert.doesNotMatch», «fs.readFileSync», «path.resolve», «chromium.launch», «browser.newPage».
+ */
 async function main() {
   fs.mkdirSync(output, { recursive: true });
   assert.doesNotMatch(fs.readFileSync(path.resolve(__dirname, '../src/pages/host/HostViewingRequestsPage.jsx'), 'utf8'), /MOCK_HOST|fixtures\/|DemoNoticeBanner|handleAccept|handleReject/);

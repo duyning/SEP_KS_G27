@@ -1,8 +1,22 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp các thao tác Google cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «auth.ts».
+ * Được tham chiếu từ «google-sign-in-button.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «googleSignInAvailability», «isGoogleClientId», «startGoogleBrowser», «requestGoogleIdToken».
+ * google-sign-in.ts · F01152 · docs/modules/M04.md.
+ */
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Platform } from 'react-native';
 import { openURL } from 'expo-linking';
 import { AuthError, authApi, googleBrowserOrigin, type GoogleBrowserAttempt } from './auth';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Constants.executionEnvironment === ExecutionEnvironment.StoreClient», «googleBrowserOrigin()», «!webClientId || !isGoogleClientId(webClientId)».
+ * Điểm gọi chính gồm «googleBrowserOrigin», «process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID.trim», «isGoogleClientId», «process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID.trim».
+ * Điểm gọi trong mã gồm «requestGoogleIdToken».
+ * H05211 được tham chiếu từ GoogleSignInButton, requestGoogleIdToken.
+ */
 export function googleSignInAvailability(): { available: boolean; mode?: 'browser' | 'native'; reason?: string } {
   if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) {
     return googleBrowserOrigin()
@@ -25,10 +39,24 @@ export function googleSignInAvailability(): { available: boolean; mode?: 'browse
   return { available: true, mode: 'native' };
 }
 
+/*
+ * Điểm gọi chính gồm «test».
+ * Nhận «value: string» từ bên gọi.
+ * Điểm gọi trong mã gồm «googleSignInAvailability».
+ * H05212 được tham chiếu từ googleSignInAvailability.
+ */
 function isGoogleClientId(value: string): boolean {
   return /^[\w-]+\.apps\.googleusercontent\.com$/.test(value);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!origin», «signal.aborted».
+ * Nhận «signal: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «googleBrowserOrigin», «authApi.startGoogleBrowser», «openURL».
+ * Xử lý lỗi qua «AuthError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05213 được tham chiếu từ press.
+ */
 export async function startGoogleBrowser(signal: AbortSignal): Promise<GoogleBrowserAttempt> {
   const origin = googleBrowserOrigin();
   if (!origin) throw new AuthError('Chưa cấu hình địa chỉ HTTPS đăng nhập Google.', 'config');
@@ -39,6 +67,13 @@ export async function startGoogleBrowser(signal: AbortSignal): Promise<GoogleBro
   return attempt;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «availability.mode !== 'native'», «Platform.OS === 'android'», «!sdk.isSuccessResponse(response)».
+ * Điểm gọi chính gồm «googleSignInAvailability», «sdk.GoogleSignin.configure», «trim», «process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID.trim», «sdk.GoogleSignin.hasPlayServices», «sdk.GoogleSignin.signIn».
+ * Xử lý lỗi qua «AuthError», «catch», «error».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05214 được tham chiếu từ press.
+ */
 export async function requestGoogleIdToken(): Promise<string | null> {
   const availability = googleSignInAvailability();
   if (availability.mode !== 'native') {

@@ -1,0 +1,1043 @@
+/*
+ * Module Cộng đồng · Stylesheet dành riêng cho Modal Chi tiết bài viết 2 cột (Scoped .cmd-*).
+ * Đồng bộ hoàn toàn với Design System NestHub (#0F766E, #0F172A, #F8FAFC, #E2E8F0).
+ * Không ảnh hưởng CSS toàn cục hay bất kỳ màn hình nào khác.
+ */
+
+.cmd-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10010;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.54);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.cmd-dialog {
+  width: min(1200px, 94vw);
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 24px 80px rgba(15, 23, 42, 0.24);
+  color: #0f172a;
+}
+
+/* ===== 1. HEADER CỐ ĐỊNH ===== */
+.cmd-header {
+  flex-shrink: 0;
+  min-height: 70px;
+  padding: 12px 24px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.cmd-header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.cmd-header-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.cmd-header-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+}
+
+.cmd-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.cmd-header-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #334155;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.cmd-header-icon-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.cmd-header-icon-btn.is-saved {
+  color: #0f766e;
+  background: #f0fdfa;
+}
+
+.cmd-header-icon-btn:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
+.cmd-header-sep {
+  width: 1px;
+  height: 24px;
+  background: #e2e8f0;
+  margin: 0 4px;
+}
+
+/* ===== 2. BODY CHIA 2 CỘT (52% | 48%) ===== */
+.cmd-body {
+  display: grid;
+  grid-template-columns: minmax(0, 52fr) minmax(0, 48fr);
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.cmd-col-left {
+  padding: 24px;
+  border-right: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.cmd-col-right {
+  position: relative;
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.cmd-right-premium-accent {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 200px;
+  height: 130px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.75;
+}
+
+.cmd-col-right > :not(.cmd-right-premium-accent) {
+  position: relative;
+  z-index: 1;
+}
+
+/* ===== 3. CỘT TRÁI — THƯ VIỆN ẢNH ===== */
+.cmd-gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cmd-main-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: 410px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+}
+
+.cmd-main-stage.is-ad-premium {
+  border: 2px solid #f59e0b;
+  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.16);
+}
+
+.cmd-main-stage.is-ad-featured {
+  border: 2px solid #a855f7;
+  box-shadow: 0 6px 18px rgba(147, 51, 234, 0.14);
+}
+
+.cmd-main-stage.is-ad-basic {
+  border: 1.5px solid #0d9488;
+}
+
+.cmd-main-stage.is-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cmd-placeholder-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  padding: 20px;
+}
+
+.cmd-placeholder-copy strong {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.cmd-placeholder-copy span {
+  font-size: 13.5px;
+  opacity: 0.8;
+}
+
+.cmd-main-img-trigger {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.cmd-main-img-trigger img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.cmd-main-img-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.cmd-zoom-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.62);
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.cmd-zoom-btn:hover {
+  background: rgba(15, 23, 42, 0.85);
+}
+
+.cmd-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.cmd-nav-btn:hover {
+  background: #ffffff;
+  transform: translateY(-50%) scale(1.06);
+}
+
+.cmd-nav-btn.is-prev { left: 14px; }
+.cmd-nav-btn.is-next { right: 14px; }
+
+.cmd-counter-pill {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 4;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* Danh sách ảnh thu nhỏ (tối đa 4 ảnh hiển thị ngang, cuộn ngang khi >4) */
+.cmd-thumbs-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+
+.cmd-thumb-btn {
+  flex: 0 0 calc((100% - 30px) / 4);
+  min-width: 90px;
+  height: 86px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #f1f5f9;
+  cursor: pointer;
+  opacity: 0.82;
+  transition: border-color 150ms ease, opacity 150ms ease;
+}
+
+.cmd-thumb-btn:hover {
+  opacity: 1;
+}
+
+.cmd-thumb-btn.is-active {
+  border: 3px solid #0f766e;
+  padding: 2px;
+  background: #ffffff;
+  opacity: 1;
+}
+
+.cmd-thumb-btn img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 7px;
+  object-fit: cover;
+}
+
+.cmd-thumb-loading {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #e2e8f0;
+}
+
+/* ===== 4. CỘT TRÁI — THÔNG TIN NGƯỜI ĐĂNG ===== */
+.cmd-author-bar {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cmd-author-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cmd-author-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #ccfbf1;
+  color: #0f766e;
+  font-size: 16px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.cmd-author-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cmd-author-name {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #0f172a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmd-author-date {
+  font-size: 13.5px;
+  color: #64748b;
+}
+
+.cmd-report-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.cmd-report-btn:hover:not(:disabled) {
+  border-color: #94a3b8;
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.cmd-report-btn.is-danger {
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.cmd-report-btn.is-danger:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
+.cmd-report-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ===== 5. CỘT PHẢI — THÔNG TIN CHÍNH ===== */
+.cmd-badges-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cmd-cat-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.cmd-status-chip {
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.cmd-post-title {
+  margin: 2px 0 0;
+  font-size: clamp(22px, 2.15vw, 27px);
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+  overflow-wrap: anywhere;
+}
+
+.cmd-post-location {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
+  color: #475569;
+}
+
+.cmd-post-location svg {
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.cmd-post-price {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.cmd-price-main {
+  font-size: clamp(26px, 2.4vw, 31px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: #0f766e;
+  font-variant-numeric: tabular-nums;
+}
+
+.cmd-price-unit {
+  font-size: 16px;
+  font-weight: 500;
+  color: #475569;
+}
+
+/* Khối Thông tin nhanh 2 cột */
+.cmd-quick-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: #f1f5f9;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-top: 2px;
+}
+
+.cmd-quick-strip.is-single {
+  grid-template-columns: 1fr;
+}
+
+.cmd-quick-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding-right: 12px;
+}
+
+.cmd-quick-item:nth-child(2) {
+  padding-left: 16px;
+  padding-right: 0;
+}
+
+.cmd-quick-item:nth-child(2)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  background: #cbd5e1;
+}
+
+.cmd-quick-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #334155;
+  flex-shrink: 0;
+}
+
+.cmd-quick-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.cmd-quick-label {
+  font-size: 12.5px;
+  color: #64748b;
+}
+
+.cmd-quick-value {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmd-decision-note {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+/* ===== 6. THANH TAB & NỘI DUNG TAB ===== */
+.cmd-tabs-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 4px;
+}
+
+.cmd-tablist {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  border-bottom: 1px solid #e2e8f0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.cmd-tablist::-webkit-scrollbar {
+  display: none;
+}
+
+.cmd-tab-btn {
+  position: relative;
+  padding: 10px 2px 12px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  color: #64748b;
+  font: inherit;
+  font-size: 15.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+
+.cmd-tab-btn:hover {
+  color: #0f766e;
+}
+
+.cmd-tab-btn.is-active {
+  color: #0f766e;
+  font-weight: 700;
+  border-bottom-color: #0f766e;
+}
+
+.cmd-tab-btn:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.cmd-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cmd-excerpt-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.65;
+  color: #334155;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.cmd-full-description {
+  font-size: 15px;
+  line-height: 1.7;
+  color: #334155;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cmd-amenities-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+}
+
+.cmd-amenities-grid li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: #1e293b;
+}
+
+.cmd-amenities-grid svg {
+  color: #0f766e;
+  flex-shrink: 0;
+}
+
+.cmd-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: #0f766e;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cmd-expand-btn:hover {
+  color: #115e59;
+  text-decoration: underline;
+}
+
+.cmd-videos-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Bảng Chi phí / Giao nhận */
+.cmd-fact-table {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cmd-fact-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 2px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.cmd-fact-row:last-child {
+  border-bottom: 0;
+}
+
+.cmd-fact-row dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14.5px;
+  color: #475569;
+  font-weight: 500;
+}
+
+.cmd-fact-row dt svg {
+  color: #0f766e;
+  flex-shrink: 0;
+}
+
+.cmd-fact-row dd {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #0f172a;
+  text-align: right;
+}
+
+.cmd-fact-row.is-highlight dd {
+  color: #0f766e;
+  font-size: 15.5px;
+}
+
+.cmd-info-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f0fdfa;
+  border: 1px solid #ccfbf1;
+  color: #115e59;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.cmd-info-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.cmd-empty-note {
+  margin: 0;
+  padding: 18px 14px;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 14px;
+  text-align: center;
+}
+
+/* Tinh gọn component CommunityPostComments bên trong Tab Bình luận */
+.cmd-comments-panel .community-comments {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.cmd-comments-panel .community-comments > h3 {
+  display: none;
+}
+
+.cmd-comments-panel textarea {
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+/* ===== 7. FOOTER CỐ ĐỊNH ===== */
+.cmd-footer {
+  flex-shrink: 0;
+  min-height: 74px;
+  padding: 14px 24px;
+  border-top: 1px solid #e2e8f0;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cmd-footer-left,
+.cmd-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cmd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.cmd-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.cmd-btn-outline {
+  background: #ffffff;
+  border: 1px solid #0f766e;
+  color: #0f766e;
+}
+
+.cmd-btn-outline:hover:not(:disabled) {
+  background: #f0fdfa;
+  border-color: #115e59;
+  color: #115e59;
+}
+
+.cmd-btn-primary {
+  background: #0f766e;
+  border: 1px solid #0f766e;
+  color: #ffffff;
+  padding: 0 22px;
+}
+
+.cmd-btn-primary:hover:not(:disabled) {
+  background: #115e59;
+  border-color: #115e59;
+}
+
+.cmd-call-btn,
+.cmd-msg-btn {
+  height: 46px;
+}
+
+/* ===== 8. LOADING SKELETON & ERROR STATE ===== */
+.cmd-skel-box {
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  background-size: 200% 100%;
+  animation: cmdShimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes cmdShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.cmd-state-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 48px 24px;
+  text-align: center;
+}
+
+.cmd-state-body h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.cmd-state-body p {
+  margin: 0;
+  font-size: 14.5px;
+  color: #64748b;
+}
+
+.cmd-state-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+/* ===== 9. RESPONSIVE (1199 / 920 / 767) ===== */
+@media (max-width: 1199px) {
+  .cmd-dialog {
+    width: min(1140px, 95vw);
+  }
+
+  .cmd-col-left {
+    padding: 18px;
+  }
+
+  .cmd-col-right {
+    padding: 18px 20px;
+  }
+}
+
+@media (max-width: 920px) {
+  .cmd-body {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+
+  .cmd-col-left {
+    border-right: 0;
+    border-bottom: 1px solid #e2e8f0;
+    overflow-y: visible;
+  }
+
+  .cmd-col-right {
+    overflow-y: visible;
+  }
+}
+
+@media (max-width: 767px) {
+  .cmd-backdrop {
+    padding: 0;
+  }
+
+  .cmd-dialog {
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+
+  .cmd-header {
+    min-height: 60px;
+    padding: 10px 14px;
+  }
+
+  .cmd-header-icon {
+    width: 38px;
+    height: 38px;
+  }
+
+  .cmd-header-title {
+    font-size: 18px;
+  }
+
+  .cmd-col-left,
+  .cmd-col-right {
+    padding: 16px;
+  }
+
+  .cmd-thumb-btn {
+    height: 68px;
+    min-width: 78px;
+  }
+
+  .cmd-amenities-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cmd-footer {
+    padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+  }
+
+  .cmd-write-comment-btn {
+    width: 44px;
+    padding: 0;
+  }
+
+  .cmd-write-comment-label {
+    display: none;
+  }
+
+  .cmd-footer-right {
+    flex: 1;
+    justify-content: flex-end;
+  }
+
+  .cmd-call-btn,
+  .cmd-msg-btn {
+    flex: 1;
+    height: 44px;
+    padding: 0 12px;
+    font-size: 13.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cmd-skel-box {
+    animation: none;
+  }
+}

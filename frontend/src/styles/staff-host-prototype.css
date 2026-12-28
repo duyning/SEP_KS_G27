@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho vận hành · chủ trọ với nhóm bộ chọn như «.hr-staff».
+ * Được tham chiếu từ «StaffHostShell.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * staff-host-prototype.css · F00796 · docs/modules/M04.md.
+ */
 /* Prototype styles isolated to staff host application screens. */
 .hr-staff {
   --primary: #0d9488;

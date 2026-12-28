@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ · tài khoản với nhóm bộ chọn như «.prototype-become-host», «.host-identity-pair», «.host-identity-image», «.sha-detail».
+ * Được tham chiếu từ «HostAccountApplicationForm.jsx», «StaffHostDetailTemplate.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-account-application.css · F00683 · docs/modules/M04.md.
+ */
 /* ============================================================================
    NestHub — Step 1 Form: Account Info & CCCD Verification Upload Cards
    All selectors scoped under .prototype-become-host so .prototype-home * reset

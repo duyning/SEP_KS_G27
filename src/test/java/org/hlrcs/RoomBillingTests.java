@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của phòng · hóa đơn và công nợ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «JwtTokenProvider.java».
+ * Điểm đọc đầu tiên gồm «RoomBillingTests», «host», «call», «fullBillingLifecycleIdempotentPaymentsAndMidMonthTenantChangeoverIsolation».
+ * RoomBillingTests.java · F01932 · docs/modules/M02.md. Bảng liên quan gồm users, properties, room_types, rooms.
+ */
 package org.hlrcs;
 
 import org.hlrcs.entity.*;
@@ -20,6 +27,7 @@ import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/* Kiểm thử các trường hợp của phòng · hóa đơn và công nợ. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"app.maps.vietmap.enabled=false"})
 @ActiveProfiles("test")
 @TestPropertySource("classpath:application-test.properties")
@@ -35,6 +43,12 @@ class RoomBillingTests {
     @Autowired Environment env;
     final HttpClient http = HttpClient.newHttpClient();
 
+    /*
+     * Thao tác chính đi qua «users.save», «User.builder», «UUID.randomUUID».
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «RoomBillingTests.fullBillingLifecycleIdempotentPaymentsAndMidMonthTenantChangeoverIsolation».
+     * H09988 · users.
+     */
     private User host() {
         return users.save(User.builder()
                 .email("billing-" + UUID.randomUUID() + "@test.invalid")
@@ -45,6 +59,12 @@ class RoomBillingTests {
                 .build());
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «env.getProperty», «req.header», «http.send».
+     * Đầu vào gồm «token» (String), «method» (String), «path» (String), «body» · nội dung gửi (Object).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «RoomBillingTests.fullBillingLifecycleIdempotentPaymentsAndMidMonthTenantChangeoverIsolation».
+     */
     private HttpResponse<String> call(String token, String method, String path, Object body) throws Exception {
         var req = HttpRequest.newBuilder(URI.create("http://localhost:" + env.getProperty("local.server.port") + path));
         if (token != null) req.header("Authorization", "Bearer " + token);
@@ -54,6 +74,7 @@ class RoomBillingTests {
                 HttpResponse.BodyHandlers.ofString());
     }
 
+    /* Thao tác chính đi qua «host», «tokens.generateTokenFromUser», «properties.save», «Property.builder», «types.save». H09990 · properties, room_types, rooms. T01079 đối chiếu qua assertEquals, assertTrue. */
     @Test
     void fullBillingLifecycleIdempotentPaymentsAndMidMonthTenantChangeoverIsolation() throws Exception {
         var owner = host();

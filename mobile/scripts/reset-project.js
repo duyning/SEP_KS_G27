@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Cung cấp các định danh và thao tác dùng cho «reset-project».
+ * Điểm đọc đầu tiên gồm «moveDirectories».
+ * reset-project.js · F00946 · docs/modules/M04.md.
+ */
 
 /**
  * This script is used to reset the project to a blank state.
@@ -60,6 +66,12 @@ const rl = readline.createInterface({
   output: process.stdout,
 });
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «userInput === "y"», «fs.existsSync(oldDirPath)», «fs.existsSync(assetPath)».
+ * Nhận «userInput» từ bên gọi.
+ * Điểm gọi chính gồm «fs.promises.mkdir», «path.join», «fs.existsSync», «fs.promises.rename», «fs.promises.rm», «fs.promises.writeFile».
+ * Xử lý lỗi qua «error».
+ */
 const moveDirectories = async (userInput) => {
   try {
     if (userInput === "y") {

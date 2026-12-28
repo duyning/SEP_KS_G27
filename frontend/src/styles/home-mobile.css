@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho «home-mobile» với nhóm bộ chọn như «.home-mobile», «.prototype-home».
+ * Được tham chiếu từ «HomeLandingPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * home-mobile.css · F00679 · docs/modules/M04.md.
+ */
 /* Home only. New controls stay hidden on desktop and other public pages. */
 .home-mobile .hm-info-toggle,.home-mobile .hm-menu-account,.home-mobile .hm-menu-backdrop{display:none}
 @media(max-width:600px){

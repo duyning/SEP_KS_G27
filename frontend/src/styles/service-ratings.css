@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho dịch vụ với nhóm bộ chọn như «.svc-ratings», «.svc-ratings-subtitle», «.svc-ratings-overview», «.svc-ratings-average».
+ * Được tham chiếu từ «ServiceRatings.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * service-ratings.css · F00782 · docs/modules/M04.md.
+ */
 /* Scoped to ratings: shared report/complaint forms keep their existing UI. */
 .svc-ratings {
   --rating-teal: #0f8178;

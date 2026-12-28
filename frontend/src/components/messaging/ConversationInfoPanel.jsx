@@ -1,3 +1,11 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Cung cấp thành phần giao diện xử lý hội thoại.
+ * Phụ thuộc nội bộ gồm «messaging.js».
+ * Điểm đọc đầu tiên gồm «ConversationInfoPanel», «handleSaveTitle», «handleRemoveMember», «handleDownloadFile».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * ConversationInfoPanel.jsx · F00344 · docs/modules/M13.md. Các thao tác có thể đi qua A00240, A00241, A00242, A00226.
+ */
 import { useState } from 'react';
 import {
   AlertTriangle,
@@ -19,6 +27,12 @@ import {
   messagingHubApi,
 } from '../../services/messaging.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «mode === 'GROUP'», «mode === 'GROUP' && groupDetail», «editingTitle».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «toUpperCase», «directConversation.peer.name.charAt», «groupDetail.members.map», «m.name.charAt», «groupDetail.pendingInvitations.map».
+ * Trả về cây giao diện cho React render.
+ */
 export default function ConversationInfoPanel({
   mode, // 'GROUP' | 'DIRECT'
   groupDetail = null,
@@ -32,14 +46,27 @@ export default function ConversationInfoPanel({
   onGroupMutated,
   onClose,
 }) {
+  /* Trạng thái «editingTitle» được cập nhật qua «setEditingTitle». K01509 · Nơi đặt lại gồm handleSaveTitle. */
   const [editingTitle, setEditingTitle] = useState(false);
+  /* Trạng thái «titleDraft» được cập nhật qua «setTitleDraft». */
   const [titleDraft, setTitleDraft] = useState('');
+  /* Trạng thái «busy» được cập nhật qua «setBusy». K01511 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm handleSaveTitle, handleRemoveMember. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError». K01512 · Nơi đặt lại gồm handleSaveTitle, handleRemoveMember, handleDownloadFile. */
   const [error, setError] = useState('');
 
   const isOwner = mode === 'GROUP' && groupDetail?.summary?.myRole === 'OWNER';
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!groupDetail || !titleDraft.trim() || busy».
+   * Nhận «e» từ bên gọi.
+   * Điểm gọi chính gồm «e.preventDefault», «titleDraft.trim», «messagingHubApi.renameGroup», «onGroupMutated».
+   * Các lời gọi cập nhật gồm «setBusy», «setError», «setEditingTitle».
+   * Xử lý lỗi qua «err».
+   * H01426 nhận thao tác từ E01720.
+   */
   async function handleSaveTitle(e) {
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     e.preventDefault();
     if (!groupDetail || !titleDraft.trim() || busy) return;
     setBusy(true);
@@ -55,6 +82,14 @@ export default function ConversationInfoPanel({
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!groupDetail || busy».
+   * Nhận «member» từ bên gọi.
+   * Điểm gọi chính gồm «messagingHubApi.removeMember», «onGroupMutated».
+   * Các lời gọi cập nhật gồm «setBusy», «setError».
+   * Xử lý lỗi qua «err».
+   * H01427 nhận thao tác từ E01725.
+   */
   async function handleRemoveMember(member) {
     if (!groupDetail || busy) return;
     setBusy(true);
@@ -69,6 +104,14 @@ export default function ConversationInfoPanel({
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «mode === 'GROUP'».
+   * Nhận «file» · tệp từ bên gọi.
+   * Điểm gọi chính gồm «messagingHubApi.groupAttachment», «messagingApi.attachment», «URL.createObjectURL», «document.createElement», «a.click», «URL.revokeObjectURL».
+   * Các lời gọi cập nhật gồm «setTimeout», «setError».
+   * Xử lý lỗi qua «err».
+   * H01428 nhận thao tác từ E01727.
+   */
   async function handleDownloadFile(file) {
     try {
       const blob =
@@ -92,7 +135,7 @@ export default function ConversationInfoPanel({
     <aside className="msg-info-panel" aria-label="Thông tin hội thoại">
       <header className="msg-info-head">
         <h3>{mode === 'GROUP' ? 'Thông tin nhóm' : 'Thông tin hội thoại'}</h3>
-        <button type="button" className="msg-icon-btn sm" aria-label="Thu gọn bảng thông tin" onClick={onClose}>
+        <button type="button" className="msg-icon-btn sm" aria-label="Thu gọn bảng thông tin" /* «Thu gọn bảng thông tin» · điểm xử lý onClose. E01719. */ onClick={onClose}>
           <X size={16} />
         </button>
       </header>
@@ -108,18 +151,18 @@ export default function ConversationInfoPanel({
                 <Building2 size={22} />
               </span>
               {editingTitle ? (
-                <form className="msg-rename-form" onSubmit={handleSaveTitle}>
+                <form className="msg-rename-form" /* hiển thị phụ thuộc nhánh của editingTitle · xét !groupDetail || !titleDraft.trim() || busy · có thể gọi PATCH /api/messaging/groups/{}/title · cập nhật qua setBusy, setError, setEditingTitle. E01720 → H01426. Đích có thể có A00240. */ onSubmit={handleSaveTitle}>
                   <input
                     className="msg-input"
                     value={titleDraft}
                     maxLength={180}
                     disabled={busy}
-                    onChange={e => setTitleDraft(e.target.value)}
+                    /* khóa khi busy · hiển thị phụ thuộc nhánh của editingTitle · cập nhật qua setTitleDraft. E01721. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setTitleDraft(e.target.value)}
                   />
-                  <button type="submit" className="msg-btn msg-btn-primary msg-btn-sm" disabled={busy}>
+                  <button /* Gửi biểu mẫu bao ngoài qua handleSaveTitle. Nút bị khóa khi busy. Tra E01720 tại biểu mẫu. */ type="submit" className="msg-btn msg-btn-primary msg-btn-sm" disabled={busy}>
                     <Check size={14} />
                   </button>
-                  <button type="button" className="msg-btn msg-btn-sm" onClick={() => setEditingTitle(false)}>
+                  <button type="button" className="msg-btn msg-btn-sm" /* hiển thị phụ thuộc nhánh của editingTitle · cập nhật qua setEditingTitle. E01722. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setEditingTitle(false)}>
                     <X size={14} />
                   </button>
                 </form>
@@ -131,7 +174,7 @@ export default function ConversationInfoPanel({
                       type="button"
                       className="msg-icon-btn sm"
                       title="Đổi tên nhóm"
-                      onClick={() => {
+                      /* «Đổi tên nhóm» · hiển thị phụ thuộc isOwner · cập nhật qua setTitleDraft, setEditingTitle. E01723. */ onClick={() => {
                         setTitleDraft(groupDetail.summary.title);
                         setEditingTitle(true);
                       }}
@@ -164,7 +207,7 @@ export default function ConversationInfoPanel({
             <button
               type="button"
               className="msg-btn msg-btn-warn msg-btn-block"
-              onClick={() => onOpenReportModal?.(reportPropertyId)}
+              /* hiển thị phụ thuộc canReportIncident. E01724. */ onClick={() => onOpenReportModal?.(reportPropertyId)}
             >
               <AlertTriangle size={15} aria-hidden="true" />
               <span>Báo cáo sự cố mới</span>
@@ -198,7 +241,7 @@ export default function ConversationInfoPanel({
                       className="msg-icon-btn sm is-danger"
                       title="Gỡ thành viên khỏi nhóm"
                       disabled={busy}
-                      onClick={() => handleRemoveMember(m)}
+                      /* «Gỡ thành viên khỏi nhóm» · khóa khi busy · hiển thị phụ thuộc isOwner && m.role !== 'OWNER' · xét !groupDetail || busy · có thể gọi DELETE /api/messaging/groups/{}/members/{} · cập nhật qua setBusy, setError. E01725 → H01427. Đích có thể có A00241. */ onClick={() => handleRemoveMember(m)}
                     >
                       <UserMinus size={14} />
                     </button>
@@ -257,7 +300,7 @@ export default function ConversationInfoPanel({
                 const st = INCIDENT_STATUS_META[item.status] || { label: item.status, tone: 'neutral' };
                 return (
                   <li key={item.id}>
-                    <button type="button" onClick={() => onOpenIncident?.(item.id)}>
+                    <button type="button" /* hiển thị phụ thuộc nhánh của incidents.length === 0. E01726. */ onClick={() => onOpenIncident?.(item.id)}>
                       <div className="msg-info-inc-top">
                         <strong className="msg-mono">{item.reportCode}</strong>
                         <span className={`msg-pill is-${st.tone}`}>{st.label}</span>
@@ -282,7 +325,7 @@ export default function ConversationInfoPanel({
             <ul className="msg-shared-file-list">
               {sharedFiles.slice(0, 10).map(file => (
                 <li key={file.id}>
-                  <button type="button" onClick={() => handleDownloadFile(file)}>
+                  <button type="button" /* hiển thị phụ thuộc nhánh của sharedFiles.length === 0 · xét mode === 'GROUP' · có thể gọi GET /api/messaging/groups/{}/attachments/{}, GET /api/messaging/conversations/{}/attachments/{} · cập nhật qua setTimeout, setError. E01727 → H01428. Đích có thể có A00242, A00226. */ onClick={() => handleDownloadFile(file)}>
                     <FileText size={14} aria-hidden="true" />
                     <span>{file.fileName}</span>
                     <Download size={13} aria-hidden="true" />

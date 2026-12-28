@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho SePay · dịch vụ.
+ * Phụ thuộc nội bộ gồm «BankAccount.java», «SepayConnection.java», «Service.java», «AppException.java», «BankAccountRepository.java», «DepositLogRepository.java», «InvoicePaymentSnapshotRepository.java».
+ * Được tham chiếu từ «RoomDepositController.java», «RoomDepositService.java», «SepayDepositSyncService.java», «UnifiedPropertyPaymentAccountTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SepayLinkService», «base», «hash», «crypt», «checkedToken», «get», «linked».
+ * SepayLinkService.java · F01850 · docs/modules/M02.md. Bảng liên quan gồm sepay_connections, bank_accounts, users, deposit_logs.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.entity.BankAccount;
@@ -18,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
 
+/* Cung cấp «SepayLinkService» trong phạm vi SePay · dịch vụ. */
 /** Personal SePay integration supporting multi-account reconciliation. All requests to SePay are GET requests. */
 @Service
 public class SepayLinkService {
@@ -32,6 +41,12 @@ public class SepayLinkService {
     private final byte[] key;
     private final RestClient client;
 
+    /*
+     * Khởi tạo «SepayLinkService» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «repository» (SepayConnectionRepository), «deposits» (DepositLogRepository), «users» (UserRepository), «invoiceSnapshots» (InvoicePaymentSnapshotRepository), «bankAccounts» (BankAccountRepository), «events» (org.springframework.context.ApplicationEventPublisher), «billingAccounts» (SepayBillingAccountBridge), «publicBase» (String @Value(…)), «secret» (String @Value(…)).
+     * Thao tác chính đi qua «publicBase.replaceAll», «MessageDigest.getInstance», «factory.setConnectTimeout», «factory.setReadTimeout», «RestClient.builder».
+     * Có nhánh phát sinh «IllegalStateException».
+     */
     public SepayLinkService(SepayConnectionRepository repository, DepositLogRepository deposits,
             UserRepository users, InvoicePaymentSnapshotRepository invoiceSnapshots,
             BankAccountRepository bankAccounts,
@@ -51,6 +66,12 @@ public class SepayLinkService {
         client=RestClient.builder().baseUrl("https://userapi.sepay.vn/v2").requestFactory(factory).build();
     }
 
+    /*
+     * Thao tác chính đi qua «java.net.URI.create», «uri.getScheme», «uri.getHost», «uri.getUserInfo», «uri.getQuery».
+     * Trả về «String».
+     * Có nhánh phát sinh «IllegalArgumentException».
+     * Điểm gọi trong mã gồm «SepayLinkService.setup».
+     */
     public String base() {
         try {
             var uri=java.net.URI.create(publicBase);
@@ -60,10 +81,23 @@ public class SepayLinkService {
             return uri.toString();
         } catch(IllegalArgumentException e) { throw fail("Cần cấu hình app.public-base-url là origin HTTPS công khai."); }
     }
+    /*
+     * Thao tác chính đi qua «HexFormat.of», «MessageDigest.getInstance», «value.getBytes».
+     * Đầu vào gồm «value» (String).
+     * Trả về «String».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm gọi trong mã gồm «SepayLinkService.credentials», «SepayLinkService.allAccountCredentials», «SepayLinkService.refreshBankDetails».
+     */
     public static String hash(String value) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8))); }
         catch(Exception e) { throw new IllegalStateException(e); }
     }
+    /*
+     * Thao tác chính đi qua «Cipher.getInstance», «cipher.init», «cipher.doFinal», «value.getBytes», «System.arraycopy».
+     * Đầu vào gồm «value» (String), «encrypt» (boolean).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «SepayLinkService.accounts», «SepayLinkService.connectToken», «SepayLinkService.select».
+     */
     private String crypt(String value, boolean encrypt) {
         try {
             var cipher=Cipher.getInstance("AES/GCM/NoPadding");
@@ -80,11 +114,24 @@ public class SepayLinkService {
             return new String(cipher.doFinal(Arrays.copyOfRange(data,12,data.length)),StandardCharsets.UTF_8);
         } catch(Exception e) { throw fail("Không đọc được liên kết SePay. Vui lòng nhập lại API Token."); }
     }
+    /*
+     * Thao tác chính đi qua «token.strip», «fail».
+     * Đầu vào gồm «token» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «SepayLinkService.inspect», «SepayLinkService.connectToken», «SepayLinkService.select».
+     */
     private String checkedToken(String token) {
         if(token==null || token.strip().length()<10 || token.strip().length()>2000 || token.strip().chars().anyMatch(Character::isWhitespace))
             throw fail("API Token SePay không hợp lệ.");
         return token.strip();
     }
+    /*
+     * Thao tác chính đi qua «client.get», «h.setBearerAuth», «data.path», «fail», «e.getStatusCode».
+     * Đầu vào gồm «token» (String), «path» (String).
+     * Trả về «JsonNode» với các giá trị trực tiếp như «data».
+     * Điểm dừng trong thân hàm gồm «(data == null || !….equals(data.path(…).asString()) || data.path(…).isMissingNode()) → dừng bằng ngoại lệ», «(e.getStatusCode().value() == 401 || e.getStatusCode().value() == 403) → dừng bằng ngoại lệ», «(e.getStatusCode().value() == 429) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «SepayLinkService.fetchDetailedAccounts», «SepayLinkService.connectToken», «SepayLinkService.enrichSingleAccountIfNeeded».
+     */
     private JsonNode get(String token, String path) {
         try {
             var data=client.get().uri(path).headers(h->h.setBearerAuth(token)).retrieve().body(JsonNode.class);
@@ -99,14 +146,33 @@ public class SepayLinkService {
             throw fail("Không đọc được dữ liệu SePay. Vui lòng thử lại sau.");
         } catch(Exception e) { throw fail("Không kết nối được SePay. Vui lòng thử lại sau."); }
     }
+    /*
+     * Thao tác chính đi qua «c.getPersonalTokenCipher», «c.getPersonalAccountId», «c.getAccountNumber».
+     * Đầu vào gồm «c» (SepayConnection).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «SepayLinkService.matches», «SepayLinkService.matchesAny», «SepayLinkService.availableForDeposits».
+     */
     public static boolean linked(SepayConnection c) {
         return c!=null && c.getPersonalTokenCipher()!=null && c.getPersonalAccountId()!=null && c.getAccountNumber()!=null;
     }
+    /*
+     * Thao tác chính đi qua «linked», «account.equals», «c.getAccountNumber», «c.getBankBin», «bankBin.equals».
+     * Đầu vào gồm «c» (SepayConnection), «bankBin» (String), «bankCode» (String), «account» (String).
+     * Trả về «boolean» với các giá trị trực tiếp như «false».
+     * Điểm dừng trong thân hàm gồm «(!linked(c) || account == null || !account.equals(c.getAccountNumber())) → trả về sớm», «(bankBin != null && c.getBankBin() != null) → trả về sớm».
+     * Điểm gọi trong mã gồm «SepayLinkService.matchesAny».
+     */
     public static boolean matches(SepayConnection c, String bankBin, String bankCode, String account) {
         if (!linked(c) || account == null || !account.equals(c.getAccountNumber())) return false;
         if(bankBin!=null && c.getBankBin()!=null)return bankBin.equals(c.getBankBin());
         return bankCode != null && bankCode.equalsIgnoreCase(c.getBankCode());
     }
+    /*
+     * Thao tác chính đi qua «linked», «account.isBlank», «matches», «sepayAccounts.isEmpty», «acc.isSepaySupported».
+     * Đầu vào gồm «c» (SepayConnection), «sepayAccounts» (Collection<BankAccount>), «bankBin» (String), «bankCode» (String), «account» (String).
+     * Trả về «boolean» với các giá trị trực tiếp như «false», «true».
+     * Điểm dừng trong thân hàm gồm «(!linked(c) || account == null || account.isBlank()) → trả về sớm», «(matches(c, bankBin, bankCode, account)) → trả về sớm», «(sepayAccounts == null || sepayAccounts.isEmpty()) → trả về sớm».
+     */
     public static boolean matchesAny(SepayConnection c, Collection<BankAccount> sepayAccounts,
                                      String bankBin, String bankCode, String account) {
         if (!linked(c) || account == null || account.isBlank()) return false;
@@ -125,12 +191,33 @@ public class SepayLinkService {
         }
         return false;
     }
+    /*
+     * Thao tác chính đi qua «linked», «c.getSyncError».
+     * Đầu vào gồm «c» (SepayConnection).
+     * Trả về «boolean».
+     */
     public static boolean availableForDeposits(SepayConnection c) {
         return linked(c) && c.getSyncError()==null;
     }
+    /*
+     * Thao tác chính đi qua «repository.findById», «fail».
+     * Đầu vào gồm «owner» (int).
+     * Trả về «SepayConnection».
+     * Điểm gọi trong mã gồm «SepayLinkService.accounts», «SepayLinkService.setup», «SepayLinkService.credentials».
+     * H08952 · sepay_connections.
+     */
     private SepayConnection connection(int owner) {
         return repository.findById(owner).filter(SepayLinkService::linked).orElseThrow(()->fail("Chưa liên kết SePay cá nhân."));
     }
+    /*
+     * Thao tác chính đi qua «repository.findById», «result.put», «linked», «c.getBankName», «c.getPersonalAccountId».
+     * Đầu vào gồm «owner» (int).
+     * Trả về «Map<String, Object>» với các giá trị trực tiếp như «result».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm dừng trong thân hàm gồm «(!acc.isActive()) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «RoomDepositController.summary», «SepayDepositSyncService.sync», «SepayLinkService.connectToken».
+     * H08953 · sepay_connections, bank_accounts.
+     */
     @Transactional(readOnly=true)
     public Map<String,Object> summary(int owner) {
         var c=repository.findById(owner).orElse(null); var result=new LinkedHashMap<String,Object>();
@@ -173,9 +260,28 @@ public class SepayLinkService {
         }
         return result;
     }
+    /*
+     * Thao tác chính đi qua «accounts», «checkedToken».
+     * Đầu vào gồm «token» (String).
+     * Trả về «Object».
+     * Điểm gọi trong mã gồm «RoomDepositController.inspect».
+     */
     public Object inspect(String token) { return accounts(checkedToken(token)); }
+    /*
+     * Thao tác chính đi qua «accounts», «crypt», «connection».
+     * Đầu vào gồm «owner» (int).
+     * Trả về «Object».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «RoomDepositController.accounts», «SepayLinkService.inspect», «SepayLinkService.accounts».
+     */
     @Transactional(readOnly=true)
     public Object accounts(int owner) { return accounts(crypt(connection(owner).getPersonalTokenCipher(),false)); }
+    /*
+     * Thao tác chính đi qua «fetchDetailedAccounts», «result.add», «meta.sepayAccountId», «meta.bankName», «meta.accountNumber».
+     * Đầu vào gồm «token» (String).
+     * Trả về «Object» với các giá trị trực tiếp như «result».
+     * Điểm gọi trong mã gồm «RoomDepositController.accounts», «SepayLinkService.inspect», «SepayLinkService.accounts».
+     */
     private Object accounts(String token) {
         var result=new ArrayList<Map<String,Object>>();
         for(var meta : fetchDetailedAccounts(token)) {
@@ -183,6 +289,13 @@ public class SepayLinkService {
         }
         return result;
     }
+    /*
+     * Thao tác chính đi qua «get», «response.path», «fail», «a.path», «binRaw.matches».
+     * Đầu vào gồm «token» (String).
+     * Trả về «List<SepayBillingAccountBridge.SepayBankAccountMetadata>» với các giá trị trực tiếp như «result».
+     * Điểm dừng trong thân hàm gồm «(!response.path(…).isArray()) → dừng bằng ngoại lệ», «(!response.path(…).path(…).path(…).asBoolean()) → trả về sớm».
+     * Điểm gọi trong mã gồm «SepayLinkService.accounts», «SepayLinkService.connectToken», «SepayLinkService.select».
+     */
     private List<SepayBillingAccountBridge.SepayBankAccountMetadata> fetchDetailedAccounts(String token) {
         var result=new ArrayList<SepayBillingAccountBridge.SepayBankAccountMetadata>();
         for(int page=1;page<=100;page++) {
@@ -209,6 +322,14 @@ public class SepayLinkService {
         throw fail("Danh sách tài khoản quá lớn. Vui lòng kiểm tra tại SePay.");
     }
 
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate», «fail», «repository.locked», «n.setOwnerId», «checkedToken».
+     * Đầu vào gồm «owner» (int), «token» (String).
+     * Trả về «Object» với các giá trị trực tiếp như «n».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(detailed.isEmpty()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomDepositController.connect».
+     */
     /**
      * Connects or updates the landlord's SePay Personal API Token and synchronizes ALL active
      * non-VA bank accounts on SePay so each property can independently choose its unified payment account.
@@ -259,6 +380,13 @@ public class SepayLinkService {
         return summary(owner);
     }
 
+    /*
+     * Thao tác chính đi qua «meta.bankBin», «meta.accountHolder», «get», «meta.sepayAccountId», «a.path».
+     * Đầu vào gồm «token» (String), «meta» (SepayBillingAccountBridge.SepayBankAccountMetadata).
+     * Trả về «SepayBillingAccountBridge.SepayBankAccountMetadata» với các giá trị trực tiếp như «meta».
+     * Điểm dừng trong thân hàm gồm «(meta.bankBin() != null && meta.accountHolder() != null && !meta.accountHolder().isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «SepayLinkService.connectToken».
+     */
     private SepayBillingAccountBridge.SepayBankAccountMetadata enrichSingleAccountIfNeeded(
             String token, SepayBillingAccountBridge.SepayBankAccountMetadata meta) {
         if (meta.bankBin() != null && meta.accountHolder() != null && !meta.accountHolder().isBlank()) {
@@ -276,6 +404,15 @@ public class SepayLinkService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate», «fail», «repository.locked», «n.setOwnerId», «token.isBlank».
+     * Đầu vào gồm «owner» (int), «token» (String), «accountId» (String).
+     * Trả về «Object» với các giá trị trực tiếp như «n».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(!Objects.equals(c.getPersonalAccountId(), accountId) && deposits.existsByOwnerIdAndStatusIn(owner, List.of(…))) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomDepositController.select».
+     * H08960 · users, sepay_connections, deposit_logs.
+     */
     @Transactional
     public Object select(int owner, String token, String accountId) {
         // Lock the user too, so first-time linking cannot race with another link request.
@@ -330,11 +467,26 @@ public class SepayLinkService {
         events.publishEvent(new ViewingUpdates.Changed(owner,"payment.connection.updated",owner));
         return summary(owner);
     }
+    /*
+     * Thao tác chính đi qua «connection», «base», «crypt», «c.getWebhookKeyCipher».
+     * Đầu vào gồm «owner» (int).
+     * Trả về «Object».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «RoomDepositController.setup».
+     */
     @Transactional(readOnly=true)
     public Object setup(int owner) {
         var c=connection(owner);
         return Map.of("webhookUrl",base()+"/api/webhook/sepay/"+owner,"apiKey",crypt(c.getWebhookKeyCipher(),false));
     }
+    /*
+     * Thao tác chính đi qua «repository.findById», «c.getWebhookKeyCipher», «crypt», «MessageDigest.isEqual», «expected.getBytes».
+     * Đầu vào gồm «owner» (int), «header» (String).
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(c.getWebhookKeyCipher() == null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomDepositService.webhook».
+     * H08962 · sepay_connections.
+     */
     public void verify(int owner,String header) {
         var c=repository.findById(owner).filter(SepayLinkService::linked).orElseThrow(()->new AppException("Không xác thực được webhook.",HttpStatus.UNAUTHORIZED));
         if(c.getWebhookKeyCipher()==null)throw new AppException("Không xác thực được webhook.",HttpStatus.UNAUTHORIZED);
@@ -343,12 +495,31 @@ public class SepayLinkService {
             throw new AppException("Không xác thực được webhook.",HttpStatus.UNAUTHORIZED);
     }
     // Internal snapshot, never serialized in an HTTP response or logged.
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «SyncCredentials». */
     public record SyncCredentials(int owner,String accountId,String token,String cursor,Instant from,String fingerprint,Long bankAccountId) {
+        /*
+         * Khởi tạo «SyncCredentials» và nhận cấu hình hoặc phụ thuộc qua tham số.
+         * Đầu vào gồm «owner» (int), «accountId» (String), «token» (String), «cursor» (String), «from» (Instant), «fingerprint» (String).
+         * Thao tác chính đi qua «this».
+         */
         public SyncCredentials(int owner,String accountId,String token,String cursor,Instant from,String fingerprint) {
             this(owner, accountId, token, cursor, from, fingerprint, null);
         }
+        /*
+         * Chuẩn hóa hoặc chuyển đổi «toString» trong phạm vi «SyncCredentials».
+         * Trả về «String».
+         */
         @Override public String toString(){return "SePay credentials for owner "+owner;}
     }
+    /*
+     * Thao tác chính đi qua «connection», «users.findById», «user.getStatus», «user.getRole», «c.getNextPollAt».
+     * Đầu vào gồm «owner» (int).
+     * Trả về «SyncCredentials» với các giá trị trực tiếp như «null».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm dừng trong thân hàm gồm «(c.getNextPollAt() != null && c.getNextPollAt().isAfter(Instant.now())) → trả về sớm».
+     * Điểm gọi trong mã gồm «SepayDepositSyncService.sync».
+     * H08965 · users.
+     */
     @Transactional(readOnly=true)
     public SyncCredentials credentials(int owner) {
         var c=connection(owner);
@@ -356,6 +527,15 @@ public class SepayLinkService {
         if(c.getNextPollAt()!=null && c.getNextPollAt().isAfter(Instant.now())) return null;
         return new SyncCredentials(owner,c.getPersonalAccountId(),crypt(c.getPersonalTokenCipher(),false),c.getTransactionCursor(),c.getPollFrom(),hash(c.getPersonalTokenCipher()),null);
     }
+    /*
+     * Thao tác chính đi qua «repository.findById», «users.findById», «user.getStatus», «user.getRole», «c.getNextPollAt».
+     * Đầu vào gồm «owner» (int).
+     * Trả về «List<SyncCredentials>» với các giá trị trực tiếp như «result».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm dừng trong thân hàm gồm «(c == null) → trả về sớm», «(c.getNextPollAt() != null && c.getNextPollAt().isAfter(Instant.now())) → trả về sớm», «(!acc.isSepaySupported()) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «SepayDepositSyncService.sync».
+     * H08966 · sepay_connections, users, bank_accounts.
+     */
     @Transactional(readOnly=true)
     public List<SyncCredentials> allAccountCredentials(int owner) {
         var c=repository.findById(owner).filter(SepayLinkService::linked).orElse(null);
@@ -392,6 +572,14 @@ public class SepayLinkService {
         }
         return result;
     }
+    /*
+     * Thao tác chính đi qua «repository.findById», «snapshot.owner», «existing.getBankBin», «existing.getAccountHolder», «get».
+     * Đầu vào gồm «snapshot» (SyncCredentials).
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(existing == null || existing.getBankBin() != null && existing.getAccountHolder() != null) → trả về sớm», «(!c.getAccountNumber().equals(data.path(…).asString()) || data.path(…).asInt() != 1) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «SepayDepositSyncService.sync».
+     * H08967 · sepay_connections.
+     */
     @Transactional
     public void refreshBankDetails(SyncCredentials snapshot) {
         var existing=repository.findById(snapshot.owner()).orElse(null);
@@ -406,12 +594,26 @@ public class SepayLinkService {
         String holder=data.path("account_holder_name").asString("").strip();
         if(!holder.isBlank())c.setAccountHolder(holder.substring(0,Math.min(150,holder.length())));
     }
+    /*
+     * Thao tác chính đi qua «c.from», «Instant.now», «get», «c.token», «c.accountId».
+     * Đầu vào gồm «c» (SyncCredentials), «page» · trang kết quả (int).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «SepayDepositSyncService.sync».
+     */
     public JsonNode transactions(SyncCredentials c,int page) {
         Instant from = c.from() != null ? c.from() : Instant.now().minusSeconds(300);
         return get(c.token(),"/transactions?bank_account_id="+c.accountId()+"&transfer_type=in&transaction_date_sort=asc&per_page=100&page="+page
                 +"&transaction_date_from="+java.net.URLEncoder.encode(java.time.LocalDateTime.ofInstant(from,java.time.ZoneId.of("Asia/Ho_Chi_Minh")).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")),StandardCharsets.UTF_8)
                 +(c.cursor()==null?"":"&since_id="+c.cursor()));
     }
+    /*
+     * Thao tác chính đi qua «repository.locked», «snapshot.owner», «linked», «hash», «c.getPersonalTokenCipher».
+     * Đầu vào gồm «snapshot» (SyncCredentials), «cursor» (String).
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(!linked(c) || !hash(c.getPersonalTokenCipher()).equals(snapshot.fingerprint())) → trả về sớm».
+     * Điểm gọi trong mã gồm «SepayDepositSyncService.sync».
+     * H08969 · sepay_connections, bank_accounts.
+     */
     @Transactional
     public void syncAccountResult(SyncCredentials snapshot, String cursor) {
         var c = repository.locked(snapshot.owner()).orElseThrow();
@@ -431,6 +633,14 @@ public class SepayLinkService {
             c.setTransactionCursor(cursor);
         }
     }
+    /*
+     * Thao tác chính đi qua «repository.locked», «linked», «hash», «c.getPersonalTokenCipher», «c.getLastSyncedAt».
+     * Đầu vào gồm «owner» (int), «fingerprint» (String), «error» (String).
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(!linked(c) || !hash(c.getPersonalTokenCipher()).equals(fingerprint)) → trả về sớm».
+     * Điểm gọi trong mã gồm «SepayDepositSyncService.sync».
+     * H08970 · sepay_connections.
+     */
     @Transactional
     public void finishOwnerSync(int owner, String fingerprint, String error) {
         var c = repository.locked(owner).orElseThrow();
@@ -446,6 +656,12 @@ public class SepayLinkService {
             c.setNextPollAt(Instant.now().plusSeconds(60));
         }
     }
+    /*
+     * Thao tác chính đi qua «repository.locked», «snapshot.owner», «linked», «c.getPersonalAccountId», «snapshot.accountId».
+     * Đầu vào gồm «snapshot» (SyncCredentials), «cursor» (String), «error» (String).
+     * Thực thi trong transaction do Spring quản lý.
+     * H08971 · sepay_connections.
+     */
     @Transactional
     public void syncResult(SyncCredentials snapshot,String cursor,String error) {
         var c=repository.locked(snapshot.owner()).orElseThrow();
@@ -454,6 +670,15 @@ public class SepayLinkService {
         if(error==null) { boolean changed=c.getLastSyncedAt()==null||c.getSyncError()!=null; c.setTransactionCursor(cursor);c.setLastSyncedAt(Instant.now());c.setSyncError(null);c.setNextPollAt(Instant.now().plusSeconds(15)); if(changed)events.publishEvent(new ViewingUpdates.Changed(snapshot.owner(),"payment.connection.updated",snapshot.owner())); }
         else { c.setSyncError(error);c.setNextPollAt(Instant.now().plusSeconds(60)); }
     }
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate», «repository.locked», «fail», «linked», «invoiceSnapshots.hasOutstandingSepayInvoices».
+     * Đầu vào gồm «owner» (int).
+     * Trả về «Object».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(invoiceSnapshots.hasOutstandingSepayInvoices(owner, acc.getAccountNumber(), acc.getBankBin(), acc.getBankCode())) → dừng bằng ngoại lệ», «(deposits.existsByOwnerIdAndStatusIn(owner, List.of(…, …))) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomDepositController.disconnect».
+     * H08972 · users, sepay_connections, invoice_payment_snapshots.
+     */
     @Transactional
     public Object disconnect(int owner) {
         users.findForRegistrationUpdate(owner).orElseThrow();
@@ -480,5 +705,11 @@ public class SepayLinkService {
         events.publishEvent(new ViewingUpdates.Changed(owner,"payment.connection.updated",owner));
         return summary(owner);
     }
+    /*
+     * Xử lý «fail» trong phạm vi SePay · dịch vụ.
+     * Đầu vào gồm «s» (String).
+     * Trả về «AppException».
+     * Điểm gọi trong mã gồm «SepayLinkService.base», «SepayLinkService.crypt», «SepayLinkService.checkedToken».
+     */
     private static AppException fail(String s) { return new AppException(s,HttpStatus.BAD_REQUEST); }
 }

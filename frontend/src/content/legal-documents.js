@@ -1,3 +1,9 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Web React.
+ * Cung cấp các định danh và thao tác dùng cho «legal-documents».
+ * Được tham chiếu từ «LegalPolicyPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * legal-documents.js · F00439 · docs/modules/M03.md.
+ */
 // Change the version when publishing substantive policy changes.
 export const LEGAL_VERSION = '2026-11-29';
 export const LEGAL_CONTACT = { operator: 'NestHub', email: 'hlrcs102@gmail.com' };

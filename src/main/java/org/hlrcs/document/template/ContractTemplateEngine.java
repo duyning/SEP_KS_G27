@@ -1,3 +1,11 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho hợp đồng.
+ * Phụ thuộc nội bộ gồm «BadRequestException.java».
+ * Được tham chiếu từ «DocumentProcessingOrchestrator.java», «DocumentIntelligenceUnitTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ContractTemplateEngine», «RenderResult», «inspectPlaceholders», «render», «buildDefaultVietnameseTemplate», «addParagraph», «setCell».
+ * ContractTemplateEngine.java · F01438 · docs/modules/M03.md.
+ */
 package org.hlrcs.document.template;
 
 import org.apache.poi.xwpf.usermodel.*;
@@ -14,6 +22,7 @@ import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/* Cung cấp «ContractTemplateEngine» trong phạm vi hợp đồng. */
 /**
  * Apache POI DOCX Contract Template Engine.
  * Safely replaces {{placeholder}} tokens across split XWPFRun nodes, tables, headers, and footers,
@@ -24,6 +33,7 @@ public class ContractTemplateEngine {
     private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("\\{\\{\\s*([a-zA-Z0-9_.-]+)\\s*}}");
     private static final DateTimeFormatter VN_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «RenderResult». */
     public record RenderResult(
             byte[] docxBytes,
             List<String> detectedPlaceholders,
@@ -32,6 +42,13 @@ public class ContractTemplateEngine {
             String renderedTextPreview
     ) {}
 
+    /*
+     * Thao tác chính đi qua «doc.getHeaderList», «collectFromParagraphs», «h.getParagraphs», «collectFromTables», «h.getTables».
+     * Đầu vào gồm «templateDocxBytes» (byte[]).
+     * Trả về «List<String>».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.uploadContractTemplate».
+     */
     public List<String> inspectPlaceholders(byte[] templateDocxBytes) {
         Set<String> found = new LinkedHashSet<>();
         try (XWPFDocument doc = new XWPFDocument(new ByteArrayInputStream(templateDocxBytes))) {
@@ -51,6 +68,13 @@ public class ContractTemplateEngine {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «buildDefaultVietnameseTemplate», «buildNormalizedVariableMap», «doc.getHeaderList», «processParagraphs», «h.getParagraphs».
+     * Đầu vào gồm «templateDocxBytes» (byte[]), «rawVariables» (Map<String, Object>).
+     * Trả về «RenderResult».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.previewContractTemplate», «DocumentProcessingOrchestrator.generateContractDocument».
+     */
     public RenderResult render(byte[] templateDocxBytes, Map<String, Object> rawVariables) {
         byte[] source = (templateDocxBytes == null || templateDocxBytes.length == 0)
                 ? buildDefaultVietnameseTemplate()
@@ -93,6 +117,12 @@ public class ContractTemplateEngine {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «addParagraph», «doc.createTable», «setCell», «table.getRow», «sigTable.getRow».
+     * Trả về «byte[]».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.resolveTemplateBytes», «ContractTemplateEngine.render».
+     */
     public byte[] buildDefaultVietnameseTemplate() {
         try (XWPFDocument doc = new XWPFDocument()) {
             addParagraph(doc, "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", ParagraphAlignment.CENTER, true, 12);
@@ -142,6 +172,11 @@ public class ContractTemplateEngine {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «doc.createParagraph», «p.setAlignment», «p.createRun», «run.setFontFamily», «run.setFontSize».
+     * Đầu vào gồm «doc» (XWPFDocument), «text» (String), «align» (ParagraphAlignment), «bold» (boolean), «fontSize» (int).
+     * Điểm gọi trong mã gồm «ContractTemplateEngine.buildDefaultVietnameseTemplate».
+     */
     private static void addParagraph(XWPFDocument doc, String text, ParagraphAlignment align, boolean bold, int fontSize) {
         XWPFParagraph p = doc.createParagraph();
         p.setAlignment(align);
@@ -152,11 +187,21 @@ public class ContractTemplateEngine {
         run.setText(text);
     }
 
+    /*
+     * Thao tác chính đi qua «row.getCell».
+     * Đầu vào gồm «row» (XWPFTableRow), «col0» (String), «col1» (String).
+     * Điểm gọi trong mã gồm «ContractTemplateEngine.buildDefaultVietnameseTemplate».
+     */
     private static void setCell(XWPFTableRow row, String col0, String col1) {
         row.getCell(0).setText(col0);
         row.getCell(1).setText(col1);
     }
 
+    /*
+     * Thao tác chính đi qua «PLACEHOLDER_PATTERN.matcher», «p.getText», «m.find», «out.add», «m.group».
+     * Đầu vào gồm «paragraphs» (List<XWPFParagraph>), «out» (Set<String>).
+     * Điểm gọi trong mã gồm «ContractTemplateEngine.inspectPlaceholders», «ContractTemplateEngine.collectFromTables».
+     */
     private static void collectFromParagraphs(List<XWPFParagraph> paragraphs, Set<String> out) {
         for (XWPFParagraph p : paragraphs) {
             Matcher m = PLACEHOLDER_PATTERN.matcher(Objects.toString(p.getText(), ""));
@@ -164,6 +209,11 @@ public class ContractTemplateEngine {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «t.getRows», «r.getTableCells», «collectFromParagraphs», «c.getParagraphs», «collectFromTables».
+     * Đầu vào gồm «tables» (List<XWPFTable>), «out» (Set<String>).
+     * Điểm gọi trong mã gồm «ContractTemplateEngine.inspectPlaceholders», «ContractTemplateEngine.collectFromTables».
+     */
     private static void collectFromTables(List<XWPFTable> tables, Set<String> out) {
         for (XWPFTable t : tables) {
             for (XWPFTableRow r : t.getRows()) {
@@ -175,6 +225,11 @@ public class ContractTemplateEngine {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «processParagraph».
+     * Đầu vào gồm «paragraphs» (List<XWPFParagraph>), «values» (Map<String, String>), «detected» (Set<String>), «missing» (Set<String>), «resolved» (Set<String>), «preview» (StringBuilder).
+     * Điểm gọi trong mã gồm «ContractTemplateEngine.render», «ContractTemplateEngine.processTable».
+     */
     private static void processParagraphs(List<XWPFParagraph> paragraphs, Map<String, String> values,
                                           Set<String> detected, Set<String> missing, Set<String> resolved,
                                           StringBuilder preview) {
@@ -183,6 +238,11 @@ public class ContractTemplateEngine {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «processTable».
+     * Đầu vào gồm «tables» (List<XWPFTable>), «values» (Map<String, String>), «detected» (Set<String>), «missing» (Set<String>), «resolved» (Set<String>), «preview» (StringBuilder).
+     * Điểm gọi trong mã gồm «ContractTemplateEngine.render», «ContractTemplateEngine.processTable».
+     */
     private static void processTables(List<XWPFTable> tables, Map<String, String> values,
                                       Set<String> detected, Set<String> missing, Set<String> resolved,
                                       StringBuilder preview) {
@@ -191,6 +251,11 @@ public class ContractTemplateEngine {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «table.getRows», «row.getTableCells», «processParagraphs», «cell.getParagraphs», «processTables».
+     * Đầu vào gồm «table» (XWPFTable), «values» (Map<String, String>), «detected» (Set<String>), «missing» (Set<String>), «resolved» (Set<String>), «preview» (StringBuilder).
+     * Điểm gọi trong mã gồm «ContractTemplateEngine.render», «ContractTemplateEngine.processTables».
+     */
     private static void processTable(XWPFTable table, Map<String, String> values,
                                      Set<String> detected, Set<String> missing, Set<String> resolved,
                                      StringBuilder preview) {
@@ -208,6 +273,11 @@ public class ContractTemplateEngine {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «paragraph.getText», «fullText.contains», «fullText.isBlank», «preview.append», «PLACEHOLDER_PATTERN.matcher».
+     * Đầu vào gồm «paragraph» (XWPFParagraph), «values» (Map<String, String>), «detected» (Set<String>), «missing» (Set<String>), «resolved» (Set<String>), «preview» (StringBuilder).
+     * Điểm gọi trong mã gồm «ContractTemplateEngine.render», «ContractTemplateEngine.processParagraphs».
+     */
     /**
      * Merges fragmented runs safely when a paragraph contains {{...}} placeholders so Word run-splitting
      * never leaves partial tokens unreplaced, while preserving the first run's styling.
@@ -256,6 +326,13 @@ public class ContractTemplateEngine {
         if (!finalText.isBlank()) preview.append(finalText).append('\n');
     }
 
+    /*
+     * Thao tác chính đi qua «raw.entrySet», «e.getKey», «e.getValue», «parts.add», «out.put».
+     * Đầu vào gồm «raw» (Map<String, Object>).
+     * Trả về «Map<String, String>» với các giá trị trực tiếp như «out».
+     * Điểm dừng trong thân hàm gồm «(raw == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «ContractTemplateEngine.render».
+     */
     public static Map<String, String> buildNormalizedVariableMap(Map<String, Object> raw) {
         Map<String, String> out = new LinkedHashMap<>();
         if (raw == null) return out;
@@ -316,6 +393,12 @@ public class ContractTemplateEngine {
         return out;
     }
 
+    /*
+     * Thao tác chính đi qua «out.get», «net.isBlank», «items.add», «formatMoney», «svc.isBlank».
+     * Đầu vào gồm «out» (Map<String, String>).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «ContractTemplateEngine.buildNormalizedVariableMap».
+     */
     private static String buildDefaultServicesSummary(Map<String, String> out) {
         List<String> items = new ArrayList<>();
         String net = out.get("internetPrice");
@@ -325,12 +408,23 @@ public class ContractTemplateEngine {
         return items.isEmpty() ? "Theo thỏa thuận thực tế" : String.join("; ", items);
     }
 
+    /*
+     * Thao tác chính đi qua «map.containsKey», «map.put», «map.get».
+     * Đầu vào gồm «map» (Map<String, String>), «target» (String), «flatKey» (String).
+     * Điểm gọi trong mã gồm «ContractTemplateEngine.buildNormalizedVariableMap».
+     */
     private static void alias(Map<String, String> map, String target, String flatKey) {
         if (!map.containsKey(target) && map.containsKey(flatKey)) {
             map.put(target, map.get(flatKey));
         }
     }
 
+    /*
+     * Thao tác chính đi qua «map.containsKey», «map.get», «raw.isBlank», «map.put», «LocalDate.parse».
+     * Đầu vào gồm «map» (Map<String, String>), «target» (String), «flatKey» (String).
+     * Điểm dừng trong thân hàm gồm «(raw == null || raw.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «ContractTemplateEngine.buildNormalizedVariableMap».
+     */
     private static void aliasDate(Map<String, String> map, String target, String flatKey) {
         String raw = map.containsKey(target) ? map.get(target) : map.get(flatKey);
         if (raw == null || raw.isBlank()) return;
@@ -341,12 +435,25 @@ public class ContractTemplateEngine {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «map.containsKey», «map.get», «raw.isBlank», «map.put», «formatMoney».
+     * Đầu vào gồm «map» (Map<String, String>), «target» (String), «flatKey» (String).
+     * Điểm dừng trong thân hàm gồm «(raw == null || raw.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «ContractTemplateEngine.buildNormalizedVariableMap».
+     */
     private static void aliasMoney(Map<String, String> map, String target, String flatKey) {
         String raw = map.containsKey(target) ? map.get(target) : map.get(flatKey);
         if (raw == null || raw.isBlank()) return;
         map.put(target, formatMoney(raw));
     }
 
+    /*
+     * Thao tác chính đi qua «raw.replaceAll», «digits.isEmpty», «raw.strip», «Long.parseLong», «NumberFormat.getInstance».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(digits.isEmpty()) → trả về sớm».
+     * Điểm gọi trong mã gồm «ContractTemplateEngine.buildDefaultServicesSummary», «ContractTemplateEngine.aliasMoney».
+     */
     private static String formatMoney(String raw) {
         String digits = raw.replaceAll("[^0-9]", "");
         if (digits.isEmpty()) return raw.strip();

@@ -1,3 +1,5 @@
+-- Module Nhắn tin, sự cố và hỗ trợ · MySQL. 20261129_multi_month_billing_cycle_support.sql · F01291 · docs/modules/M13.md.
+-- Chuẩn bị hoặc thay đổi dữ liệu MySQL cho hóa đơn và công nợ · hỗ trợ.
 -- ============================================================================
 -- NestHub Migration: Multi-month Billing Cycles & Prepaid Rent Support
 -- Date: 2026-11-29

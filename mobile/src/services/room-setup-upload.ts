@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp các thao tác phòng cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «accommodations.ts», «host.ts», «room-setup.ts».
+ * Được tham chiếu từ «room-setup.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «fetchLatestHostInventory», «submitRoomSetupMultipart», «submitRoomLayoutJson».
+ * room-setup-upload.ts · F01196 · docs/modules/M05.md.
+ */
 import { File, Paths } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
 import { getApiBase } from './accommodations';
@@ -16,6 +24,12 @@ import {
   type SetupPhotoAsset,
 } from './room-setup';
 
+/*
+ * Điểm gọi chính gồm «Promise.all», «hostRequest», «validateHostResource».
+ * Nhận «token: string», «signal: AbortSignal» từ bên gọi.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05627 được tham chiếu từ MultiFloorRoomSetupScreen, handleConfirmCreate.
+ */
 export async function fetchLatestHostInventory(
   token: string,
   signal: AbortSignal
@@ -32,6 +46,14 @@ export async function fetchLatestHostInventory(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!token», «!file.exists», «file.type === asset.mimeType».
+ * Nhận «payload: RoomSetupMultipartPayload», «photos: SetupPhotoAsset[]», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «Date.now», «setupFile.write», «form.append», «file.bytes», «asset.mimeType.split», «fetch».
+ * Xử lý lỗi qua «HostError», «catch».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05628 được tham chiếu từ handleConfirmCreate.
+ */
 export async function submitRoomSetupMultipart(
   payload: RoomSetupMultipartPayload,
   photos: SetupPhotoAsset[],
@@ -88,6 +110,12 @@ export async function submitRoomSetupMultipart(
   }
 }
 
+/*
+ * Điểm gọi chính gồm «hostRequest», «validateLayoutResponse».
+ * Nhận «payload: RoomLayoutJsonPayload», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05629 được tham chiếu từ handleConfirmCreate.
+ */
 export async function submitRoomLayoutJson(
   payload: RoomLayoutJsonPayload,
   token: string,

@@ -1,5 +1,7 @@
 # Tổng quan hệ thống NestHub (HL-RCS)
 
+> **Bản đang rà soát ngày 16/12/2026** · integration/final-merge tại 408987b, có thay đổi chưa commit. Đọc [bản đồ hiện tại](DOCUMENTATION_PROGRESS.md) và [mua gói qua payOS](PAYMENT_FLOWS.md) trước. Giữ phần VietNV bên dưới làm lịch sử. Nhận xét cũ về việc chưa có checkout gói không còn áp dụng cho nhánh này.
+
 **Đối chiếu ngày 09/12/2026** trên nhánh `VietNV`, commit `92d47c6d`. Tài liệu mô tả tính năng, quyền và tương tác quan sát được trong mã nguồn. Trạng thái triển khai thực tế và dữ liệu MySQL đang chạy nằm ngoài phạm vi đối chiếu.
 
 NestHub kết nối người tìm trọ, chủ trọ và nhà cung cấp dịch vụ tại Hòa Lạc. Hệ thống hỗ trợ từ tìm phòng, đặt lịch, đặt cọc đến quản lý kỳ thuê, điện nước và hóa đơn. Cộng đồng giúp thành viên tìm người ở ghép, sang nhượng phòng và đồ dùng. Staff và Admin xử lý hồ sơ, kiểm duyệt và báo cáo theo từng nghiệp vụ.
@@ -175,3 +177,8 @@ Các hồ sơ xác minh, CCCD, kỳ thuê, hợp đồng, thông tin hóa đơn,
 | Dữ liệu, quan hệ và enum | [Entity catalog](ENTITY_CATALOG.md) · [ERD](ERD.md) · [Entities hiện tại](../src/main/java/org/hlrcs/entity). Các mốc và số lượng trong catalog/ERD thuộc snapshot của từng tài liệu. |
 | Luồng quản lý và điều kiện đang có hiệu lực | Mở tài liệu module được dẫn ở mục 2, sau đó đối chiếu service, API và test tương ứng. Các phần snapshot cũ trong [PROJECT_CONTEXT](PROJECT_CONTEXT.md) và [BUSINESS_RULES](BUSINESS_RULES.md) có thể mô tả chính sách ở thời điểm trước. |
 | Kiểm thử có sẵn | [Backend tests](../src/test/java/org/hlrcs) · [Frontend tests](../frontend/tests) · [Dữ liệu kiểm thử hóa đơn](testing/BILLING_TEST_DATA_GUIDE.md) |
+
+
+## Bổ sung cho integration/final-merge tại 408987b
+
+Phần trên là bản ghi lịch sử trên nhánh cũ. Với phiên bản hiện tại, bắt đầu từ [kiến trúc](SYSTEM_ARCHITECTURE.md), [danh mục 13 nhóm](DOCUMENTATION_PROGRESS.md), [hướng dẫn bảo vệ](DEFENSE_GUIDE.md) và [các khác biệt chưa sửa](TECHNICAL_ISSUES.md). Mở mã bằng liên kết và tra ID trong tài liệu theo module. Không diễn giải trạng thái cọc theo bản cũ khi chưa đối chiếu [H08776 RoomDepositService.paid](../src/main/java/org/hlrcs/service/RoomDepositService.java#L350).

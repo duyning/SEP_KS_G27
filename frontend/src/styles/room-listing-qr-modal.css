@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho phòng · mã QR với nhóm bộ chọn như «.modal-overlay», «.rlqr-modal», «.rlqr-header-icon», «.rlqr-grid».
+ * Được tham chiếu từ «RoomListingQRModal.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * room-listing-qr-modal.css · F00763 · docs/modules/M05.md.
+ */
 /* ==========================================================================
    NESTHUB — ROOM LISTING QR MODAL (2-COLUMN 40/60 DESKTOP · 1-COLUMN MOBILE)
    ========================================================================== */

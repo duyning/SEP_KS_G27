@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý phòng · loại.
+ * Phụ thuộc nội bộ gồm «inline-error.tsx», «tokens.ts», «animated-pressable.tsx», «motion.ts», «host-room-types.ts», «host.ts».
+ * Được tham chiếu từ «billing.tsx», «room-type-detail.tsx», «utilities.tsx», «room-types-screen.tsx», «rooms-screen.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «CompactPropertyPicker», «RoomTypeFilterSheet», «RoomTypeFilterSheetContent», «AvailabilityConfirmSheet», «handleRequestClose».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * room-types-sheets.tsx · F01082 · docs/modules/M05.md.
+ */
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -25,6 +34,12 @@ import type {
 /* 1. Compact Property Selector Row + Bottom Sheet                             */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «canSwitch», «reduced», «selected».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «useReducedMotionPreference», «properties.map».
+ * Trả về cây giao diện cho React render.
+ */
 export function CompactPropertyPicker({
   properties,
   property,
@@ -34,6 +49,7 @@ export function CompactPropertyPicker({
   property?: HostManagedProperty;
   onSelect: (propertyId: number) => void;
 }) {
+  /* Trạng thái «open» được cập nhật qua «setOpen». K04712 · Ban đầu false. true là đang mở, false là đang đóng. */
   const [open, setOpen] = useState(false);
   const reduced = useReducedMotionPreference();
   const canSwitch = properties.length > 1;
@@ -66,7 +82,7 @@ export function CompactPropertyPicker({
           accessibilityLabel={`Nhà trọ đang quản lý: ${property?.name || 'Chưa chọn'}. Chạm để đổi nhà trọ`}
           accessibilityRole="button"
           accessibilityState={{ expanded: open }}
-          onPress={() => setOpen(true)}
+          /* hiển thị phụ thuộc nhánh của canSwitch · cập nhật qua setOpen. E05574. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setOpen(true)}
         >
           {rowContent}
         </AnimatedPressable>
@@ -83,10 +99,10 @@ export function CompactPropertyPicker({
         <Modal
           transparent
           animationType={reduced ? 'none' : 'fade'}
-          onRequestClose={() => setOpen(false)}
+          /* hiển thị phụ thuộc open · cập nhật qua setOpen. E05575. Setter cục bộ, xem effect khi giá trị đổi. */ onRequestClose={() => setOpen(false)}
         >
           <View style={s.backdrop}>
-            <Pressable style={s.backdropTap} onPress={() => setOpen(false)} />
+            <Pressable style={s.backdropTap} /* hiển thị phụ thuộc open · cập nhật qua setOpen. E05576. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setOpen(false)} />
             <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
               <View style={s.handle} />
               <View style={s.sheetHeader}>
@@ -94,7 +110,7 @@ export function CompactPropertyPicker({
                 <AnimatedPressable
                   accessibilityLabel="Đóng chọn nhà trọ"
                   style={s.closeBtn}
-                  onPress={() => setOpen(false)}
+                  /* hiển thị phụ thuộc open · cập nhật qua setOpen. E05577. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setOpen(false)}
                 >
                   <Feather name="x" size={20} color={c.forestInk} />
                 </AnimatedPressable>
@@ -115,7 +131,7 @@ export function CompactPropertyPicker({
                       accessibilityState={{ checked: selected }}
                       accessibilityLabel={item.name}
                       style={[s.propertyOption, selected && s.propertyOptionSelected]}
-                      onPress={() => {
+                      /* hiển thị phụ thuộc open · cập nhật qua setOpen. E05578. Tra nơi truyền E03935, E04373. */ onPress={() => {
                         onSelect(item.propertyId);
                         setOpen(false);
                       }}
@@ -171,6 +187,11 @@ const SORT_OPTIONS: { key: RoomTypeSortKey; label: string }[] = [
   { key: 'PRICE_DESC', label: 'Giá cao trước' },
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomTypeFilterSheet({
   visible,
   filter,
@@ -189,12 +210,18 @@ export function RoomTypeFilterSheet({
     <RoomTypeFilterSheetContent
       filter={filter}
       sort={sort}
-      onClose={onClose}
-      onApply={onApply}
+      /* onClose của RoomTypeFilterSheetContent chuyển tới onClose. E05579. Tra nơi truyền E05556. */ onClose={onClose}
+      /* onApply của RoomTypeFilterSheetContent chuyển tới onApply. E05580. Tra nơi truyền E05557. */ onApply={onApply}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useState», «FILTER_OPTIONS.map», «SORT_OPTIONS.map».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomTypeFilterSheetContent({
   filter,
   sort,
@@ -207,13 +234,15 @@ function RoomTypeFilterSheetContent({
   onApply: (next: { filter: RoomTypeFilterKey; sort: RoomTypeSortKey }) => void;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Trạng thái «draftFilter» được cập nhật qua «setDraftFilter». */
   const [draftFilter, setDraftFilter] = useState<RoomTypeFilterKey>(filter);
+  /* Trạng thái «draftSort» được cập nhật qua «setDraftSort». */
   const [draftSort, setDraftSort] = useState<RoomTypeSortKey>(sort);
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E05581. */ onRequestClose={onClose}>
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={onClose} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E05582. */ onPress={onClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -221,7 +250,7 @@ function RoomTypeFilterSheetContent({
             <AnimatedPressable
               accessibilityLabel="Đóng bộ lọc"
               style={s.closeBtn}
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E05583. */ onPress={onClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -243,7 +272,7 @@ function RoomTypeFilterSheetContent({
                       scaleTo={0.97}
                       accessibilityRole="radio"
                       accessibilityState={{ checked: active }}
-                      onPress={() => setDraftFilter(opt.key)}
+                      /* cập nhật qua setDraftFilter. E05584. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraftFilter(opt.key)}
                       style={[s.chip, active && s.chipActive]}
                     >
                       <Text style={[s.chipText, active && s.chipTextActive]}>{opt.label}</Text>
@@ -264,7 +293,7 @@ function RoomTypeFilterSheetContent({
                       scaleTo={0.97}
                       accessibilityRole="radio"
                       accessibilityState={{ checked: active }}
-                      onPress={() => setDraftSort(opt.key)}
+                      /* cập nhật qua setDraftSort. E05585. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraftSort(opt.key)}
                       style={[s.chip, active && s.chipActive]}
                     >
                       <Text style={[s.chipText, active && s.chipTextActive]}>{opt.label}</Text>
@@ -280,7 +309,7 @@ function RoomTypeFilterSheetContent({
               scaleTo={0.98}
               style={s.secondaryBtn}
               accessibilityLabel="Đặt lại bộ lọc"
-              onPress={() => {
+              /* cập nhật qua setDraftFilter, setDraftSort. E05586. */ onPress={() => {
                 setDraftFilter('ALL');
                 setDraftSort('NEWEST');
               }}
@@ -291,7 +320,7 @@ function RoomTypeFilterSheetContent({
               scaleTo={0.98}
               style={s.primaryBtn}
               accessibilityLabel="Áp dụng bộ lọc"
-              onPress={() => {
+              /* onPress của AnimatedPressable chuyển tới onApply, onClose. E05587. */ onPress={() => {
                 onApply({ filter: draftFilter, sort: draftSort });
                 onClose();
               }}
@@ -309,6 +338,12 @@ function RoomTypeFilterSheetContent({
 /* 3. Availability Confirmation Bottom Sheet                                   */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!target || !inventory», «reduced», «propertyName».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference».
+ * Trả về cây giao diện cho React render.
+ */
 export function AvailabilityConfirmSheet({
   target,
   propertyName,
@@ -331,6 +366,11 @@ export function AvailabilityConfirmSheet({
   const reduced = useReducedMotionPreference();
   if (!target || !inventory) return null;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!busy».
+   * Điểm gọi chính gồm «onClose».
+   * H04741 nhận thao tác từ E05588, E05589, E05590.
+   */
   const handleRequestClose = () => {
     if (!busy) onClose();
   };
@@ -339,10 +379,10 @@ export function AvailabilityConfirmSheet({
     <Modal
       transparent
       animationType={reduced ? 'none' : 'fade'}
-      onRequestClose={handleRequestClose}
+      /* xét !busy. E05588 → H04741. Tra nơi truyền E04239, E05558. */ onRequestClose={handleRequestClose}
     >
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={handleRequestClose} />
+        <Pressable style={s.backdropTap} /* xét !busy. E05589 → H04741. Tra nơi truyền E04239, E05558. */ onPress={handleRequestClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -351,7 +391,7 @@ export function AvailabilityConfirmSheet({
               disabled={busy}
               accessibilityLabel="Đóng xác nhận tình trạng phòng"
               style={[s.closeBtn, busy && { opacity: 0.4 }]}
-              onPress={handleRequestClose}
+              /* khóa khi busy · xét !busy. E05590 → H04741. Tra nơi truyền E04239, E05558. */ onPress={handleRequestClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -424,7 +464,7 @@ export function AvailabilityConfirmSheet({
               disabled={busy}
               style={[s.inspectBtn, busy && { opacity: 0.5 }]}
               accessibilityLabel="Kiểm tra danh sách phòng"
-              onPress={onInspectRooms}
+              /* khóa khi busy. E05591. Tra nơi truyền E04240, E05559. */ onPress={onInspectRooms}
             >
               <Feather name="key" size={16} color={c.primary} />
               <Text style={s.inspectBtnText}>Kiểm tra danh sách phòng</Text>
@@ -436,7 +476,7 @@ export function AvailabilityConfirmSheet({
               style={[s.confirmPrimaryBtn, busy && { opacity: 0.85 }]}
               accessibilityLabel="Xác nhận số liệu"
               accessibilityState={{ busy, disabled: busy }}
-              onPress={onConfirm}
+              /* khóa khi busy. E05592. Tra nơi truyền E04241, E05560. */ onPress={onConfirm}
             >
               {busy ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />

@@ -1,3 +1,11 @@
+/*
+ * Module Bản đồ và địa chỉ · Web React.
+ * Cung cấp các thao tác vị trí cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «auth.js», «map-location.js».
+ * Được tham chiếu từ «SearchLocationFilter.jsx», «SearchPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «readCache», «writeCache», «clearPublicLocationCache», «publicLocationRequest», «search», «place», «reverse».
+ * public-location.js · F00593 · docs/modules/M09.md.
+ */
 import { request } from './auth.js';
 import { roomCoordinates } from './map-location.js';
 
@@ -5,6 +13,13 @@ const CACHE_TTL_MS = 5 * 60 * 1000;
 const MAX_CACHE_SIZE = 100;
 const responseCache = new Map();
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!entry», «Date.now() - entry.at > CACHE_TTL_MS».
+ * Nhận «key» từ bên gọi.
+ * Điểm gọi chính gồm «responseCache.get», «Date.now», «responseCache.delete», «responseCache.set».
+ * Điểm gọi trong mã gồm «search», «place», «reverse».
+ * H03020 được tham chiếu từ publicLocationApi.search, publicLocationApi.place.
+ */
 function readCache(key) {
   const entry = responseCache.get(key);
   if (!entry) return null;
@@ -17,6 +32,13 @@ function readCache(key) {
   return entry.value;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «responseCache.has(key)», «responseCache.size > MAX_CACHE_SIZE».
+ * Nhận «key», «value» từ bên gọi.
+ * Điểm gọi chính gồm «responseCache.has», «responseCache.delete», «responseCache.set», «Date.now», «next», «responseCache.keys».
+ * Điểm gọi trong mã gồm «search», «place», «reverse».
+ * H03021 được tham chiếu từ publicLocationApi.search, publicLocationApi.place.
+ */
 function writeCache(key, value) {
   if (responseCache.has(key)) responseCache.delete(key);
   responseCache.set(key, { at: Date.now(), value });
@@ -25,14 +47,28 @@ function writeCache(key, value) {
   }
 }
 
+/* Điểm gọi chính gồm «responseCache.clear». */
 export function clearPublicLocationCache() {
   responseCache.clear();
 }
 
+/*
+ * Điểm gọi chính gồm «request».
+ * Nhận «path», «signal» · tín hiệu hủy từ bên gọi.
+ * Điểm gọi trong mã gồm «search», «place», «reverse».
+ * H03023 được tham chiếu từ publicLocationApi.search, publicLocationApi.place.
+ */
 const publicLocationRequest = (path, signal) =>
   request(path, { basePath: '/api/properties/location', authenticated: false, signal });
 
 export const publicLocationApi = {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «text.length < 2», «Array.isArray(focusPoint) && focusPoint.length === 2», «cached».
+   * Nhận «query» · truy vấn, «focusPoint», «signal» · tín hiệu hủy từ bên gọi.
+   * Gọi GET /api/properties/location/search → AccommodationController.searchLocation. «String», «text.slice», «params.set», «params.toString», «readCache».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H03024 · A00003.
+   */
   async search(query, focusPoint, signal) {
     const text = String(query ?? '').trim();
     if (text.length < 2) return [];
@@ -61,6 +97,14 @@ export const publicLocationApi = {
     return normalized;
   },
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!key», «cached», «!point».
+   * Nhận «refId», «signal» · tín hiệu hủy từ bên gọi.
+   * Gọi GET /api/properties/location/place → AccommodationController.resolveLocation. «String», «readCache», «publicLocationRequest», «params.toString», «roomCoordinates».
+   * Xử lý lỗi qua «Error».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H03025 được tham chiếu từ pickSuggestion · A00004.
+   */
   async place(refId, signal) {
     const key = String(refId ?? '').trim();
     if (!key) throw new Error('Mã địa điểm không hợp lệ.');
@@ -82,6 +126,13 @@ export const publicLocationApi = {
     return resolved;
   },
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!point», «cached», «typeof data?.display === 'string' && data.display.trim()».
+   * Nhận «latitude», «longitude», «signal» · tín hiệu hủy từ bên gọi.
+   * Gọi GET /api/properties/location/reverse → AccommodationController.reverseLocation. «point.toFixed», «readCache», «String», «publicLocationRequest», «params.toString».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H03026 · A00005.
+   */
   async reverse(latitude, longitude, signal) {
     const point = roomCoordinates({ latitude, longitude });
     if (!point) return { latitude, longitude, display: null, commune: null, attribution: null };

@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho dịch vụ · đăng ký với nhóm bộ chọn như «.svc-registration-content», «.svc-select-field», «.svc-select-trigger», «.svc-select-placeholder».
+ * Được tham chiếu từ «ServiceComplaints.jsx», «ServiceRegistrationModal.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * service-registration-form.css · F00783 · docs/modules/M04.md.
+ */
 .svc-registration-content,.svc-registration-content form,.svc-registration-content fieldset,.svc-registration-content label{min-width:0;max-width:100%;box-sizing:border-box}
 .svc-registration-content fieldset{min-inline-size:0;width:100%}
 .svc-registration-content input,.svc-registration-content textarea{box-sizing:border-box;max-width:100%;min-width:0}
@@ -12,12 +18,11 @@
 .svc-select-trigger span{overflow-wrap:anywhere}.svc-select-trigger svg{flex-shrink:0;transition:transform .18s}.svc-select-trigger.is-open svg{transform:rotate(180deg)}.svc-select-trigger:hover{border-color:#5ab9ad}.svc-select-trigger:focus-visible,.svc-select-trigger.is-open{outline:none;border-color:#0f766e;box-shadow:0 0 0 3px #0f766e1c}.svc-select-trigger:disabled{background:#f8fafc;opacity:.65;cursor:default}.svc-select-placeholder{color:var(--ui-muted, #475569)}
 .svc-select-menu{position:absolute;top:calc(100% + 7px);left:0;right:0;z-index:20;max-height:250px;overflow-y:auto;overscroll-behavior:contain;padding:6px;border:1px solid #dce8e5;border-radius:12px;background:white;box-shadow:0 12px 30px #0f172a24;animation:svc-select-in .14s ease-out}
 .svc-select-option{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:11px var(--space-3);border-radius:8px;color:#334155;cursor:pointer;overflow-wrap:anywhere}.svc-select-option svg{flex-shrink:0;color:#0f766e}.svc-select-option.is-active{background:#f0fdfa;color:#0f766e}.svc-select-option[aria-selected=true]{background:#e6f6f2;color:#0f766e;font-weight:600}.svc-select-empty{padding:var(--space-3);color:var(--ui-muted, #475569)}
-.svc-money-control{display:flex;align-items:center;min-width:0;border:1px solid #cbd5e1;border-radius:10px;background:white;overflow:hidden}.svc-money-control:focus-within{border-color:#0f766e;box-shadow:0 0 0 3px #0f766e1c}.svc-money-control input{flex:1;width:100%;min-width:0;padding:var(--space-3) 14px;border:0;outline:0;font:inherit;font-weight:600;letter-spacing:.4px;color:#0f172a;background:transparent}.svc-money-control>span{padding:0 14px;color:var(--ui-muted, #475569);font-size:13px;flex-shrink:0}.svc-money-field small{font-size:13px;color:#0f766e}
 @keyframes svc-select-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.svc-select-menu{animation:none}.svc-select-trigger,.svc-select-trigger svg{transition:none}}
 
 .svc-registration-content .svc-required{color:#dc2626;font-weight:600}
 
-.svc-registration-content .svc-field-hint{font-size:13px;color:var(--ui-muted, #475569);line-height:1.6}.svc-registration-content .svc-field-error{font-size:13px;color:#dc2626;font-weight:500;line-height:1.6}.svc-registration-content input[aria-invalid=true],.svc-registration-content textarea[aria-invalid=true],.svc-registration-content button[aria-invalid=true]{border-color:#dc2626;box-shadow:0 0 0 2px #dc262612}.svc-registration-content .svc-money-control:has([aria-invalid=true]){border-color:#dc2626;box-shadow:0 0 0 2px #dc262612}.svc-registration-content [aria-invalid=true]{scroll-margin-block:40px}
+.svc-registration-content .svc-field-hint{font-size:13px;color:var(--ui-muted, #475569);line-height:1.6}.svc-registration-content .svc-field-error{font-size:13px;color:#dc2626;font-weight:500;line-height:1.6}.svc-registration-content input[aria-invalid=true],.svc-registration-content textarea[aria-invalid=true],.svc-registration-content button[aria-invalid=true]{border-color:#dc2626;box-shadow:0 0 0 2px #dc262612}.svc-registration-content [aria-invalid=true]{scroll-margin-block:40px}
 .svc-registration-content .svc-text-input{border:1px solid #cbd5e1}
 .svc-registration-content [aria-invalid=true]:focus-visible{outline:2px solid #dc2626;outline-offset:2px}
 
@@ -46,7 +51,6 @@
 @media(max-width:480px){.svc-application-summary{padding:14px}.svc-attachment{gap:9px;padding:10px}.svc-application-actions .svc-btn{width:100%}}
 .svc-registration-content .svc-supplement-request{margin:0 0 var(--space-4);padding:var(--space-4);border:1px solid #bfdbfe;border-radius:12px;background:#eff6ff;color:#1e3a8a}.svc-supplement-request h4{margin:0 0 var(--space-2);font-size:16px;font-weight:700}.svc-supplement-request p{margin:var(--space-2) 0 0;font-size:13px;line-height:1.7;overflow-wrap:anywhere}.svc-supplement-request .svc-supplement-reviewer{color:#475569;font-size:12px}.svc-supplement-request .svc-supplement-instructions{white-space:pre-wrap;font-size:14px;font-weight:500}.svc-expandable-text{min-width:0;max-width:100%;margin:var(--space-3) 0;font-size:14px;line-height:1.65;overflow-wrap:anywhere}.svc-expandable-text>strong{display:block;font-size:13px;color:#475569;margin-bottom:var(--space-1)}.svc-expandable-text>p{margin:0;white-space:pre-wrap}.svc-expandable-text>button{display:inline-flex;margin:5px 0 0;padding:3px 0;border:0;border-radius:4px;background:transparent;color:#0f766e;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.svc-expandable-text>button:hover{text-decoration:underline}.svc-expandable-text>button:focus-visible{outline:2px solid #0f766e;outline-offset:3px}
 .svc-money-field .svc-field-error,.svc-registration-content .svc-field-error{color:var(--ui-danger)}
-.svc-money-field .svc-field-hint{color:var(--ui-muted)}
 .svc-submit-success{padding:var(--space-4);background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;border-radius:8px}
 .svc-area-select{border:1px solid var(--ui-border);border-radius:8px;padding:var(--space-4);min-width:0}
 .svc-area-select legend{font-weight:600;padding-inline:var(--space-1)}

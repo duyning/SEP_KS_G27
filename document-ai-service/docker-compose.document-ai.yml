@@ -1,3 +1,5 @@
+# Module Hợp đồng, thuê phòng và định danh · Dịch vụ xử lý tài liệu. docker-compose.document-ai.yml · F00025 · docs/modules/M03.md.
+# Khai báo cấu hình triển khai các thành phần của AI.
 services:
   document-ai-service:
     build:

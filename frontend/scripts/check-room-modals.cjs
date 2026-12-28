@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-room-modals.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «inspect».
+ * check-room-modals.cjs · F00104 · docs/modules/M05.md.
+ */
 // Browser contracts only: no production database operations.
 const assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -28,6 +34,11 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   assert.equal(await detail.getByText('Chưa xác nhận',{exact:true}).count(),1);
   assert.equal(await detail.getByText('Lò vi sóng',{exact:true}).count(),1);
   assert.equal(await detail.getByText('Theo loại phòng',{exact:true}).count(),1);
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «await page.evaluate(()=>document.activeElement===document.body)», «process.env.SCREENSHOT_DIR&&[1440,375].includes(width)».
+   * Nhận «dialog», «prefix» từ bên gọi.
+   * Điểm gọi chính gồm «page.setViewportSize», «evaluate», «dialog.locator», «assert.ok», «dialog.evaluate», «boundingBox».
+   */
   const inspect=async(dialog,prefix)=>{
    for(const width of [1440,1024,768,375]){
     await page.setViewportSize({width,height:1000});await dialog.locator('.rm-scroll').evaluate(el=>el.scrollTop=0);

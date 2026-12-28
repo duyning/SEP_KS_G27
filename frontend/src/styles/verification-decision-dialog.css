@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho xác minh với nhóm bộ chọn như «.portal-modal», «.svd-decision-dialog», «.svd-dialog-property», «.svd-dialog-optional».
+ * Được tham chiếu từ «StaffPropertyVerificationDetailPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * verification-decision-dialog.css · F00811 · docs/modules/M04.md.
+ */
 .portal-modal.svd-decision-dialog {
   --decision-action: #0f766e;
   --decision-soft: #f0fdfa;

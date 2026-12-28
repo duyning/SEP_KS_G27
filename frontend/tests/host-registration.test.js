@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của chủ trọ qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «render».
+ * host-registration.test.js · F00853 · docs/modules/M04.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,6 +19,10 @@ const compiled = (await transformWithEsbuild(source, 'HostPropertyRegistration.j
 const module = { exports: {} };
 new Function('require', 'module', 'exports', compiled)(require, module, module.exports);
 const Prompt = module.exports.default;
+/*
+ * Điểm gọi chính gồm «renderToStaticMarkup», «createElement».
+ * Nhận «hasProperty» từ bên gọi.
+ */
 const render = hasProperty => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Prompt, { hasProperty })));
 
 test('unregistered hosts retain registration navigation', () => {

@@ -1,3 +1,12 @@
+/*
+ * Module Tài khoản và phân quyền · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý tài khoản và xác thực.
+ * Phụ thuộc nội bộ gồm «tokens.ts».
+ * Được tham chiếu từ «edit.tsx», «property-registration.tsx», «room-setup.tsx», «room.tsx», «auth-field.tsx», «google-sign-in-button.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «AuthInputProps», «AuthInput», «getBorderColor», «getIconColor».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * auth-input.tsx · F01006 · docs/modules/M06.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { ComponentProps, forwardRef, ReactNode, useState } from 'react';
 import {
@@ -10,6 +19,7 @@ import {
 } from 'react-native';
 import { authColors, authRadius } from './tokens';
 
+/* Khai báo cấu trúc dữ liệu dùng cho tài khoản và xác thực. */
 export interface AuthInputProps extends TextInputProps {
   label: string;
   optionalLabel?: string;
@@ -20,7 +30,7 @@ export interface AuthInputProps extends TextInputProps {
   rightElement?: ReactNode;
 }
 
-export const AuthInput = forwardRef<TextInputInstance, AuthInputProps>(function AuthInput(
+export const AuthInput = forwardRef<TextInputInstance, AuthInputProps>(/* Các điều kiện ảnh hưởng đến kết quả gồm «testID», «multiline», «error». Nhận «giá trị theo khai báo», «ref» từ bên gọi. Điểm gọi chính gồm «useState», «Boolean», «getBorderColor», «getIconColor». Trả về cây giao diện cho React render. */ function AuthInput(
   {
     label,
     optionalLabel,
@@ -39,16 +49,27 @@ export const AuthInput = forwardRef<TextInputInstance, AuthInputProps>(function 
   },
   ref
 ) {
+  /* Trạng thái «focused» được cập nhật qua «setFocused». */
   const [focused, setFocused] = useState(false);
 
   const isInvalid = Boolean(error);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «isInvalid», «focused».
+   * Điểm gọi trong mã gồm «AuthInput».
+   * H04320 được tham chiếu từ AuthInput.
+   */
   const getBorderColor = () => {
     if (isInvalid) return authColors.error;
     if (focused) return authColors.borderFocus;
     return authColors.border;
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «isInvalid», «focused».
+   * Điểm gọi trong mã gồm «AuthInput».
+   * H04321 được tham chiếu từ AuthInput.
+   */
   const getIconColor = () => {
     if (isInvalid) return authColors.error;
     if (focused) return authColors.primary;
@@ -92,11 +113,11 @@ export const AuthInput = forwardRef<TextInputInstance, AuthInputProps>(function 
             style,
           ]}
           placeholderTextColor={authColors.placeholder}
-          onFocus={e => {
+          /* cập nhật qua setFocused. E04601. */ onFocus={e => {
             setFocused(true);
             onFocus?.(e);
           }}
-          onBlur={e => {
+          /* cập nhật qua setFocused. E04602. */ onBlur={e => {
             setFocused(false);
             onBlur?.(e);
           }}

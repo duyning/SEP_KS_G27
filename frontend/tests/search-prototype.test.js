@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của tìm kiếm qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «accommodations.js», «search-prototype.js».
+ * search-prototype.test.js · F00897 · docs/modules/M04.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readSearchFilters,searchSorts,updateSearchFilters} from '../src/services/search-prototype.js';

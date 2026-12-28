@@ -1,3 +1,10 @@
+/*
+ * Module Thông báo và realtime · Kiểm thử.
+ * Bao phủ các hành vi của nhắn tin · cập nhật thời gian thực qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «User.java», «UserRepository.java», «JwtTokenProvider.java».
+ * Điểm đọc đầu tiên gồm «MessagingRealtimePrivacyTest», «heartbeatKeepsConnectionsBeyondOneMinuteButStillClosesRevokedAndAgedConnections», «onlyMembersReceiveMessageInvalidationsAndRevokedSessionsClose».
+ * MessagingRealtimePrivacyTest.java · F01977 · docs/modules/M10.md.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.entity.User;
@@ -12,7 +19,9 @@ import java.util.concurrent.ThreadPoolExecutor;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
+/* Kiểm thử các trường hợp của nhắn tin · cập nhật thời gian thực. */
 class MessagingRealtimePrivacyTest {
+    /* Thao tác chính đi qua «mock», «ReflectionTestUtils.setField», «doAnswer», «i.getArgument», «any». T01214 đối chiếu qua verify. Thiết lập phụ thuộc qua mock, when. */
     @Test void heartbeatKeepsConnectionsBeyondOneMinuteButStillClosesRevokedAndAgedConnections() throws Exception {
         var tokens=mock(JwtTokenProvider.class);var users=mock(UserRepository.class);
         var hub=new CommunityRealtimeService(tokens,users);var sender=mock(ThreadPoolExecutor.class);
@@ -35,6 +44,7 @@ class MessagingRealtimePrivacyTest {
             verify(guest).complete();verify(guest,never()).send(any(SseEmitter.SseEventBuilder.class));
         }finally{hub.shutdown();}
     }
+    /* Thao tác chính đi qua «mock», «ReflectionTestUtils.setField», «doAnswer», «i.getArgument», «any». T01215 đối chiếu qua verify. Thiết lập phụ thuộc qua mock, when. */
     @Test void onlyMembersReceiveMessageInvalidationsAndRevokedSessionsClose() throws Exception {
         var tokens=mock(JwtTokenProvider.class);var users=mock(UserRepository.class);
         var hub=new CommunityRealtimeService(tokens,users);var sender=mock(ThreadPoolExecutor.class);

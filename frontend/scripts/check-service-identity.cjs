@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-service-identity.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «ok».
+ * check-service-identity.cjs · F00117 · docs/modules/M04.md.
+ */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -22,6 +28,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     let staff = false, submitted = false, missing = false, posts = 0, failFront = false;
     await page.route('**/api/**', async route => {
       const req = route.request(), url = new URL(req.url()).pathname;
+      /*
+       * Điểm gọi chính gồm «route.fulfill».
+       * Nhận «data» từ bên gọi.
+       */
       const ok = data => route.fulfill({ json: { success: true, data } });
       if (url === '/api/auth/me') return ok({ userId: staff ? 9 : 7, role: staff ? 'STAFF' : 'USER', status: 'ACTIVE', fullName: 'Người kiểm thử', phoneNumber: '0987654321', email: 'user@example.test', capabilities: [] });
       if (url.endsWith('/categories')) return ok([{ categoryId: 1, name: 'Dọn dẹp' }]);

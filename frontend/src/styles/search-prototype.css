@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho tìm kiếm với nhóm bộ chọn như «.prototype-search».
+ * Được tham chiếu từ «BookingsPage.jsx», «CollectedPostsPage.jsx», «FavoritesPage.jsx», «SearchPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * search-prototype.css · F00772 · docs/modules/M04.md.
+ */
 /* Original Code/giao_dien/css/search.css, scoped to the React search page. */
 /* ==========================================================================
    HL_RCS | SEARCH & LISTING PAGE STYLES (search.css)

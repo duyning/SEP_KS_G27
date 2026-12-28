@@ -1,0 +1,341 @@
+/*
+ * Module Quảng cáo · Stylesheet dùng chung cho nhận diện 4 cấp độ trên trang Dịch vụ & trang Cộng đồng:
+ *   1. PREMIUM  (Cao cấp): Banner Hero 55/45 viền vàng #F59E0B, nền kem vàng, badge navy #0F172A + Crown #FBBF24
+ *   2. FEATURED (Nổi bật): Card viền tím #A855F7 1.5px, nền trắng -> tím lavender #FAF5FF, badge tím gradient + Star
+ *   3. BASIC    (Cơ bản):  Card viền teal #0D9488 1px, nền trắng, badge mint #CCFBF1 + Megaphone
+ *   4. NORMAL   (Thường):  Card trắng, viền xám #E2E8F0 1px, không badge tài trợ
+ */
+
+/* ===== Huy hiệu cấp độ quảng cáo thống nhất ===== */
+.nh-adbadge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.nh-adbadge svg {
+  flex-shrink: 0;
+}
+
+.nh-adbadge--overlay {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+}
+
+.nh-adbadge.is-hero {
+  top: 16px;
+  left: 16px;
+  padding: 8px 16px;
+  font-size: 14px;
+  gap: 7px;
+}
+
+/* Gói Cao cấp: nền navy #0F172A + chữ vàng #FCD34D + icon Crown #FBBF24 + viền #FBBF24 */
+.nh-adbadge--premium {
+  background: #0f172a;
+  color: #fcd34d;
+  border: 1px solid #fbbf24;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.28);
+}
+
+.nh-adbadge--premium svg {
+  color: #fbbf24;
+}
+
+.nh-adbadge--premium::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -130%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(
+    110deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(252, 211, 77, 0.26) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: nhAdPremiumSheen 6s ease-in-out infinite;
+}
+
+@keyframes nhAdPremiumSheen {
+  0%, 74% { left: -130%; }
+  100% { left: 155%; }
+}
+
+/* Gói Nổi bật: gradient tím #9333EA -> #7E22CE + chữ trắng + icon Star trắng */
+.nh-adbadge--featured {
+  background: linear-gradient(135deg, #9333ea 0%, #7e22ce 100%);
+  color: #ffffff;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 4px 14px rgba(147, 51, 234, 0.3);
+}
+
+/* Gói Cơ bản: nền mint #CCFBF1 + chữ #115E59 + icon Megaphone #0F766E */
+.nh-adbadge--basic {
+  background: #ccfbf1;
+  color: #115e59;
+  font-weight: 600;
+  border: 1px solid rgba(15, 118, 110, 0.22);
+  box-shadow: 0 3px 10px rgba(15, 118, 110, 0.14);
+}
+
+.nh-adbadge--basic svg {
+  color: #0f766e;
+}
+
+/* ===== Featured Hero Banner — Gói Cao cấp (PREMIUM) ===== */
+.nh-adhero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+  min-height: 296px;
+  border: 2px solid #f59e0b;
+  border-radius: 20px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #ffffff 0%, #fffbeb 60%, #fff5d9 100%);
+  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.12);
+  margin-bottom: 22px;
+  transition: transform 250ms ease, box-shadow 250ms ease, border-color 250ms ease;
+}
+
+.nh-adhero:hover {
+  border-color: #d97706;
+  box-shadow: 0 14px 32px rgba(245, 158, 11, 0.2);
+}
+
+.nh-adhero-media {
+  position: relative;
+  min-height: 296px;
+  max-height: 360px;
+  background: #f1f5f9;
+  overflow: hidden;
+}
+
+.nh-adhero-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 250ms ease;
+}
+
+.nh-adhero:hover .nh-adhero-media img {
+  transform: scale(1.03);
+}
+
+.nh-adhero-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 26px 30px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.nh-adhero-deco {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 220px;
+  height: 150px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.nh-adhero-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* Nút chuyển ảnh & số lượng ảnh trên ảnh Hero */
+.nh-admedia-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.56);
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.nh-admedia-nav:hover {
+  background: rgba(15, 23, 42, 0.8);
+}
+
+.nh-admedia-nav.is-prev { left: 12px; }
+.nh-admedia-nav.is-next { right: 12px; }
+
+.nh-admedia-count {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* ===== Grid Card 4 cấp độ (PREMIUM phụ / FEATURED / BASIC / NORMAL) ===== */
+.nh-adcard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+}
+
+.nh-adcard--normal:hover {
+  transform: translateY(-2px);
+  border-color: #cbd5e1;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+}
+
+/* Card Cao cấp bổ sung (khi có >1 bài Cao cấp) */
+.nh-adcard--premium {
+  border: 2px solid #f59e0b;
+  background: linear-gradient(180deg, #ffffff 0%, #fffbeb 100%);
+  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.14);
+}
+
+.nh-adcard--premium:hover {
+  transform: translateY(-4px);
+  border-color: #d97706;
+  box-shadow: 0 12px 28px rgba(245, 158, 11, 0.22);
+}
+
+/* Card Nổi bật (FEATURED) */
+.nh-adcard--featured {
+  border: 1.5px solid #a855f7;
+  background: linear-gradient(180deg, #ffffff 0%, #faf5ff 100%);
+  box-shadow: 0 4px 16px rgba(147, 51, 234, 0.1);
+}
+
+.nh-adcard--featured:hover {
+  transform: translateY(-4px);
+  border-color: #9333ea;
+  box-shadow: 0 12px 26px rgba(147, 51, 234, 0.18);
+}
+
+/* Card Cơ bản (BASIC) */
+.nh-adcard--basic {
+  border: 1px solid #0d9488;
+  background: #ffffff;
+  box-shadow: 0 3px 12px rgba(13, 148, 136, 0.09);
+}
+
+.nh-adcard--basic:hover {
+  transform: translateY(-2px);
+  border-color: #0f766e;
+  box-shadow: 0 8px 20px rgba(13, 148, 136, 0.15);
+}
+
+/* Chú thích nhỏ minh bạch ưu tiên tài trợ */
+.nh-ad-priority-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #64748b;
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nh-adbadge--premium::after {
+    animation: none;
+    display: none;
+  }
+  .nh-adhero,
+  .nh-adhero-media img,
+  .nh-adcard {
+    transition: none;
+    transform: none !important;
+  }
+}
+
+/* Responsive cho Hero Banner */
+@media (max-width: 1120px) {
+  .nh-adhero-body {
+    padding: 20px 22px;
+  }
+}
+
+@media (max-width: 900px) {
+  .nh-adhero {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+
+  .nh-adhero-media {
+    min-height: 220px;
+    max-height: 280px;
+    aspect-ratio: 16 / 10;
+  }
+
+  .nh-adhero-body {
+    padding: 20px;
+  }
+}
+
+@media (max-width: 560px) {
+  .nh-adhero {
+    border-radius: 16px;
+  }
+
+  .nh-adhero-media {
+    min-height: 200px;
+  }
+
+  .nh-adbadge.is-hero {
+    top: 12px;
+    left: 12px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+  }
+
+  .nh-adbadge--overlay {
+    top: 10px;
+    left: 10px;
+    padding: 5px 11px;
+    font-size: 12px;
+  }
+}

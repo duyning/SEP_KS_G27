@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-map-animate.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «prepare».
+ * check-map-animate.cjs · F00070 · docs/modules/M05.md.
+ */
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -10,6 +16,11 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   const room={propertyId:12,roomTypeId:34,propertyName:'Nhà trọ Tân Xã',roomTypeName:'Studio khép kín',price:2200000,areaSqm:25,address:'Tân Xã, Hòa Lạc',availableRooms:2,verificationStatus:'APPROVED',latitude:21.0188,longitude:105.5215,imageUrl:null};
   const rows=[room,{...room,roomTypeId:35,roomTypeName:'Phòng gác lửng',price:2500000},{...room,propertyId:13,roomTypeId:36,propertyName:'Nhà trọ Bình Yên',latitude:21.0285,longitude:105.512,price:1900000}];
   const errors=[];
+  /*
+   * Điểm gọi chính gồm «browser.newPage», «page.on», «errors.push», «page.route», «route.fulfill», «assert.equal».
+   * Nhận «reducedMotion» từ bên gọi.
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   */
   async function prepare(reducedMotion){
     const page=await browser.newPage({reducedMotion});page.on('pageerror',e=>errors.push(e.message));
     await page.route(/^https:\/\/tile\.openstreetmap\.(org|de)\//,route=>route.fulfill({contentType:'image/svg+xml',body:svg}));

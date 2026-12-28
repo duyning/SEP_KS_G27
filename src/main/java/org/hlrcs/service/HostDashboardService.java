@@ -1,3 +1,11 @@
+/*
+ * Module Gói chủ trọ và quản trị · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho chủ trọ · tổng quan · dịch vụ.
+ * Phụ thuộc nội bộ gồm «HostDashboardResponse.java», «HostPostTemplateProperty.java», «HostViewingsResponse.java», «ViewingResponses.java», «RoomType.java», «Service.java», «BookingStatus.java».
+ * Được tham chiếu từ «HostDashboardController.java», «DepositOutcomeTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HostDashboardService», «getPostTemplateProperties», «getDashboard».
+ * HostDashboardService.java · F01774 · docs/modules/M07.md. Bảng liên quan gồm properties, bookings, rooms, property_registrations.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -15,6 +23,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+/* Cung cấp «HostDashboardService» trong phạm vi chủ trọ · tổng quan · dịch vụ. */
 @Service
 @RequiredArgsConstructor
 public class HostDashboardService {
@@ -26,10 +35,22 @@ public class HostDashboardService {
     private final RoomRepository rooms;
     private final AccommodationService accommodations;
 
+    /*
+     * Thao tác chính đi qua «accommodations.shareableProperties», «authService.getCurrentUser».
+     * Trả về «List<HostPostTemplateProperty>».
+     * Điểm gọi trong mã gồm «HostDashboardController.postTemplates».
+     */
     public List<HostPostTemplateProperty> getPostTemplateProperties() {
         return accommodations.shareableProperties(authService.getCurrentUser().getUserId());
     }
 
+    /*
+     * Thao tác chính đi qua «authService.getCurrentUser», «properties.dashboardRows», «propertyRows.stream», «p.getPropertyId», «p.getName».
+     * Trả về «HostDashboardResponse».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «HostDashboardController.dashboard», «DepositOutcomeTests.cashSuccessReservesInsteadOfRentingAndDuplicateConfirmDoesNotDuplicateMail».
+     * H08038 · properties, bookings, rooms.
+     */
     @Transactional(readOnly = true)
     public HostDashboardResponse getDashboard() {
         // Ownership comes only from the authenticated principal, never a query parameter.

@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý phòng.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «host-ui.tsx», «management-ui.tsx», «room-types-sheets.tsx», «rooms-sheets.tsx», «motion.ts».
+ * Được tham chiếu từ «rooms.tsx», «property-management.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomsScreen», «RoomsContent», «clearSelection», «exitSelectionMode», «handleSelectProperty», «handleSearchChange», «handleApplyFilters».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * rooms-screen.tsx · F01083 · docs/modules/M05.md.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   PixelRatio,
@@ -47,6 +56,12 @@ import {
 
 const MAX_BULK_SELECTION = 200;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «scopedPropertyId».
+ * Nhận «{ scopedPropertyId, onBack, }: { scopedPropertyId?: string onBack?(): void } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «useLocalSearchParams».
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomsScreen({
   scopedPropertyId,
   onBack,
@@ -67,11 +82,18 @@ export function RoomsScreen({
     <RoomsContent
       key={`${params.propertyId || ''}:${params.roomTypeId || ''}:${params.status || ''}`}
       params={params}
-      onBack={onBack}
+      /* onBack của RoomsContent chuyển tới onBack. E05593. Tra nơi truyền E04099. */ onBack={onBack}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «width >= 410 && fontScale < 1.15», «params.status === 'VACANT' || params.status === 'OCCUPIED' || params.status === 'MAINTENANCE'», «!hasRoomsData || propertyId == null».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useFocusEffect», «useCallback [host.store]», «useEffect []».
+ * Điểm gọi chính gồm «useHost», «useReducedMotionPreference», «useWindowDimensions», «PixelRatio.getFontScale», «useManagedProperty», «host.store.refresh».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomsContent({
   params,
   onBack,
@@ -99,40 +121,59 @@ function RoomsContent({
       ? params.status
       : 'ALL';
 
+  /* Trạng thái «viewMode» được cập nhật qua «setViewMode». */
   const [viewMode, setViewMode] = useState<RoomViewMode>('floors');
+  /* Trạng thái «search» được cập nhật qua «setSearch». K04726 · Nơi đặt lại gồm handleSelectProperty, handleSearchChange, resetAllFilters. */
   const [search, setSearch] = useState('');
+  /* Trạng thái «filters» được cập nhật qua «setFilters». K04727 · Nơi đặt lại gồm handleSelectProperty, handleApplyFilters, resetAllFilters. */
   const [filters, setFilters] = useState<RoomsFilterValue>({
     floor: 'ALL',
     typeId: params.roomTypeId || 'ALL',
     status: initialStatus,
     visibility: 'ALL',
   });
+  /* Trạng thái «collapsedFloors» được cập nhật qua «setCollapsedFloors». K04728 · Nơi đặt lại gồm handleSelectProperty, toggleFloorCollapsed. */
   const [collapsedFloors, setCollapsedFloors] = useState<Set<string>>(() => new Set());
 
   // Sheets & Menus
+  /* Trạng thái «filterSheetOpen» được cập nhật qua «setFilterSheetOpen». */
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  /* Trạng thái «menuOpen» được cập nhật qua «setMenuOpen». */
   const [menuOpen, setMenuOpen] = useState(false);
 
   // Multi-select mode (OFF by default — no checkboxes until user enables it)
+  /* Trạng thái «selectionMode» được cập nhật qua «setSelectionMode». K04731 · Nơi đặt lại gồm exitSelectionMode. */
   const [selectionMode, setSelectionMode] = useState(false);
+  /* Trạng thái «selectedIds» được cập nhật qua «setSelectedIds». K04732 · Nơi đặt lại gồm clearSelection, exitSelectionMode, toggleRoomSelection. */
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
 
   // Bulk status sheet
+  /* Trạng thái «bulkSheetOpen» được cập nhật qua «setBulkSheetOpen». K04733 · Nơi đặt lại gồm exitSelectionMode, handleSubmitBulkStatus. */
   const [bulkSheetOpen, setBulkSheetOpen] = useState(false);
+  /* Trạng thái «bulkBusy» được cập nhật qua «setBulkBusy». K04734 · Nơi đặt lại gồm handleSubmitBulkStatus. */
   const [bulkBusy, setBulkBusy] = useState(false);
+  /* Trạng thái «bulkError» được cập nhật qua «setBulkError». K04735 · Nơi đặt lại gồm exitSelectionMode, handleSubmitBulkStatus. */
   const [bulkError, setBulkError] = useState<string | null>(null);
 
   // Publication sheet (completely separate from rental status)
+  /* Trạng thái «pubSheetOpen» được cập nhật qua «setPubSheetOpen». K04736 · Nơi đặt lại gồm handleSelectProperty, handleSavePublication. */
   const [pubSheetOpen, setPubSheetOpen] = useState(false);
+  /* Trạng thái «pubBusy» được cập nhật qua «setPubBusy». K04737 · Nơi đặt lại gồm handleSavePublication. */
   const [pubBusy, setPubBusy] = useState(false);
+  /* Trạng thái «pubError» được cập nhật qua «setPubError». K04738 · Nơi đặt lại gồm handleSelectProperty, handleSavePublication. */
   const [pubError, setPubError] = useState<string | null>(null);
 
   // Feedback banner
+  /* Trạng thái «successBanner» được cập nhật qua «setSuccessBanner». K04739 · Nơi đặt lại gồm handleSelectProperty, handleSubmitBulkStatus, handleSavePublication. */
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
 
+  /* Giữ «activePropertyRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const activePropertyRef = useRef<number | undefined>(propertyId);
+  /* Giữ «mountedRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const mountedRef = useRef(true);
+  /* Giữ «bulkLock» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const bulkLock = useRef(false);
+  /* Giữ «pubLock» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const pubLock = useRef(false);
 
   useEffect(() => {
@@ -146,10 +187,22 @@ function RoomsContent({
     activePropertyRef.current = propertyId;
   }, [propertyId]);
 
+  /*
+   * Xử lý «clearSelection» trong phạm vi phòng.
+   * Các lời gọi cập nhật gồm «setSelectedIds».
+   * Điểm gọi trong mã gồm «handleSearchChange», «handleApplyFilters», «resetAllFilters».
+   * H04744 được tham chiếu từ handleSearchChange, handleApplyFilters.
+   */
   const clearSelection = () => {
     setSelectedIds(new Set());
   };
 
+  /*
+   * Xử lý «exitSelectionMode» trong phạm vi phòng.
+   * Các lời gọi cập nhật gồm «setSelectionMode», «setSelectedIds», «setBulkSheetOpen», «setBulkError».
+   * Điểm gọi trong mã gồm «handleSelectProperty», «handleSubmitBulkStatus».
+   * H04745 nhận thao tác từ E05609, E05617, E05626.
+   */
   const exitSelectionMode = () => {
     setSelectionMode(false);
     setSelectedIds(new Set());
@@ -157,6 +210,13 @@ function RoomsContent({
     setBulkError(null);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «nextId === propertyId».
+   * Nhận «nextId: number» từ bên gọi.
+   * Điểm gọi chính gồm «select», «exitSelectionMode».
+   * Các lời gọi cập nhật gồm «setSearch», «setFilters», «setCollapsedFloors», «setPubSheetOpen», «setPubError», «setSuccessBanner».
+   * H04746 nhận thao tác từ E05598.
+   */
   const handleSelectProperty = (nextId: number) => {
     if (nextId === propertyId) return;
     activePropertyRef.current = nextId;
@@ -170,16 +230,36 @@ function RoomsContent({
     setSuccessBanner(null);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «selectedIds.size > 0».
+   * Nhận «text: string» từ bên gọi.
+   * Điểm gọi chính gồm «clearSelection».
+   * Các lời gọi cập nhật gồm «setSearch».
+   * H04747 nhận thao tác từ E05601, E05602.
+   */
   const handleSearchChange = (text: string) => {
     setSearch(text);
     if (selectedIds.size > 0) clearSelection();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «selectedIds.size > 0».
+   * Nhận «next: RoomsFilterValue» từ bên gọi.
+   * Điểm gọi chính gồm «clearSelection».
+   * Các lời gọi cập nhật gồm «setFilters».
+   * H04748 nhận thao tác từ E05604, E05620.
+   */
   const handleApplyFilters = (next: RoomsFilterValue) => {
     setFilters(next);
     if (selectedIds.size > 0) clearSelection();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «selectedIds.size > 0».
+   * Điểm gọi chính gồm «clearSelection».
+   * Các lời gọi cập nhật gồm «setSearch», «setFilters».
+   * H04749 nhận thao tác từ E05605, E05611.
+   */
   const resetAllFilters = () => {
     setSearch('');
     setFilters({ floor: 'ALL', typeId: 'ALL', status: 'ALL', visibility: 'ALL' });
@@ -191,24 +271,40 @@ function RoomsContent({
   const allStoreRoomTypes = host.data.roomTypes?.roomTypes;
 
   // Authoritative lists for the selected property
+  /* Tính lại «propertyRooms» khi phụ thuộc thay đổi, gồm «allStoreRooms», «hasRoomsData», «propertyId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!hasRoomsData || propertyId == null».
+   * Điểm gọi chính gồm «filter».
+   */
   const propertyRooms = useMemo(() => {
     if (!hasRoomsData || propertyId == null) return undefined;
     return (allStoreRooms || []).filter(r => r.propertyId === propertyId);
   }, [allStoreRooms, hasRoomsData, propertyId]);
 
+  /* Tính lại «propertyRoomTypes» khi phụ thuộc thay đổi, gồm «allStoreRoomTypes», «propertyId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «propertyId == null».
+   * Điểm gọi chính gồm «filter».
+   */
   const propertyRoomTypes = useMemo(() => {
     if (propertyId == null) return [];
     return (allStoreRoomTypes || []).filter(t => t.propertyId === propertyId);
   }, [allStoreRoomTypes, propertyId]);
 
   // Overview strip uses selected property totals ONLY (never filtered rows)
+  /* Tính lại «overview» khi phụ thuộc thay đổi, gồm «propertyRooms». */
+  /* Điểm gọi chính gồm «propertyRoomsOverview». */
   const overview = useMemo(() => propertyRoomsOverview(propertyRooms), [propertyRooms]);
 
+  /* Tính lại «floors» khi phụ thuộc thay đổi, gồm «propertyRooms». */
+  /* Điểm gọi chính gồm «extractDistinctFloors». */
   const floors = useMemo(
     () => extractDistinctFloors(propertyRooms || []),
     [propertyRooms]
   );
 
+  /* Tính lại «hasMaintenance» khi phụ thuộc thay đổi, gồm «propertyRooms». */
+  /* Điểm gọi chính gồm «some». */
   const hasMaintenance = useMemo(
     () => (propertyRooms || []).some(r => r.status === 'MAINTENANCE'),
     [propertyRooms]
@@ -227,6 +323,8 @@ function RoomsContent({
       ? 'ALL'
       : filters.floor;
 
+  /* Tính lại «displayedRooms» khi phụ thuộc thay đổi, gồm «effectiveFloor», «effectiveTypeId», «filters.status», «filters.visibility», «propertyRooms», «search». */
+  /* Điểm gọi chính gồm «filterHostRooms». */
   const displayedRooms = useMemo(
     () =>
       filterHostRooms(propertyRooms || [], {
@@ -239,13 +337,19 @@ function RoomsContent({
     [effectiveFloor, effectiveTypeId, filters.status, filters.visibility, propertyRooms, search]
   );
 
+  /* Tính lại «floorGroups» khi phụ thuộc thay đổi, gồm «displayedRooms». */
+  /* Điểm gọi chính gồm «groupRoomsByFloor». */
   const floorGroups = useMemo(() => groupRoomsByFloor(displayedRooms), [displayedRooms]);
 
+  /* Tính lại «selectableDisplayedRooms» khi phụ thuộc thay đổi, gồm «displayedRooms». */
+  /* Điểm gọi chính gồm «displayedRooms.filter». */
   const selectableDisplayedRooms = useMemo(
     () => displayedRooms.filter(canToggleRoomStatus),
     [displayedRooms]
   );
 
+  /* Tính lại «selectedRooms» khi phụ thuộc thay đổi, gồm «propertyRooms», «selectedIds». */
+  /* Điểm gọi chính gồm «filter», «selectedIds.has». */
   const selectedRooms = useMemo(
     () => (propertyRooms || []).filter(r => selectedIds.has(r.roomId)),
     [propertyRooms, selectedIds]
@@ -268,6 +372,13 @@ function RoomsContent({
   const loadError = host.errors.rooms;
   const isInitialLoading = !hasRoomsData && !loadError;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «next.has(floorKey)».
+   * Nhận «floorKey: string» từ bên gọi.
+   * Điểm gọi chính gồm «next.has», «next.delete», «next.add».
+   * Các lời gọi cập nhật gồm «setCollapsedFloors».
+   * H04759 nhận thao tác từ E05614.
+   */
   const toggleFloorCollapsed = (floorKey: string) => {
     setCollapsedFloors(prev => {
       const next = new Set(prev);
@@ -277,6 +388,14 @@ function RoomsContent({
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!canToggleRoomStatus(room)», «next.has(room.roomId)», «next.size < MAX_BULK_SELECTION».
+   * Nhận «room: HostRoom» từ bên gọi.
+   * Điểm gọi chính gồm «canToggleRoomStatus», «next.has», «next.delete», «next.add».
+   * Các lời gọi cập nhật gồm «setSelectedIds».
+   * Điểm gọi trong mã gồm «handlePressRoom».
+   * H04760 được tham chiếu từ handlePressRoom.
+   */
   const toggleRoomSelection = (room: HostRoom) => {
     if (!canToggleRoomStatus(room)) return;
     setSelectedIds(prev => {
@@ -290,6 +409,12 @@ function RoomsContent({
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «selectionMode».
+   * Nhận «room: HostRoom» từ bên gọi.
+   * Điểm gọi chính gồm «toggleRoomSelection», «router.push», «String».
+   * H04761 nhận thao tác từ E05615, E05616.
+   */
   const handlePressRoom = (room: HostRoom) => {
     if (selectionMode) {
       toggleRoomSelection(room);
@@ -304,6 +429,12 @@ function RoomsContent({
       .slice(0, MAX_BULK_SELECTION)
       .every(r => selectedIds.has(r.roomId));
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «allFilteredSelected».
+   * Điểm gọi chính gồm «clearSelection», «map», «selectableDisplayedRooms.slice».
+   * Các lời gọi cập nhật gồm «setSelectedIds».
+   * H04762 nhận thao tác từ E05608.
+   */
   const toggleSelectAllFiltered = () => {
     if (allFilteredSelected) {
       clearSelection();
@@ -314,6 +445,14 @@ function RoomsContent({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «bulkLock.current», «!mountedRef.current || activePropertyRef.current !== requestedPropertyId», «payload.status === 'VACANT'».
+   * Nhận «payload: BulkRoomStatusPayload» từ bên gọi.
+   * Điểm gọi chính gồm «host.store.mutate», «updateHostRoomStatuses», «exitSelectionMode».
+   * Các lời gọi cập nhật gồm «setBulkBusy», «setBulkError», «setBulkSheetOpen», «setSuccessBanner».
+   * Xử lý lỗi qua «err».
+   * H04763 nhận thao tác từ E05628.
+   */
   const handleSubmitBulkStatus = async (payload: BulkRoomStatusPayload) => {
     if (bulkLock.current) return;
     const requestedPropertyId = propertyId;
@@ -352,6 +491,14 @@ function RoomsContent({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «pubLock.current || propertyId == null», «!mountedRef.current || activePropertyRef.current !== requestedPropertyId», «publicRoomIds.length > 0».
+   * Nhận «publicRoomIds: number[]» từ bên gọi.
+   * Điểm gọi chính gồm «host.store.mutate», «publishHostRooms».
+   * Các lời gọi cập nhật gồm «setPubBusy», «setPubError», «setPubSheetOpen», «setSuccessBanner».
+   * Xử lý lỗi qua «err».
+   * H04764 nhận thao tác từ E05630.
+   */
   const handleSavePublication = async (publicRoomIds: number[]) => {
     if (pubLock.current || propertyId == null) return;
     const requestedPropertyId = propertyId;
@@ -398,7 +545,7 @@ function RoomsContent({
       {/* 1. Header: Danh sách phòng | + Thêm phòng | ⋯ */}
       <View style={s.header}>
         {onBack && (
-          <AnimatedPressable accessibilityLabel="Quay lại" style={s.backBtn} onPress={onBack}>
+          <AnimatedPressable accessibilityLabel="Quay lại" style={s.backBtn} /* hiển thị phụ thuộc onBack. E05594. */ onPress={onBack}>
             <Feather name="arrow-left" size={20} color={c.forestInk} />
           </AnimatedPressable>
         )}
@@ -411,7 +558,7 @@ function RoomsContent({
               scaleTo={0.97}
               accessibilityLabel="Thiết lập phòng và loại phòng mới"
               style={s.addBtn}
-              onPress={() =>
+              /* hiển thị phụ thuộc canManage && propertyId != null. E05595. */ onPress={() =>
                 router.push({
                   pathname: '/host/room-setup',
                   params: { propertyId: String(propertyId) },
@@ -427,7 +574,7 @@ function RoomsContent({
               scaleTo={0.96}
               accessibilityLabel="Mở tùy chọn quản lý phòng"
               style={s.moreBtn}
-              onPress={() => setMenuOpen(true)}
+              /* hiển thị phụ thuộc host.allowed && propertyId != null · cập nhật qua setMenuOpen. E05596. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setMenuOpen(true)}
             >
               <Feather name="more-horizontal" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -449,7 +596,7 @@ function RoomsContent({
             refreshControl={
               <RefreshControl
                 refreshing={host.loading}
-                onRefresh={() => {
+                /* hiển thị phụ thuộc nhánh của host.allowed. E05597. */ onRefresh={() => {
                   void host.store.refresh();
                 }}
                 tintColor={c.primary}
@@ -462,7 +609,7 @@ function RoomsContent({
               <CompactPropertyPicker
                 properties={properties}
                 property={property}
-                onSelect={handleSelectProperty}
+                /* hiển thị phụ thuộc properties.length > 0 · xét nextId === propertyId · cập nhật qua setSearch, setFilters, setCollapsedFloors. E05598 → H04746. */ onSelect={handleSelectProperty}
               />
             )}
 
@@ -506,7 +653,7 @@ function RoomsContent({
                   <AnimatedPressable
                     accessibilityLabel="Thử lại tải danh sách phòng"
                     style={s.retryBtn}
-                    onPress={() => {
+                    /* hiển thị phụ thuộc loadError. E05599. */ onPress={() => {
                       void host.store.refresh();
                     }}
                   >
@@ -525,7 +672,7 @@ function RoomsContent({
                 <AnimatedPressable
                   accessibilityLabel="Đóng thông báo"
                   style={s.bannerDismiss}
-                  onPress={() => setSuccessBanner(null)}
+                  /* hiển thị phụ thuộc successBanner · cập nhật qua setSuccessBanner. E05600. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSuccessBanner(null)}
                 >
                   <Feather name="x" size={15} color={c.primaryDark} />
                 </AnimatedPressable>
@@ -540,7 +687,7 @@ function RoomsContent({
                     <Feather name="search" size={17} color={c.textSecondary} />
                     <TextInput
                       value={search}
-                      onChangeText={handleSearchChange}
+                      /* «Tìm mã phòng hoặc loại phòng…» · hiển thị phụ thuộc propertyRooms && propertyRooms.length > 0 · xét selectedIds.size > 0 · cập nhật qua setSearch. E05601 → H04747. */ onChangeText={handleSearchChange}
                       placeholder="Tìm mã phòng hoặc loại phòng…"
                       placeholderTextColor={c.placeholder}
                       accessibilityLabel="Tìm mã phòng hoặc loại phòng"
@@ -551,7 +698,7 @@ function RoomsContent({
                       <AnimatedPressable
                         accessibilityLabel="Xóa từ khóa"
                         style={s.clearBtn}
-                        onPress={() => handleSearchChange('')}
+                        /* hiển thị phụ thuộc search.length > 0 · xét selectedIds.size > 0 · cập nhật qua setSearch. E05602 → H04747. */ onPress={() => handleSearchChange('')}
                       >
                         <Feather name="x" size={15} color={c.textSecondary} />
                       </AnimatedPressable>
@@ -564,7 +711,7 @@ function RoomsContent({
                       activeFilterCount > 0 ? `, đang áp dụng ${activeFilterCount} bộ lọc` : ''
                     }`}
                     style={[s.filterBtn, activeFilterCount > 0 && s.filterBtnActive]}
-                    onPress={() => setFilterSheetOpen(true)}
+                    /* hiển thị phụ thuộc propertyRooms && propertyRooms.length > 0 · cập nhật qua setFilterSheetOpen. E05603. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setFilterSheetOpen(true)}
                   >
                     <Feather
                       name="sliders"
@@ -591,7 +738,7 @@ function RoomsContent({
                       </Text>
                       <AnimatedPressable
                         accessibilityLabel="Bỏ lọc loại phòng"
-                        onPress={() =>
+                        /* hiển thị phụ thuộc activeTypeName · xét selectedIds.size > 0 · cập nhật qua setFilters. E05604 → H04748. */ onPress={() =>
                           handleApplyFilters({ ...filters, typeId: 'ALL' })
                         }
                         style={s.chipCloseHit}
@@ -614,7 +761,7 @@ function RoomsContent({
                       <AnimatedPressable
                         accessibilityLabel="Đặt lại bộ lọc"
                         style={s.inlineLinkBtn}
-                        onPress={resetAllFilters}
+                        /* hiển thị phụ thuộc hasAnyFilter · xét selectedIds.size > 0 · cập nhật qua setSearch, setFilters. E05605 → H04749. */ onPress={resetAllFilters}
                       >
                         <Text style={s.inlineLinkText}>Đặt lại</Text>
                       </AnimatedPressable>
@@ -628,7 +775,7 @@ function RoomsContent({
                       accessibilityState={{ checked: viewMode === 'floors' }}
                       accessibilityLabel="Xem theo tầng"
                       style={[s.viewToggleBtn, viewMode === 'floors' && s.viewToggleBtnActive]}
-                      onPress={() => setViewMode('floors')}
+                      /* hiển thị phụ thuộc propertyRooms && propertyRooms.length > 0 · cập nhật qua setViewMode. E05606. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setViewMode('floors')}
                     >
                       <Feather
                         name="grid"
@@ -651,7 +798,7 @@ function RoomsContent({
                       accessibilityState={{ checked: viewMode === 'list' }}
                       accessibilityLabel="Xem dạng danh sách"
                       style={[s.viewToggleBtn, viewMode === 'list' && s.viewToggleBtnActive]}
-                      onPress={() => setViewMode('list')}
+                      /* hiển thị phụ thuộc propertyRooms && propertyRooms.length > 0 · cập nhật qua setViewMode. E05607. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setViewMode('list')}
                     >
                       <Feather
                         name="list"
@@ -683,7 +830,7 @@ function RoomsContent({
                               ? 'Bỏ chọn tất cả kết quả lọc'
                               : `Chọn tất cả ${selectableDisplayedRooms.length} kết quả lọc`
                           }
-                          onPress={toggleSelectAllFiltered}
+                          /* hiển thị phụ thuộc nhánh của selectionMode · xét allFilteredSelected · cập nhật qua setSelectedIds. E05608 → H04762. */ onPress={toggleSelectAllFiltered}
                         >
                           <Feather
                             name={allFilteredSelected ? 'check-square' : 'square'}
@@ -701,7 +848,7 @@ function RoomsContent({
                         </AnimatedPressable>
                         <AnimatedPressable
                           style={s.inlineLinkBtn}
-                          onPress={exitSelectionMode}
+                          /* hiển thị phụ thuộc nhánh của selectionMode · cập nhật qua setSelectionMode, setSelectedIds, setBulkSheetOpen. E05609 → H04745. */ onPress={exitSelectionMode}
                           accessibilityLabel="Thoát chọn nhiều"
                         >
                           <Text style={s.exitSelectText}>Xong</Text>
@@ -712,7 +859,7 @@ function RoomsContent({
                         scaleTo={0.98}
                         style={s.enterSelectBtn}
                         accessibilityLabel="Bật chế độ chọn nhiều phòng"
-                        onPress={() => {
+                        /* hiển thị phụ thuộc nhánh của selectionMode · cập nhật qua setSelectionMode, setSuccessBanner. E05610. */ onPress={() => {
                           setSelectionMode(true);
                           setSuccessBanner(null);
                         }}
@@ -765,7 +912,7 @@ function RoomsContent({
                 <AnimatedPressable
                   scaleTo={0.97}
                   style={s.emptySecondaryBtn}
-                  onPress={resetAllFilters}
+                  /* hiển thị phụ thuộc nhánh của propertyRooms && propertyRooms.length > 0 && displayedRooms.length === 0 · xét selectedIds.size > 0 · cập nhật qua setSearch, setFilters. E05611 → H04749. */ onPress={resetAllFilters}
                 >
                   <Text style={s.emptySecondaryBtnText}>Đặt lại bộ lọc</Text>
                 </AnimatedPressable>
@@ -786,7 +933,7 @@ function RoomsContent({
                     <AnimatedPressable
                       scaleTo={0.97}
                       style={s.emptyPrimaryBtn}
-                      onPress={() =>
+                      /* hiển thị phụ thuộc canManage && propertyId != null. E05612. */ onPress={() =>
                         router.push({
                           pathname: '/host/room-setup',
                           params: { propertyId: String(propertyId) },
@@ -801,7 +948,7 @@ function RoomsContent({
                     <AnimatedPressable
                       scaleTo={0.97}
                       style={s.emptySecondaryBtn}
-                      onPress={() =>
+                      /* hiển thị phụ thuộc canAddRoom. E05613. */ onPress={() =>
                         router.push({
                           pathname: '/host/room',
                           params: { propertyId: String(propertyId) },
@@ -825,8 +972,8 @@ function RoomsContent({
                     selectionMode={selectionMode}
                     selectedIds={selectedIds}
                     reducedMotion={reducedMotion}
-                    onToggleExpand={() => toggleFloorCollapsed(group.key)}
-                    onPressRoom={handlePressRoom}
+                    /* hiển thị phụ thuộc nhánh của viewMode === 'floors' · xét next.has(floorKey) · cập nhật qua setCollapsedFloors. E05614 → H04759. */ onToggleExpand={() => toggleFloorCollapsed(group.key)}
+                    /* hiển thị phụ thuộc nhánh của viewMode === 'floors' · xét selectionMode. E05615 → H04761. */ onPressRoom={handlePressRoom}
                   />
                 ))}
               </View>
@@ -839,7 +986,7 @@ function RoomsContent({
                     last={idx === displayedRooms.length - 1}
                     selectionMode={selectionMode}
                     selected={selectedIds.has(room.roomId)}
-                    onPress={() => handlePressRoom(room)}
+                    /* hiển thị phụ thuộc nhánh của viewMode === 'floors' · xét selectionMode. E05616 → H04761. */ onPress={() => handlePressRoom(room)}
                   />
                 ))}
               </View>
@@ -863,7 +1010,7 @@ function RoomsContent({
                   scaleTo={0.97}
                   style={s.selectionCancelBtn}
                   accessibilityLabel="Hủy chọn nhiều"
-                  onPress={exitSelectionMode}
+                  /* hiển thị phụ thuộc selectionMode · cập nhật qua setSelectionMode, setSelectedIds, setBulkSheetOpen. E05617 → H04745. */ onPress={exitSelectionMode}
                 >
                   <Text style={s.selectionCancelText}>Hủy</Text>
                 </AnimatedPressable>
@@ -876,7 +1023,7 @@ function RoomsContent({
                     selectedIds.size === 0 && { opacity: 0.45 },
                   ]}
                   accessibilityLabel={`Đổi trạng thái ${selectedIds.size} phòng đã chọn`}
-                  onPress={() => {
+                  /* khóa khi selectedIds.size === 0 · hiển thị phụ thuộc selectionMode · cập nhật qua setBulkError, setBulkSheetOpen. E05618. */ onPress={() => {
                     setBulkError(null);
                     setBulkSheetOpen(true);
                   }}
@@ -909,8 +1056,8 @@ function RoomsContent({
         floors={floors}
         roomTypes={propertyRoomTypes}
         hasMaintenance={hasMaintenance}
-        onClose={() => setFilterSheetOpen(false)}
-        onApply={handleApplyFilters}
+        /* cập nhật qua setFilterSheetOpen. E05619. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setFilterSheetOpen(false)}
+        /* xét selectedIds.size > 0 · cập nhật qua setFilters. E05620 → H04748. */ onApply={handleApplyFilters}
       />
 
       {/* Overflow Menu Sheet (⋯) */}
@@ -919,8 +1066,8 @@ function RoomsContent({
         canManage={canManage}
         hasRooms={Boolean(propertyRooms && propertyRooms.length > 0)}
         selectionMode={selectionMode}
-        onClose={() => setMenuOpen(false)}
-        onOpenUtilities={() => {
+        /* cập nhật qua setMenuOpen. E05621. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setMenuOpen(false)}
+        /* onOpenUtilities của RoomsMenuSheet chuyển tới router.push, String. E05622. */ onOpenUtilities={() => {
           if (propertyId != null) {
             router.push({
               pathname: '/host/utilities',
@@ -928,7 +1075,7 @@ function RoomsContent({
             });
           }
         }}
-        onOpenBilling={() => {
+        /* onOpenBilling của RoomsMenuSheet chuyển tới router.push, String. E05623. */ onOpenBilling={() => {
           if (propertyId != null) {
             router.push({
               pathname: '/host/billing',
@@ -936,7 +1083,7 @@ function RoomsContent({
             });
           }
         }}
-        onOpenMultiFloorSetup={() => {
+        /* onOpenMultiFloorSetup của RoomsMenuSheet chuyển tới router.push, String. E05624. */ onOpenMultiFloorSetup={() => {
           if (propertyId != null) {
             router.push({
               pathname: '/host/room-setup',
@@ -944,11 +1091,11 @@ function RoomsContent({
             });
           }
         }}
-        onOpenPublication={() => {
+        /* cập nhật qua setPubError, setPubSheetOpen. E05625. */ onOpenPublication={() => {
           setPubError(null);
           setPubSheetOpen(true);
         }}
-        onToggleSelectionMode={() => {
+        /* cập nhật qua setSelectionMode, setSelectedIds, setBulkSheetOpen. E05626 → H04745. */ onToggleSelectionMode={() => {
           if (selectionMode) exitSelectionMode();
           else setSelectionMode(true);
         }}
@@ -961,13 +1108,13 @@ function RoomsContent({
         rooms={selectedRooms}
         busy={bulkBusy}
         error={bulkError}
-        onClose={() => {
+        /* cập nhật qua setBulkSheetOpen, setBulkError. E05627. */ onClose={() => {
           if (!bulkBusy) {
             setBulkSheetOpen(false);
             setBulkError(null);
           }
         }}
-        onSubmit={payload => {
+        /* xét bulkLock.current · cập nhật qua setBulkBusy, setBulkError, setBulkSheetOpen. E05628 → H04763. */ onSubmit={payload => {
           void handleSubmitBulkStatus(payload);
         }}
       />
@@ -979,13 +1126,13 @@ function RoomsContent({
         rooms={propertyRooms || []}
         busy={pubBusy}
         error={pubError}
-        onClose={() => {
+        /* cập nhật qua setPubSheetOpen, setPubError. E05629. */ onClose={() => {
           if (!pubBusy) {
             setPubSheetOpen(false);
             setPubError(null);
           }
         }}
-        onSave={roomIds => {
+        /* xét pubLock.current || propertyId == null · cập nhật qua setPubBusy, setPubError, setPubSheetOpen. E05630 → H04764. */ onSave={roomIds => {
           void handleSavePublication(roomIds);
         }}
       />
@@ -997,6 +1144,12 @@ function RoomsContent({
 /* Floor Accordion Group + Responsive 2–3 Column Room Tiles                    */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «columns === 3», «reducedMotion», «expanded».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «delay», «FadeInDown.duration», «group.rooms.map», «roomRentalStatusMeta», «selectedIds.has», «canToggleRoomStatus».
+ * Trả về cây giao diện cho React render.
+ */
 function FloorGroupCard({
   group,
   index,
@@ -1033,7 +1186,7 @@ function FloorGroupCard({
         accessibilityState={{ expanded }}
         accessibilityLabel={`${group.floor}, ${group.total} phòng, ${group.vacant} phòng trống`}
         style={s.floorHeader}
-        onPress={onToggleExpand}
+        /* onPress của AnimatedPressable chuyển tới onToggleExpand. E05631. */ onPress={onToggleExpand}
       >
         <View style={s.floorHeaderLeft}>
           <Feather
@@ -1087,7 +1240,7 @@ function FloorGroupCard({
                   selected && s.roomTileSelected,
                   selectionMode && !selectable && { opacity: 0.45 },
                 ]}
-                onPress={() => onPressRoom(room)}
+                /* khóa khi selectionMode && !selectable · hiển thị phụ thuộc expanded. E05632. */ onPress={() => onPressRoom(room)}
               >
                 <View style={s.tileTopRow}>
                   <Text style={s.tileRoomNumber} numberOfLines={1}>
@@ -1141,6 +1294,12 @@ function FloorGroupCard({
 /* Vertical List View Row                                                      */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «meta.tone === 'vacant'», «meta.tone === 'occupied'», «selectionMode».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «roomRentalStatusMeta», «canToggleRoomStatus», «resolveRoomEffectivePrice», «formatFloorKey», «formatMoneyVnd».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomListRow({
   room,
   last,
@@ -1179,7 +1338,7 @@ function RoomListRow({
         selected && s.listRowSelected,
         selectionMode && !selectable && { opacity: 0.45 },
       ]}
-      onPress={onPress}
+      /* khóa khi selectionMode && !selectable. E05633. */ onPress={onPress}
     >
       {selectionMode && (
         <Feather

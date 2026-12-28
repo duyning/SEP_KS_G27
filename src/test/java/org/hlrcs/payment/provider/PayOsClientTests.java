@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của «PayOsClientTests» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «AppException.java», «PayOsClient.java».
+ * Điểm đọc đầu tiên gồm «PayOsClientTests», «readsInlineVietQrFromCreationResponseAndToleratesMissingDetails», «verifiesHmacOverSortedWebhookDataAndRejectsChangedAmounts».
+ * PayOsClientTests.java · F01946 · docs/modules/M02.md.
+ */
 package org.hlrcs.payment.provider;
 
 import org.hlrcs.exception.AppException;
@@ -9,11 +16,13 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/* Kiểm thử các trường hợp của «PayOsClientTests». */
 class PayOsClientTests {
     private final ObjectMapper json = new ObjectMapper();
     private final PayOsClient client = new PayOsClient(json, "test-client", "test-api-key", "test-checksum",
             "http://127.0.0.1:5173");
 
+    /* Thao tác chính đi qua «json.createObjectNode», «PayOsClient.checkoutUrl», «PayOsClient.readCreated», «assertEquals», «created.link». T01170 đối chiếu qua assertEquals, assertNull. */
     @Test
     void readsInlineVietQrFromCreationResponseAndToleratesMissingDetails() {
         var data = json.createObjectNode().put("paymentLinkId", "test-link").put("orderCode", 123)
@@ -30,6 +39,7 @@ class PayOsClientTests {
         assertNull(PayOsClient.readCreated(data).bankTransfer());
     }
 
+    /* Thao tác chính đi qua «json.valueToTree», «assertEquals», «client.verifyWebhook», «assertThrows». T01171 đối chiếu qua assertEquals, assertThrows. */
     @Test
     void verifiesHmacOverSortedWebhookDataAndRejectsChangedAmounts() {
         String signature = "1b29b18ef097d4be89b5c7f71ec63cab8252b8a7b4c0bad9de9f9027c986c1de";

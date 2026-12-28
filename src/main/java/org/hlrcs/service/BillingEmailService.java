@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho hóa đơn và công nợ · email · dịch vụ.
+ * Phụ thuộc nội bộ gồm «RoomBillingRequest.java», «BankAccount.java», «RoomBill.java», «Service.java», «MessagingService.java».
+ * Được tham chiếu từ «BillingNotificationService.java», «ContractSigningEmail.java», «DepositEmailNotifications.java», «PropertyGroupInvitationEmail.java», «BillingSeedAndEmailAllowlistTests.java», «DepositOutcomeTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «BillingEmailService», «EmailResult», «ServiceLineItem», «PaymentConfirmationEmailPayload», «InvoiceEmailPayload», «isTestMode», «allowlist».
+ * BillingEmailService.java · F01731 · docs/modules/M02.md.
+ */
 package org.hlrcs.service;
 
 import jakarta.activation.DataHandler;
@@ -41,6 +49,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+/* Cung cấp «BillingEmailService» trong phạm vi hóa đơn và công nợ · email · dịch vụ. */
 /**
  * Branded NestHub HTML + plain-text invoice email delivery service.
  *
@@ -74,8 +83,10 @@ public class BillingEmailService {
     private final Set<String> allowlist;
     private final boolean sendPaymentConfirmationEmail;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý email. */
     public record EmailResult(boolean success, String errorReason) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý dịch vụ. */
     public record ServiceLineItem(
             String label,
             String billingMethod,
@@ -87,6 +98,7 @@ public class BillingEmailService {
             BigDecimal amount
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý thanh toán · email. */
     public record PaymentConfirmationEmailPayload(
             String toEmail,
             String tenantName,
@@ -104,6 +116,7 @@ public class BillingEmailService {
             Long billId
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý hóa đơn · email. */
     public record InvoiceEmailPayload(
             String toEmail,
             String tenantName,
@@ -135,6 +148,11 @@ public class BillingEmailService {
             List<ServiceLineItem> serviceItems,
             Integer billingCycleMonths
     ) {
+        /*
+         * Khởi tạo «InvoiceEmailPayload» và nhận cấu hình hoặc phụ thuộc qua tham số.
+         * Đầu vào gồm «toEmail» (String), «tenantName» (String), «propertyName» (String), «roomNumber» (String), «billCode» (String), «billingPeriodLabel» (String), «invoiceType» (RoomBill.InvoiceType), «issuedAt» (Instant), «dueDate» (LocalDate), «overdue» (boolean), «reminder» (boolean), «rentFrom» (LocalDate), «rentThrough» (LocalDate), «rentAmount» (BigDecimal), «includesElectricity» (boolean), «electricityAmount» (BigDecimal), «includesWater» (boolean), «waterAmount» (BigDecimal), «utilitySnapshot» (RoomBillingService.UtilitySnapshot), «charges» (List<RoomBillingRequest.Charge>), «totalAmount» (BigDecimal), «paidAmount» (BigDecimal), «outstanding» (BigDecimal), «billId» (Long), «paymentQr» (PropertyBillingConfigService.PaymentQrView), «qrImageBytes» (byte[]), «qrImageContentType» (String).
+         * Thao tác chính đi qua «this».
+         */
         /**
          * Backward-compatible 27-argument constructor preserved for existing callers and tests.
          */
@@ -175,6 +193,11 @@ public class BillingEmailService {
         }
     }
 
+    /*
+     * Khởi tạo «BillingEmailService» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «mailSender» (ObjectProvider<JavaMailSender>), «configuredFrom» (String), «mailUsername» (String), «publicAppUrl» (String).
+     * Thao tác chính đi qua «this».
+     */
     public BillingEmailService(
             ObjectProvider<JavaMailSender> mailSender,
             String configuredFrom,
@@ -183,6 +206,11 @@ public class BillingEmailService {
         this(mailSender, "", configuredFrom, mailUsername, publicAppUrl, false, "", false);
     }
 
+    /*
+     * Khởi tạo «BillingEmailService» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «mailSender» (ObjectProvider<JavaMailSender>), «billingFrom» (String @Value(…)), «registrationFrom» (String @Value(…)), «mailUsername» (String @Value(…)), «publicAppUrl» (String @Value(…)), «testMode» (boolean @Value(…)), «allowlistRaw» (String @Value(…)), «sendPaymentConfirmationEmail» (boolean @Value(…)).
+     * Thao tác chính đi qua «billingFrom.isBlank», «billingFrom.trim», «isValidEmail», «mailUsername.trim», «registrationFrom.trim».
+     */
     @Autowired
     public BillingEmailService(
             ObjectProvider<JavaMailSender> mailSender,
@@ -209,40 +237,85 @@ public class BillingEmailService {
         this.sendPaymentConfirmationEmail = sendPaymentConfirmationEmail;
     }
 
+    /*
+     * Kiểm tra điều kiện «isTestMode» trong phạm vi hóa đơn và công nợ · email · dịch vụ.
+     * Trả về «boolean» với các giá trị trực tiếp như «testMode».
+     * Điểm gọi trong mã gồm «ContractSigningEmail.sendInvitation», «DepositEmailNotifications.drain», «PropertyGroupInvitationEmail.sendInvitation».
+     */
     public boolean isTestMode() {
         return testMode;
     }
 
+    /*
+     * Xử lý «allowlist» trong phạm vi hóa đơn và công nợ · email · dịch vụ.
+     * Trả về «Set<String>» với các giá trị trực tiếp như «allowlist».
+     */
     public Set<String> allowlist() {
         return allowlist;
     }
 
+    /*
+     * Kiểm tra điều kiện «isPaymentConfirmationEmailEnabled» trong phạm vi thanh toán · email.
+     * Trả về «boolean» với các giá trị trực tiếp như «sendPaymentConfirmationEmail».
+     * Điểm gọi trong mã gồm «BillingNotificationService.notifyPaymentConfirmed».
+     */
     public boolean isPaymentConfirmationEmailEnabled() {
         return sendPaymentConfirmationEmail;
     }
 
+    /*
+     * Thao tác chính đi qua «email.isBlank», «allowlist.isEmpty», «allowlist.contains», «email.trim».
+     * Đầu vào gồm «email» · địa chỉ thư điện tử (String).
+     * Trả về «boolean» với các giá trị trực tiếp như «false», «true».
+     * Điểm dừng trong thân hàm gồm «(email == null || email.isBlank()) → trả về sớm», «(allowlist.isEmpty()) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingEmailService.sendInvoiceEmail», «BillingEmailService.sendPaymentConfirmationEmail», «BillingNotificationService.notifyPaymentConfirmed».
+     */
     public boolean isRecipientAllowed(String email) {
         if (email == null || email.isBlank()) return false;
         if (allowlist.isEmpty()) return true;
         return allowlist.contains(email.trim().toLowerCase(Locale.ROOT));
     }
 
+    /*
+     * Thao tác chính đi qua «mailSender.getIfAvailable», «effectiveFrom».
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «BillingNotificationService.previewBatch», «BillingNotificationService.notifyPaymentConfirmed», «BillingNotificationService.buildChannelOptions».
+     */
     public boolean isConfigured() {
         return mailSender.getIfAvailable() != null && !effectiveFrom().isBlank();
     }
 
+    /*
+     * Thao tác chính đi qua «EMAIL_PATTERN.matcher», «email.trim».
+     * Đầu vào gồm «email» · địa chỉ thư điện tử (String).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «BillingEmailService.BillingEmailService», «BillingEmailService.sendInvoiceEmail», «BillingEmailService.sendPaymentConfirmationEmail».
+     */
     public static boolean isValidEmail(String email) {
         return email != null && EMAIL_PATTERN.matcher(email.trim()).matches();
     }
 
+    /*
+     * Xử lý «effectiveFrom» trong phạm vi hóa đơn và công nợ · email · dịch vụ.
+     * Trả về «String» với các giá trị trực tiếp như «fromAddress».
+     * Điểm gọi trong mã gồm «BillingEmailService.isConfigured», «BillingEmailService.sendInvoiceEmail», «BillingEmailService.sendPaymentConfirmationEmail».
+     */
     public String effectiveFrom() {
         return fromAddress;
     }
 
+    /*
+     * Xử lý «publicUrl» trong phạm vi hóa đơn và công nợ · email · dịch vụ.
+     * Trả về «String» với các giá trị trực tiếp như «publicAppUrl».
+     */
     public String publicUrl() {
         return publicAppUrl;
     }
 
+    /*
+     * Thao tác chính đi qua «publicAppUrl.toLowerCase», «lower.isBlank», «lower.contains».
+     * Trả về «boolean».
+     */
     public boolean isLocalhostPublicUrl() {
         String lower = publicAppUrl.toLowerCase(Locale.ROOT);
         return lower.isBlank()
@@ -251,11 +324,25 @@ public class BillingEmailService {
                 || lower.contains("://0.0.0.0");
     }
 
+    /*
+     * Thao tác chính đi qua «publicAppUrl.isBlank».
+     * Đầu vào gồm «billId» (Long).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(publicAppUrl.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingEmailService.buildPaymentConfirmationHtml», «BillingEmailService.buildHtml», «BillingEmailService.buildPlainText».
+     */
     public String billUrl(Long billId) {
         if (publicAppUrl.isBlank()) return "/my-bills?billId=" + billId;
         return publicAppUrl + "/my-bills?billId=" + billId;
     }
 
+    /*
+     * Thao tác chính đi qua «isSimulatedPaymentAccount», «qr.bankConfigured».
+     * Đầu vào gồm «qr» (PropertyBillingConfigService.PaymentQrView).
+     * Trả về «boolean» với các giá trị trực tiếp như «true».
+     * Điểm dừng trong thân hàm gồm «(isSimulatedPaymentAccount(qr)) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingEmailService.subjectFor», «BillingEmailService.buildHtml», «BillingEmailService.buildPlainText».
+     */
     /**
      * Determines whether an invoice uses simulated/test-fixture receiving details.
      * Official invoices with real landlord bank details NEVER display the test warning banner.
@@ -267,6 +354,13 @@ public class BillingEmailService {
         return testMode && (qr == null || !qr.bankConfigured());
     }
 
+    /*
+     * Thao tác chính đi qua «qr.bankConfigured», «safeStr», «qr.bankName», «qr.accountHolder», «qr.accountNumber».
+     * Đầu vào gồm «qr» (PropertyBillingConfigService.PaymentQrView).
+     * Trả về «boolean» với các giá trị trực tiếp như «false», «true».
+     * Điểm dừng trong thân hàm gồm «(qr == null || !qr.bankConfigured()) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingEmailService.shouldShowTestWarning».
+     */
     public static boolean isSimulatedPaymentAccount(PropertyBillingConfigService.PaymentQrView qr) {
         if (qr == null || !qr.bankConfigured()) return false;
         String combined = (safeStr(qr.bankName()) + " " + safeStr(qr.accountHolder()) + " " + safeStr(qr.accountNumber()))
@@ -290,14 +384,33 @@ public class BillingEmailService {
                 || "9999999999".equals(accDigits);
     }
 
+    /*
+     * Thao tác chính đi qua «subjectFor».
+     * Đầu vào gồm «roomNumber» (String), «billingPeriodLabel» (String), «reminder» (boolean).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingEmailService.subjectFor», «BillingEmailService.sendInvoiceEmail».
+     */
     public String subjectFor(String roomNumber, String billingPeriodLabel, boolean reminder) {
         return subjectFor(roomNumber, billingPeriodLabel, RoomBill.InvoiceType.LEGACY_COMBINED, reminder);
     }
 
+    /*
+     * Thao tác chính đi qua «subjectFor».
+     * Đầu vào gồm «roomNumber» (String), «billingPeriodLabel» (String), «invoiceType» (RoomBill.InvoiceType), «reminder» (boolean).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingEmailService.subjectFor», «BillingEmailService.sendInvoiceEmail».
+     */
     public String subjectFor(String roomNumber, String billingPeriodLabel, RoomBill.InvoiceType invoiceType, boolean reminder) {
         return subjectFor(roomNumber, billingPeriodLabel, null, null, null, invoiceType, reminder);
     }
 
+    /*
+     * Thao tác chính đi qua «shouldShowTestWarning», «p.paymentQr», «isServiceOnlyRentBill», «buildSubject», «p.roomNumber».
+     * Đầu vào gồm «p» (InvoiceEmailPayload).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(p == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingEmailService.subjectFor», «BillingEmailService.sendInvoiceEmail».
+     */
     public String subjectFor(InvoiceEmailPayload p) {
         if (p == null) return (testMode ? "[TEST] " : "") + "[NestHub] Hóa đơn";
         boolean showTestPrefix = shouldShowTestWarning(p.paymentQr());
@@ -314,6 +427,12 @@ public class BillingEmailService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «buildSubject».
+     * Đầu vào gồm «roomNumber» (String), «billingPeriodLabel» (String), «rentFrom» (LocalDate), «rentThrough» (LocalDate), «billCode» (String), «invoiceType» (RoomBill.InvoiceType), «reminder» (boolean).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingEmailService.subjectFor», «BillingEmailService.sendInvoiceEmail».
+     */
     public String subjectFor(
             String roomNumber,
             String billingPeriodLabel,
@@ -325,6 +444,13 @@ public class BillingEmailService {
         return buildSubject(roomNumber, billingPeriodLabel, rentFrom, rentThrough, invoiceType, reminder, false, testMode);
     }
 
+    /*
+     * Thao tác chính đi qua «cleanRoomName», «resolveSubjectPeriod», «safeStr», «formatRoomDisplay».
+     * Đầu vào gồm «roomNumber» (String), «billingPeriodLabel» (String), «rentFrom» (LocalDate), «rentThrough» (LocalDate), «invoiceType» (RoomBill.InvoiceType), «reminder» (boolean), «serviceOnly» (boolean), «includeTestPrefix» (boolean).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(reminder) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingEmailService.subjectFor».
+     */
     private static String buildSubject(
             String roomNumber,
             String billingPeriodLabel,
@@ -355,6 +481,12 @@ public class BillingEmailService {
         };
     }
 
+    /*
+     * Thao tác chính đi qua «safeStr», «clean.startsWith», «clean.isBlank».
+     * Đầu vào gồm «roomOrPeriodLabel» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingEmailService.sendPaymentConfirmationEmail».
+     */
     public String paymentConfirmationSubjectFor(String roomOrPeriodLabel) {
         String clean = safeStr(roomOrPeriodLabel).trim();
         if (clean.startsWith("#")) clean = "";
@@ -362,6 +494,11 @@ public class BillingEmailService {
         return (testMode ? "[TEST] " : "") + "[NestHub] Xác nhận đã nhận thanh toán" + suffix;
     }
 
+    /*
+     * Thao tác chính đi qua «sendInvoiceEmail», «Instant.now».
+     * Đầu vào gồm «toEmail» (String), «tenantName» (String), «propertyName» (String), «roomNumber» (String), «monthLabel» (String), «billCode» (String), «outstanding» (BigDecimal), «dueDate» (LocalDate), «billId» (Long).
+     * Trả về «EmailResult».
+     */
     /**
      * Backward-compatible overload for simple callers.
      */
@@ -389,10 +526,23 @@ public class BillingEmailService {
         ));
     }
 
+    /*
+     * Thao tác chính đi qua «sendInvoiceEmail».
+     * Đầu vào gồm «payload» (InvoiceEmailPayload).
+     * Trả về «EmailResult».
+     * Điểm gọi trong mã gồm «BillingEmailService.sendBillEmail», «BillingEmailService.sendInvoiceEmail», «BillingNotificationService.dispatchBillInternal».
+     */
     public EmailResult sendInvoiceEmail(InvoiceEmailPayload payload) {
         return sendInvoiceEmail(payload, true);
     }
 
+    /*
+     * Thao tác chính đi qua «mailSender.getIfAvailable», «effectiveFrom», «from.isBlank», «isValidEmail», «payload.toEmail».
+     * Đầu vào gồm «payload» (InvoiceEmailPayload), «hasPortalAccess» (boolean).
+     * Trả về «EmailResult».
+     * Điểm dừng trong thân hàm gồm «(sender == null || from.isBlank()) → trả về sớm», «(payload == null || !isValidEmail(payload.toEmail())) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingEmailService.sendBillEmail», «BillingEmailService.sendInvoiceEmail», «BillingNotificationService.dispatchBillInternal».
+     */
     EmailResult sendInvoiceEmail(InvoiceEmailPayload payload, boolean hasPortalAccess) {
         JavaMailSender sender = mailSender.getIfAvailable();
         String from = effectiveFrom();
@@ -477,6 +627,13 @@ public class BillingEmailService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «mailSender.getIfAvailable», «effectiveFrom», «from.isBlank», «isValidEmail», «payload.toEmail».
+     * Đầu vào gồm «payload» (PaymentConfirmationEmailPayload).
+     * Trả về «EmailResult».
+     * Điểm dừng trong thân hàm gồm «(sender == null || from.isBlank()) → trả về sớm», «(payload == null || !isValidEmail(payload.toEmail())) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingNotificationService.notifyPaymentConfirmed», «BillingSeedAndEmailAllowlistTests.devEmailTestModeSubjectsWarningBannerAndStrictRecipientAllowlist».
+     */
     public EmailResult sendPaymentConfirmationEmail(PaymentConfirmationEmailPayload payload) {
         JavaMailSender sender = mailSender.getIfAvailable();
         String from = effectiveFrom();
@@ -513,10 +670,22 @@ public class BillingEmailService {
 
     // ---- Shared Branded Email Shell & Templates ----
 
+    /*
+     * Thao tác chính đi qua «buildPaymentConfirmationHtml», «newContentId».
+     * Đầu vào gồm «p» (PaymentConfirmationEmailPayload).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingEmailService.sendPaymentConfirmationEmail», «BillingEmailService.buildPaymentConfirmationHtml».
+     */
     public String buildPaymentConfirmationHtml(PaymentConfirmationEmailPayload p) {
         return buildPaymentConfirmationHtml(p, newContentId(LOGO_IMAGE_NAME));
     }
 
+    /*
+     * Thao tác chính đi qua «formatRoomDisplay», «p.roomNumber», «p.invoiceType», «p.paidOn», «LocalDate.now».
+     * Đầu vào gồm «p» (PaymentConfirmationEmailPayload), «logoContentId» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingEmailService.sendPaymentConfirmationEmail», «BillingEmailService.buildPaymentConfirmationHtml».
+     */
     private String buildPaymentConfirmationHtml(PaymentConfirmationEmailPayload p, String logoContentId) {
         String roomDisplay = formatRoomDisplay(p.roomNumber());
         String typeDisplay = p.invoiceType() == RoomBill.InvoiceType.UTILITIES
@@ -566,10 +735,22 @@ public class BillingEmailService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «buildHtml», «newContentId».
+     * Đầu vào gồm «p» (InvoiceEmailPayload), «hasInlineQr» (boolean).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingEmailService.sendInvoiceEmail», «BillingEmailService.buildHtml».
+     */
     public String buildHtml(InvoiceEmailPayload p, boolean hasInlineQr) {
         return buildHtml(p, hasInlineQr ? newContentId(QR_IMAGE_NAME) : null, newContentId(LOGO_IMAGE_NAME), true);
     }
 
+    /*
+     * Thao tác chính đi qua «formatRoomDisplay», «p.roomNumber», «p.issuedAt», «LocalDate.now», «p.dueDate».
+     * Đầu vào gồm «p» (InvoiceEmailPayload), «qrContentId» (String), «logoContentId» (String), «hasPortalAccess» (boolean).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingEmailService.sendInvoiceEmail», «BillingEmailService.buildHtml».
+     */
     private String buildHtml(InvoiceEmailPayload p, String qrContentId, String logoContentId, boolean hasPortalAccess) {
         String roomDisplay = formatRoomDisplay(p.roomNumber());
         String issuedText = p.issuedAt() != null
@@ -776,10 +957,22 @@ public class BillingEmailService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «buildPlainText».
+     * Đầu vào gồm «p» (InvoiceEmailPayload).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingEmailService.sendInvoiceEmail», «BillingEmailService.buildPlainText».
+     */
     public String buildPlainText(InvoiceEmailPayload p) {
         return buildPlainText(p, true);
     }
 
+    /*
+     * Thao tác chính đi qua «shouldShowTestWarning», «p.paymentQr», «sb.append», «p.invoiceType», «isServiceOnlyRentBill».
+     * Đầu vào gồm «p» (InvoiceEmailPayload), «hasPortalAccess» (boolean).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingEmailService.sendInvoiceEmail», «BillingEmailService.buildPlainText».
+     */
     private String buildPlainText(InvoiceEmailPayload p, boolean hasPortalAccess) {
         StringBuilder sb = new StringBuilder();
         if (shouldShowTestWarning(p.paymentQr())) {
@@ -862,6 +1055,12 @@ public class BillingEmailService {
         return sb.toString();
     }
 
+    /*
+     * Thao tác chính đi qua «sb.append», «safeStr», «p.tenantName», «formatVnd», «p.confirmedAmount».
+     * Đầu vào gồm «p» (PaymentConfirmationEmailPayload).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingEmailService.sendPaymentConfirmationEmail».
+     */
     public String buildPaymentConfirmationPlainText(PaymentConfirmationEmailPayload p) {
         StringBuilder sb = new StringBuilder();
         if (testMode) {
@@ -879,10 +1078,22 @@ public class BillingEmailService {
         return sb.toString();
     }
 
+    /*
+     * Thao tác chính đi qua «qr.reconciliationMode».
+     * Đầu vào gồm «qr» (PropertyBillingConfigService.PaymentQrView).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «BillingEmailService.buildHtml», «BillingEmailService.buildPlainText».
+     */
     private static boolean automaticReconciliation(PropertyBillingConfigService.PaymentQrView qr) {
         return qr!=null && qr.reconciliationMode()==org.hlrcs.entity.PropertyBillingConfig.ReconciliationMode.WEBHOOK;
     }
 
+    /*
+     * Thao tác chính đi qua «esc».
+     * Đầu vào gồm «invoiceTypeTitle» (String), «periodSubtitle» (String), «bodyContent» (String), «logoContentId» (String), «hasPortalAccess» (boolean), «showTestBanner» (boolean), «automatic» (boolean).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingEmailService.buildPaymentConfirmationHtml», «BillingEmailService.buildHtml».
+     */
     private String renderEmailShell(
             String invoiceTypeTitle,
             String periodSubtitle,
@@ -960,6 +1171,12 @@ public class BillingEmailService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «esc».
+     * Đầu vào gồm «label» (String), «amountText» (String), «pillText» (String), «pillColor» (String), «pillBg» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingEmailService.buildPaymentConfirmationHtml», «BillingEmailService.buildHtml».
+     */
     private static String renderHeroAmountCard(String label, String amountText, String pillText, String pillColor, String pillBg) {
         return """
                 <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="width:100%%;margin:0 0 20px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:12px;">
@@ -974,11 +1191,22 @@ public class BillingEmailService {
                 """.formatted(esc(label), esc(amountText), pillBg, pillColor, esc(pillText));
     }
 
+    /*
+     * Xử lý «wrapMetaCard» trong phạm vi hóa đơn và công nợ · email · dịch vụ.
+     * Đầu vào gồm «rowsHtml» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingEmailService.buildPaymentConfirmationHtml», «BillingEmailService.buildHtml».
+     */
     private static String wrapMetaCard(String rowsHtml) {
         return "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;font-size:14px;\">"
                 + rowsHtml + "</table>";
     }
 
+    /*
+     * Thao tác chính đi qua «sb.append», «esc».
+     * Đầu vào gồm «sb» (StringBuilder), «label» (String), «value» (String), «withTopBorder» (boolean).
+     * Điểm gọi trong mã gồm «BillingEmailService.buildPaymentConfirmationHtml», «BillingEmailService.buildHtml».
+     */
     private static void appendMetaRow(StringBuilder sb, String label, String value, boolean withTopBorder) {
         String border = withTopBorder ? "border-top:1px solid #e2e8f0;" : "";
         sb.append("<tr>")
@@ -987,6 +1215,11 @@ public class BillingEmailService {
                 .append("</tr>");
     }
 
+    /*
+     * Thao tác chính đi qua «sb.append», «esc», «detail.isBlank».
+     * Đầu vào gồm «sb» (StringBuilder), «title» · tiêu đề (String), «detail» (String), «amount» · số tiền (String), «withTopBorder» (boolean).
+     * Điểm gọi trong mã gồm «BillingEmailService.buildHtml».
+     */
     private static void appendLineRow(StringBuilder sb, String title, String detail, String amount, boolean withTopBorder) {
         String border = withTopBorder ? "border-top:1px solid #f1f5f9;" : "";
         sb.append("<tr><td style=\"padding:12px 4px;").append(border).append("\">")
@@ -998,6 +1231,11 @@ public class BillingEmailService {
                 .append(esc(amount)).append("</td></tr>");
     }
 
+    /*
+     * Thao tác chính đi qua «sb.append», «esc».
+     * Đầu vào gồm «sb» (StringBuilder), «label» (String), «value» (String), «withTopBorder» (boolean), «monospace» (boolean).
+     * Điểm gọi trong mã gồm «BillingEmailService.buildHtml».
+     */
     private static void appendPaymentInfoRow(StringBuilder sb, String label, String value, boolean withTopBorder, boolean monospace) {
         String border = withTopBorder ? "border-top:1px solid #f1f5f9;" : "";
         String valueStyle = monospace
@@ -1010,6 +1248,12 @@ public class BillingEmailService {
                 .append("</tr>");
     }
 
+    /*
+     * Thao tác chính đi qua «esc».
+     * Đầu vào gồm «href» (String), «label» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingEmailService.buildPaymentConfirmationHtml», «BillingEmailService.buildHtml».
+     */
     private static String renderCtaButton(String href, String label) {
         return """
                 <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="width:100%%;margin:22px 0 4px;">
@@ -1022,6 +1266,13 @@ public class BillingEmailService {
                 """.formatted(esc(href), esc(label));
     }
 
+    /*
+     * Thao tác chính đi qua «p.invoiceType», «p.rentAmount», «p.serviceItems», «p.charges».
+     * Đầu vào gồm «p» (InvoiceEmailPayload).
+     * Trả về «boolean» với các giá trị trực tiếp như «false».
+     * Điểm dừng trong thân hàm gồm «(p == null || p.invoiceType() != RoomBill.InvoiceType.RENT_AND_SERVICE) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingEmailService.subjectFor», «BillingEmailService.buildHtml», «BillingEmailService.buildPlainText».
+     */
     private static boolean isServiceOnlyRentBill(InvoiceEmailPayload p) {
         if (p == null || p.invoiceType() != RoomBill.InvoiceType.RENT_AND_SERVICE) return false;
         boolean hasRent = p.rentAmount() != null && p.rentAmount().signum() > 0;
@@ -1030,6 +1281,13 @@ public class BillingEmailService {
         return !hasRent && hasServices;
     }
 
+    /*
+     * Thao tác chính đi qua «p.billingCycleMonths», «p.rentFrom», «p.rentThrough», «ChronoUnit.MONTHS.between».
+     * Đầu vào gồm «p» (InvoiceEmailPayload).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(months == null || months <= 1) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingEmailService.buildHtml».
+     */
     private static String resolveRentCycleDescription(InvoiceEmailPayload p) {
         Integer months = p.billingCycleMonths();
         if (months == null && p.rentFrom() != null && p.rentThrough() != null) {
@@ -1040,6 +1298,12 @@ public class BillingEmailService {
         return "Chu kỳ " + months + " tháng/lần";
     }
 
+    /*
+     * Thao tác chính đi qua «svc.billingMethod», «sb.append», «svc.quantity», «svc.unitPrice», «fmtNum».
+     * Đầu vào gồm «svc» (ServiceLineItem).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingEmailService.buildHtml».
+     */
     private static String buildServiceDetail(ServiceLineItem svc) {
         StringBuilder sb = new StringBuilder();
         if ("PER_PERSON".equalsIgnoreCase(svc.billingMethod())) {
@@ -1055,6 +1319,13 @@ public class BillingEmailService {
         return sb.toString();
     }
 
+    /*
+     * Thao tác chính đi qua «InvoiceTransferContentService.isMultiMonthSpan», «rentFrom.format», «rentThrough.format», «safeStr».
+     * Đầu vào gồm «billingPeriodLabel» (String), «rentFrom» (LocalDate), «rentThrough» (LocalDate).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(rentFrom != null && rentThrough != null && InvoiceTransferContentService.isMultiMonthSpan(rentFrom, rentThrough)) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingEmailService.buildSubject».
+     */
     private static String resolveSubjectPeriod(String billingPeriodLabel, LocalDate rentFrom, LocalDate rentThrough) {
         if (rentFrom != null && rentThrough != null && InvoiceTransferContentService.isMultiMonthSpan(rentFrom, rentThrough)) {
             return rentFrom.format(VN_DATE) + " - " + rentThrough.format(VN_DATE);
@@ -1062,6 +1333,13 @@ public class BillingEmailService {
         return "Tháng " + safeStr(billingPeriodLabel);
     }
 
+    /*
+     * Thao tác chính đi qua «p.invoiceType», «p.rentFrom», «p.rentThrough», «InvoiceTransferContentService.isMultiMonthSpan», «safeStr».
+     * Đầu vào gồm «p» (InvoiceEmailPayload).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(InvoiceTransferContentService.isMultiMonthSpan(p.rentFrom(), p.rentThrough())) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingEmailService.buildHtml», «BillingEmailService.buildPlainText».
+     */
     private static String resolveDisplayPeriod(InvoiceEmailPayload p) {
         if (p.invoiceType() == RoomBill.InvoiceType.RENT_AND_SERVICE
                 && p.rentFrom() != null && p.rentThrough() != null) {
@@ -1073,6 +1351,13 @@ public class BillingEmailService {
         return "Tháng " + safeStr(p.billingPeriodLabel());
     }
 
+    /*
+     * Thao tác chính đi qua «snap.includesElectricity», «snap.electricityStart», «fmtNum», «snap.electricityEnd», «snap.electricityConsumption».
+     * Đầu vào gồm «snap» (RoomBillingService.UtilitySnapshot).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(snap == null || !snap.includesElectricity() || snap.electricityStart() == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingEmailService.buildHtml», «BillingEmailService.buildPlainText».
+     */
     private static String buildElectricityDetail(RoomBillingService.UtilitySnapshot snap) {
         if (snap == null || !snap.includesElectricity() || snap.electricityStart() == null) {
             return "Tiền điện đã chốt kỳ này";
@@ -1082,6 +1367,13 @@ public class BillingEmailService {
                 fmtNum(snap.electricityConsumption()), formatVnd(snap.electricityRate()));
     }
 
+    /*
+     * Thao tác chính đi qua «snap.includesWater», «snap.waterMode», «snap.waterStart», «fmtNum», «snap.waterEnd».
+     * Đầu vào gồm «snap» (RoomBillingService.UtilitySnapshot).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(snap == null || !snap.includesWater()) → trả về sớm», «(….equals(snap.waterMode()) && snap.waterStart() != null) → trả về sớm», «(….equals(snap.waterMode())) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingEmailService.buildHtml», «BillingEmailService.buildPlainText».
+     */
     private static String buildWaterDetail(RoomBillingService.UtilitySnapshot snap) {
         if (snap == null || !snap.includesWater()) {
             return "Tiền nước đã chốt kỳ này";
@@ -1098,12 +1390,24 @@ public class BillingEmailService {
         return "Thu cố định theo phòng: " + formatVnd(snap.waterRate()) + "/tháng";
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «InlineImagePart». */
     private record InlineImagePart(String contentId, byte[] bytes, String filename, String mimeType) {}
 
+    /*
+     * Thao tác chính đi qua «UUID.randomUUID».
+     * Đầu vào gồm «name» · tên (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingEmailService.sendInvoiceEmail», «BillingEmailService.sendPaymentConfirmationEmail», «BillingEmailService.buildPaymentConfirmationHtml».
+     */
     private static String newContentId(String name) {
         return name + "." + UUID.randomUUID() + "@nesthub.vn";
     }
 
+    /*
+     * Thao tác chính đi qua «mime.setFrom», «mime.setRecipient», «mime.setSubject», «StandardCharsets.UTF_8.name», «plainPart.setText».
+     * Đầu vào gồm «mime» (MimeMessage), «from» (String), «to» (String), «subject» (String), «plainText» (String), «html» (String), «inlineImages» (List<InlineImagePart>), «downloadableQr» (InlineImagePart).
+     * Điểm gọi trong mã gồm «BillingEmailService.sendInvoiceEmail», «BillingEmailService.sendPaymentConfirmationEmail».
+     */
     private static void populateMimeMessage(
             MimeMessage mime,
             String from,
@@ -1165,6 +1469,12 @@ public class BillingEmailService {
         mime.saveChanges();
     }
 
+    /*
+     * Thao tác chính đi qua «part.setDataHandler», «image.bytes», «image.mimeType», «part.setDisposition», «part.setFileName».
+     * Đầu vào gồm «image» (InlineImagePart), «disposition» (String).
+     * Trả về «MimeBodyPart» với các giá trị trực tiếp như «part».
+     * Điểm gọi trong mã gồm «BillingEmailService.populateMimeMessage».
+     */
     private static MimeBodyPart imagePart(InlineImagePart image, String disposition) throws MessagingException {
         MimeBodyPart part = new MimeBodyPart();
         part.setDataHandler(new DataHandler(new ByteArrayDataSource(image.bytes(), image.mimeType())));
@@ -1174,6 +1484,12 @@ public class BillingEmailService {
         return part;
     }
 
+    /*
+     * Điểm dừng trong thân hàm gồm «(….equalsIgnoreCase(mimeType) || ….equalsIgnoreCase(mimeType)) → trả về sớm», «(….equalsIgnoreCase(mimeType)) → trả về sớm».
+     * Đầu vào gồm «mimeType» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingEmailService.sendInvoiceEmail».
+     */
     private static String filenameForMime(String mimeType) {
         if ("image/jpeg".equalsIgnoreCase(mimeType) || "image/jpg".equalsIgnoreCase(mimeType)) {
             return "vietqr-thanh-toan.jpg";
@@ -1184,6 +1500,13 @@ public class BillingEmailService {
         return "vietqr-thanh-toan.png";
     }
 
+    /*
+     * Thao tác chính đi qua «declaredMime.isBlank», «declaredMime.trim».
+     * Đầu vào gồm «bytes» (byte[]), «declaredMime» (String).
+     * Trả về «boolean» với các giá trị trực tiếp như «false», «isPng», «isJpeg».
+     * Điểm dừng trong thân hàm gồm «(bytes == null || bytes.length < 12) → trả về sớm», «(declaredMime == null || declaredMime.isBlank()) → trả về sớm», «(….equals(m)) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingEmailService.sendInvoiceEmail», «BillingEmailService.sendPaymentConfirmationEmail».
+     */
     public static boolean isValidImageBytes(byte[] bytes, String declaredMime) {
         if (bytes == null || bytes.length < 12) return false;
         boolean isPng = (bytes[0] & 0xFF) == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47
@@ -1201,8 +1524,16 @@ public class BillingEmailService {
         return false;
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «DecodedImage». */
     private record DecodedImage(String contentType, byte[] bytes) {}
 
+    /*
+     * Thao tác chính đi qua «DATA_URL_IMAGE.matcher», «dataUrl.trim», «m.matches», «m.group», «Base64.getDecoder».
+     * Đầu vào gồm «dataUrl» (String).
+     * Trả về «DecodedImage» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(!m.matches()) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingEmailService.sendInvoiceEmail».
+     */
     private static DecodedImage decodeDataUrl(String dataUrl) {
         Matcher m = DATA_URL_IMAGE.matcher(dataUrl.trim());
         if (!m.matches()) return null;
@@ -1215,6 +1546,13 @@ public class BillingEmailService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «roomNumber.isBlank», «roomNumber.trim», «clean.toLowerCase», «clean.substring».
+     * Đầu vào gồm «roomNumber» (String).
+     * Trả về «String» với các giá trị trực tiếp như «clean».
+     * Điểm dừng trong thân hàm gồm «(roomNumber == null || roomNumber.isBlank()) → trả về sớm», «(clean.toLowerCase(Locale.ROOT).startsWith(…)) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingEmailService.buildSubject», «BillingEmailService.sendPaymentConfirmationEmail».
+     */
     private static String cleanRoomName(String roomNumber) {
         if (roomNumber == null || roomNumber.isBlank()) return "—";
         String clean = roomNumber.trim();
@@ -1224,6 +1562,13 @@ public class BillingEmailService {
         return clean;
     }
 
+    /*
+     * Thao tác chính đi qua «roomNumber.isBlank», «roomNumber.trim», «clean.toLowerCase».
+     * Đầu vào gồm «roomNumber» (String).
+     * Trả về «String» với các giá trị trực tiếp như «clean».
+     * Điểm dừng trong thân hàm gồm «(roomNumber == null || roomNumber.isBlank()) → trả về sớm», «(clean.toLowerCase(Locale.ROOT).startsWith(…)) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingEmailService.buildSubject», «BillingEmailService.buildPaymentConfirmationHtml», «BillingEmailService.buildHtml».
+     */
     private static String formatRoomDisplay(String roomNumber) {
         if (roomNumber == null || roomNumber.isBlank()) return "Phòng";
         String clean = roomNumber.trim();
@@ -1231,20 +1576,47 @@ public class BillingEmailService {
         return "Phòng " + clean;
     }
 
+    /*
+     * Xử lý «safeStr» trong phạm vi hóa đơn và công nợ · email · dịch vụ.
+     * Đầu vào gồm «s» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingEmailService.isSimulatedPaymentAccount», «BillingEmailService.buildSubject», «BillingEmailService.paymentConfirmationSubjectFor».
+     */
     private static String safeStr(String s) {
         return s == null ? "" : s;
     }
 
+    /*
+     * Thao tác chính đi qua «s.replace».
+     * Đầu vào gồm «s» (String).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(s == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingEmailService.buildPaymentConfirmationHtml», «BillingEmailService.buildHtml», «BillingEmailService.renderEmailShell».
+     */
     private static String esc(String s) {
         if (s == null) return "";
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }
 
+    /*
+     * Thao tác chính đi qua «NumberFormat.getInstance», «Locale.forLanguageTag».
+     * Đầu vào gồm «amount» · số tiền (BigDecimal).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(amount == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingEmailService.buildPaymentConfirmationHtml», «BillingEmailService.buildHtml», «BillingEmailService.buildPlainText».
+     */
     private static String formatVnd(BigDecimal amount) {
         if (amount == null) return "0 đ";
         return NumberFormat.getInstance(Locale.forLanguageTag("vi-VN")).format(amount) + " đ";
     }
 
+    /*
+     * Thao tác chính đi qua «value.stripTrailingZeros».
+     * Đầu vào gồm «value» (BigDecimal).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(value == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingEmailService.buildServiceDetail», «BillingEmailService.buildElectricityDetail», «BillingEmailService.buildWaterDetail».
+     */
     private static String fmtNum(BigDecimal value) {
         if (value == null) return "—";
         return value.stripTrailingZeros().toPlainString();

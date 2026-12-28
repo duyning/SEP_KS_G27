@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Màn hình hoặc route cho «requests».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «compact-room-skeleton.tsx», «motion.ts», «auth-context.tsx», «use-realtime-resource.ts», «services-api.ts».
+ * Điểm đọc đầu tiên gồm «MyServiceRequestsScreen», «load», «visibleItems», «handleBack», «InfoLine».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * requests.tsx · F00994 · docs/modules/M04.md. Mở qua /services/requests. Kiểm tra layout và phiên theo màn hình.
+ */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
@@ -40,15 +48,29 @@ const STATUS_FILTERS: { id: ServiceRequestStatus | 'ALL'; label: string }[] = [
   { id: 'REJECTED', label: 'Đã từ chối' },
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «event.type==='foreground'», «!Number.isSafeInteger(id)||id<1», «previous.some(item=>item.requestId===id)».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [revision, user]», «useFocusEffect», «useCallback [user]».
+ * Điểm gọi chính gồm «useAuth», «useSafeAreaInsets», «useState», «Boolean», «useRealtimeResource», «Number».
+ * Các lời gọi cập nhật gồm «setRevision», «setItems», «setSelected».
+ * Trả về cây giao diện cho React render.
+ */
 export default function MyServiceRequestsScreen() {
   const { user, loading: authLoading } = useAuth();
   const insets = useSafeAreaInsets();
+  /* Trạng thái «statusFilter» được cập nhật qua «setStatusFilter». */
   const [statusFilter, setStatusFilter] = useState<ServiceRequestStatus | 'ALL'>('ALL');
+  /* Trạng thái «items» được cập nhật qua «setItems» trong «MyServiceRequestsScreen». K04141 · Nơi đặt lại gồm load. */
   const [items, setItems] = useState<ServiceRequestItem[]>([]);
+  /* Trạng thái «loading» được cập nhật qua «setLoading». K04142 · Nơi đặt lại gồm load. */
   const [loading, setLoading] = useState(Boolean(user));
+  /* Trạng thái «refreshing» được cập nhật qua «setRefreshing». K04143 · Ban đầu false. true là đang làm mới, false là đã ra khỏi lượt làm mới. Nơi đặt lại gồm load. */
   const [refreshing, setRefreshing] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError». K04144 · Nơi đặt lại gồm load. */
   const [error, setError] = useState<string | null>(null);
+  /* Trạng thái «revision» được cập nhật qua «setRevision» trong «MyServiceRequestsScreen». */
   const [revision, setRevision] = useState(0);
+  /* Trạng thái «selected» được cập nhật qua «setSelected» trong «MyServiceRequestsScreen». */
   const [selected, setSelected] = useState<ServiceRequestItem | null>(null);
   useRealtimeResource(['service.request.*'],event=>{
     if(event.type==='foreground'){setRevision(value=>value+1);return;}
@@ -56,11 +78,20 @@ export default function MyServiceRequestsScreen() {
     void serviceApi.requestDetail(id).then(row=>{setItems(previous=>previous.some(item=>item.requestId===id)?previous.map(item=>item.requestId===id?row:item):[row,...previous]);setSelected(previous=>previous?.requestId===id?row:previous);}).catch(()=>{});
   },Boolean(user));
 
+  /* Hiệu ứng liên quan đến «serviceApi.myRequests», «setItems», «setError» khi phụ thuộc thay đổi, gồm «revision», «user». Hàm trả về phụ trách dọn dẹp. K04148 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     if (!user) return;
     const controller = new AbortController();
     let ignore = false;
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «ignore || controller.signal.aborted», «!ignore && !controller.signal.aborted», «err instanceof Error».
+     * Điểm gọi chính gồm «serviceApi.myRequests».
+     * Các lời gọi cập nhật gồm «setItems», «setError», «setLoading», «setRefreshing».
+     * Xử lý lỗi qua «err».
+     * Điểm gọi trong mã gồm «MyServiceRequestsScreen».
+     * H04276 được tham chiếu từ MyServiceRequestsScreen.
+     */
     async function load() {
       try {
         const rows = await serviceApi.myRequests(controller.signal);
@@ -94,12 +125,22 @@ export default function MyServiceRequestsScreen() {
     }, [user])
   );
 
+  /* Tính lại «visibleItems» khi phụ thuộc thay đổi, gồm «items», «statusFilter». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «statusFilter === 'ALL'».
+   * Điểm gọi chính gồm «items.filter».
+   */
   const visibleItems = useMemo(
     () =>
       statusFilter === 'ALL' ? items : items.filter(i => i.status === statusFilter),
     [items, statusFilter]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «router.canGoBack()».
+   * Điểm gọi chính gồm «router.canGoBack», «router.back», «router.replace».
+   * H04278 nhận thao tác từ E04531, E04533.
+   */
   const handleBack = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/services' as Href);
@@ -109,7 +150,7 @@ export default function MyServiceRequestsScreen() {
     return (
       <SafeAreaView style={s.screen} edges={['top', 'bottom', 'left', 'right']}>
         <View style={s.header}>
-          <AnimatedPressable style={s.backBtn} onPress={handleBack}>
+          <AnimatedPressable style={s.backBtn} /* xét router.canGoBack(). E04531 → H04278. */ onPress={handleBack}>
             <Feather name="arrow-left" size={20} color={SVC_INK} />
           </AnimatedPressable>
           <Text style={s.headerTitle}>Yêu cầu dịch vụ của tôi</Text>
@@ -123,7 +164,7 @@ export default function MyServiceRequestsScreen() {
           </Text>
           <AnimatedPressable
             style={s.primaryBtn}
-            onPress={() => router.push('/login?redirect=%2Fservices%2Frequests')}
+            /* onPress của AnimatedPressable chuyển tới router.push. E04532. */ onPress={() => router.push('/login?redirect=%2Fservices%2Frequests')}
           >
             <Text style={s.primaryBtnText}>Đăng nhập ngay</Text>
           </AnimatedPressable>
@@ -135,7 +176,7 @@ export default function MyServiceRequestsScreen() {
   return (
     <SafeAreaView style={s.screen} edges={['top', 'left', 'right']}>
       <View style={s.header}>
-        <AnimatedPressable style={s.backBtn} onPress={handleBack} accessibilityLabel="Quay lại">
+        <AnimatedPressable style={s.backBtn} /* xét router.canGoBack(). E04533 → H04278. */ onPress={handleBack} accessibilityLabel="Quay lại">
           <Feather name="arrow-left" size={20} color={SVC_INK} />
         </AnimatedPressable>
         <View style={{ flex: 1 }}>
@@ -158,7 +199,7 @@ export default function MyServiceRequestsScreen() {
                 key={chip.id}
                 scaleTo={0.96}
                 style={[s.chip, active && s.chipActive]}
-                onPress={() => {
+                /* cập nhật qua setStatusFilter. E04534 → H04970. */ onPress={() => {
                   void triggerHaptic('selection');
                   setStatusFilter(chip.id);
                 }}
@@ -183,7 +224,7 @@ export default function MyServiceRequestsScreen() {
           <Text style={s.emptySub}>{error}</Text>
           <AnimatedPressable
             style={s.primaryBtn}
-            onPress={() => {
+            /* hiển thị phụ thuộc nhánh của error && items.length === 0 · cập nhật qua setLoading, setError, setRevision. E04535. */ onPress={() => {
               setLoading(true);
               setError(null);
               setRevision(r => r + 1);
@@ -201,7 +242,7 @@ export default function MyServiceRequestsScreen() {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => {
+              /* hiển thị phụ thuộc nhánh của error && items.length === 0 · cập nhật qua setRefreshing, setRevision. E04536. */ onRefresh={() => {
                 setRefreshing(true);
                 setRevision(r => r + 1);
               }}
@@ -216,7 +257,7 @@ export default function MyServiceRequestsScreen() {
               <AnimatedPressable
                 scaleTo={0.985}
                 style={s.card}
-                onPress={() => {
+                /* hiển thị phụ thuộc nhánh của error && items.length === 0 · cập nhật qua setSelected. E04537 → H04970. */ onPress={() => {
                   void triggerHaptic('selection');
                   setSelected(item);
                 }}
@@ -275,7 +316,7 @@ export default function MyServiceRequestsScreen() {
               </Text>
               <AnimatedPressable
                 style={s.primaryBtn}
-                onPress={() => router.replace('/services' as Href)}
+                /* hiển thị phụ thuộc nhánh của error && items.length === 0. E04538. */ onPress={() => router.replace('/services' as Href)}
               >
                 <Text style={s.primaryBtnText}>Khám phá dịch vụ</Text>
               </AnimatedPressable>
@@ -290,16 +331,16 @@ export default function MyServiceRequestsScreen() {
         transparent
         statusBarTranslucent
         animationType="slide"
-        onRequestClose={() => setSelected(null)}
+        /* cập nhật qua setSelected. E04539. Setter cục bộ, xem effect khi giá trị đổi. */ onRequestClose={() => setSelected(null)}
       >
         <View style={s.modalRoot}>
-          <Pressable style={s.backdrop} onPress={() => setSelected(null)} />
+          <Pressable style={s.backdrop} /* cập nhật qua setSelected. E04540. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSelected(null)} />
           {selected && (
             <View style={[s.sheet, { paddingBottom: Math.max(18, insets.bottom + 10) }]}>
               <View style={s.handleWrap}><View style={s.handle} /></View>
               <View style={s.sheetHead}>
                 <Text style={s.sheetTitle}>Chi tiết yêu cầu #{selected.requestId}</Text>
-                <AnimatedPressable style={s.closeBtn} onPress={() => setSelected(null)}>
+                <AnimatedPressable style={s.closeBtn} /* hiển thị phụ thuộc selected · cập nhật qua setSelected. E04541. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSelected(null)}>
                   <Feather name="x" size={18} color={SVC_INK} />
                 </AnimatedPressable>
               </View>
@@ -320,7 +361,7 @@ export default function MyServiceRequestsScreen() {
               </ScrollView>
               <AnimatedPressable
                 style={s.primaryBtn}
-                onPress={() => {
+                /* hiển thị phụ thuộc selected · cập nhật qua setSelected. E04542. */ onPress={() => {
                   const id = selected.serviceId;
                   setSelected(null);
                   router.push({
@@ -339,6 +380,10 @@ export default function MyServiceRequestsScreen() {
   );
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ label, value }: { label: string value: string }» từ bên gọi.
+ */
 function InfoLine({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ gap: 2 }}>

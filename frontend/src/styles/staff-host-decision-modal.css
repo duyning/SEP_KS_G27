@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho vận hành · chủ trọ với nhóm bộ chọn như «.hr-staff».
+ * Được tham chiếu từ «StaffHostShell.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * staff-host-decision-modal.css · F00794 · docs/modules/M04.md.
+ */
 /* Shared geometry and decision-specific accents for all host registration modals. */
 .hr-staff .hr-native-modal.hr-decision-dialog {
   width: min(740px, calc(100vw - 32px));

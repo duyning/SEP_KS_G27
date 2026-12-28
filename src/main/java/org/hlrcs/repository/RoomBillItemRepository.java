@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Backend Spring Boot.
+ * Khai báo phép truy cập dữ liệu cho phòng · hóa đơn trong tầng repository.
+ * Phụ thuộc nội bộ gồm «RoomBillItem.java».
+ * Được tham chiếu từ «BillingNotificationService.java», «RoomBillingService.java», «TenantBillingService.java», «SeparatedInvoicesE2ETests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomBillItemRepository», «findByBillIdOrderByIdAsc», «findByBillIdInOrderByIdAsc», «deleteByBillId», «existsActiveBySourceKey», «findActiveSourceKeysIn».
+ * RoomBillItemRepository.java · F01680 · docs/modules/M05.md.
+ */
 package org.hlrcs.repository;
 
 import org.hlrcs.entity.RoomBillItem;
@@ -8,6 +16,7 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 
+/* Cổng truy cập dữ liệu phòng · hóa đơn qua Spring Data. */
 public interface RoomBillItemRepository extends JpaRepository<RoomBillItem, Long> {
 
     interface PriorPeriod {
@@ -35,10 +44,28 @@ public interface RoomBillItemRepository extends JpaRepository<RoomBillItem, Long
 
     List<RoomBillItem> findByBillIdOrderByIdAsc(Long billId);
 
+    /*
+     * Tra cứu qua Spring Data theo điều kiện của «findByBillIdInOrderByIdAsc».
+     * Đầu vào gồm «billIds» (Collection<Long>).
+     * Trả về «List<RoomBillItem>».
+     * Điểm gọi trong mã gồm «RoomBillingService.ledger».
+     */
     List<RoomBillItem> findByBillIdInOrderByIdAsc(Collection<Long> billIds);
 
+    /*
+     * Gỡ hoặc kết thúc «deleteByBillId» trong phạm vi hóa đơn.
+     * Đầu vào gồm «billId» (Long).
+     * Điểm gọi trong mã gồm «RoomBillingService.syncBillItems».
+     */
     void deleteByBillId(Long billId);
 
+    /*
+     * Xử lý «existsActiveBySourceKey» trong phạm vi phòng · hóa đơn.
+     * Đầu vào gồm «sourceKey» (String), «excludeBillId» (Long).
+     * Trả về «boolean».
+     * Truy vấn khai báo riêng ràng buộc «sourceKey», «excludeBillId».
+     * Điểm gọi trong mã gồm «RoomBillingService.draft», «RoomBillingService.bulkCreate».
+     */
     @Query("""
             select count(i) > 0 from RoomBillItem i
             join RoomBill b on b.id = i.billId
@@ -48,6 +75,12 @@ public interface RoomBillItemRepository extends JpaRepository<RoomBillItem, Long
             """)
     boolean existsActiveBySourceKey(String sourceKey, Long excludeBillId);
 
+    /*
+     * Tra cứu qua Spring Data theo điều kiện của «findActiveSourceKeysIn».
+     * Đầu vào gồm «sourceKeys» (Collection<String>).
+     * Trả về «List<String>».
+     * Truy vấn khai báo riêng ràng buộc «sourceKeys».
+     */
     @Query("""
             select distinct i.sourceKey from RoomBillItem i
             join RoomBill b on b.id = i.billId

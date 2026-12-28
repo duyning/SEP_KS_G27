@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-google-maps.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «Events», «addListener», «remove», «addEventListener», «removeEventListener», «emit», «LatLng».
+ * check-google-maps.cjs · F00052 · docs/modules/M05.md.
+ */
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -9,26 +15,62 @@ const base=process.env.GOOGLE_ROOM_MAP_TEST_URL||'http://127.0.0.1:5174';
  page.on('console',message=>{if(message.type()==='error')consoleErrors.push(message.text());});
  await page.addInitScript(()=>{
   const lifecycle=window.mapTestLifecycle=[];
+  /* Tổ chức phương thức và trạng thái cho nhà trọ, phòng và tìm kiếm. */
   class Events{
    handlers={};
+   /*
+    * Điểm gọi chính gồm «push».
+    * Nhận «name» · tên, «callback» từ bên gọi.
+    */
    addListener(name,callback){
     (this.handlers[name]??=[]).push(callback);
-    return {remove:()=>{this.handlers[name]=this.handlers[name].filter(fn=>fn!==callback);}};
+    return {/* Điểm gọi chính gồm «this.handlers.name.filter». */ remove:()=>{this.handlers[name]=this.handlers[name].filter(fn=>fn!==callback);}};
    }
+   /*
+    * Điểm gọi chính gồm «this.addListener».
+    * Nhận «name» · tên, «callback» từ bên gọi.
+    */
    addEventListener(name,callback){this.addListener(name,callback);}
+   /*
+    * Điểm gọi chính gồm «filter».
+    * Nhận «name» · tên, «callback» từ bên gọi.
+    */
    removeEventListener(name,callback){this.handlers[name]=(this.handlers[name]||[]).filter(fn=>fn!==callback);}
+   /*
+    * Điểm gọi chính gồm «this.handlers.name.forEach», «callback».
+    * Nhận «name» · tên, «event» · sự kiện từ bên gọi.
+    */
    emit(name,event){this.handlers[name]?.forEach(callback=>callback(event));}
   }
+  /* Tổ chức phương thức và trạng thái cho nhà trọ, phòng và tìm kiếm. */
   class LatLng{
+   /*
+    * Các điều kiện ảnh hưởng đến kết quả gồm «typeof lat==='object'».
+    * Nhận «lat», «lng» từ bên gọi.
+    */
    constructor(lat,lng){this.value=typeof lat==='object'?lat:{lat,lng};}
+   /* Xử lý «lat» trong phạm vi Google. */
    lat(){return this.value.lat;}
+   /* Xử lý «lng» trong phạm vi Google. */
    lng(){return this.value.lng;}
   }
+  /* Tổ chức phương thức và trạng thái cho nhà trọ, phòng và tìm kiếm. */
   class LatLngBounds{
    points=[];
+   /*
+    * Điểm gọi chính gồm «this.points.push».
+    * Nhận «point» từ bên gọi.
+    */
    extend(point){this.points.push(point);}
   }
+  /* Tổ chức phương thức và trạng thái cho bản đồ. */
   class MapMock extends Events{
+   /*
+    * Các điều kiện ảnh hưởng đến kết quả gồm «options.center instanceof LatLng», «event.target===el».
+    * Nhận «el», «options» từ bên gọi.
+    * Điểm gọi chính gồm «lifecycle.push», «Boolean», «el.addEventListener», «this.emit».
+    * Các lời gọi cập nhật gồm «setTimeout».
+    */
    constructor(el,options){
     super();this.el=el;this.zoom=options.zoom;
     this.center=new LatLng(options.center instanceof LatLng?options.center.value:options.center).value;
@@ -37,17 +79,44 @@ const base=process.env.GOOGLE_ROOM_MAP_TEST_URL||'http://127.0.0.1:5174';
     el.addEventListener('click',event=>{if(event.target===el)this.emit('click',{latLng:new LatLng(21.02,105.53)});});
     setTimeout(()=>{lifecycle.push(['tilesloaded',Object.keys(this.handlers)]);this.emit('tilesloaded');},100);
    }
+   /* Đọc hoặc tra cứu «getCenter» trong phạm vi Google. */
    getCenter(){return new LatLng(this.center);}
+   /*
+    * Điểm gọi chính gồm «this.redraw».
+    * Nhận «point» từ bên gọi.
+    */
    setCenter(point){this.center=point;this.redraw();}
+   /* Đọc hoặc tra cứu «getZoom» trong phạm vi Google. */
    getZoom(){return this.zoom;}
+   /*
+    * Điểm gọi chính gồm «this.redraw».
+    * Nhận «zoom» từ bên gọi.
+    */
    setZoom(zoom){this.zoom=zoom;this.redraw();}
+   /*
+    * Điểm gọi chính gồm «this.setCenter».
+    * Nhận «bounds» từ bên gọi.
+    */
    fitBounds(bounds){this.bounds=bounds;this.setCenter(bounds.points[0]);}
+   /*
+    * Điểm gọi chính gồm «this.emit».
+    * Nhận «view» từ bên gọi.
+    */
    setMapTypeId(view){this.view=view;this.emit('maptypeid_changed');}
+   /* Đọc hoặc tra cứu «getMapTypeId» trong phạm vi bản đồ · loại. */
    getMapTypeId(){return this.view;}
+   /* Đồng bộ hoặc cập nhật «setOptions» trong phạm vi Google. */
    setOptions(){}
+   /* Điểm gọi chính gồm «requestAnimationFrame», «this.overlay.draw». */
    redraw(){requestAnimationFrame(()=>this.overlay?.draw());}
   }
+  /* Tổ chức phương thức và trạng thái cho nhà trọ, phòng và tìm kiếm. */
   class OverlayView {
+   /*
+    * Các điều kiện ảnh hưởng đến kết quả gồm «!map».
+    * Nhận «map» từ bên gọi.
+    * Điểm gọi chính gồm «lifecycle.push», «Boolean», «this.onRemove», «this.pane.remove», «document.createElement», «map.el.append».
+    */
    setMap(map){
     lifecycle.push(['overlay',Boolean(map)]);
     if(!map){this.onRemove();this.map.overlay=null;this.pane.remove();return;}
@@ -57,22 +126,35 @@ const base=process.env.GOOGLE_ROOM_MAP_TEST_URL||'http://127.0.0.1:5174';
     map.el.append(this.pane);
     this.onAdd();this.draw();
    }
+   /* Đọc hoặc tra cứu «getPanes» trong phạm vi Google. */
    getPanes(){return {overlayMouseTarget:this.pane};}
+   /* Đọc hoặc tra cứu «getProjection» trong phạm vi Google. */
    getProjection(){
+    /*
+     * Điểm gọi chính gồm «point.lng», «point.lat».
+     * Nhận «point» từ bên gọi.
+     */
     const toPixel=point=>({
      x:this.map.el.clientWidth/2+(point.lng()-this.map.center.lng)*7000,
      y:this.map.el.clientHeight/2-(point.lat()-this.map.center.lat)*7000,
     });
-    return {fromLatLngToDivPixel:toPixel,fromLatLngToContainerPixel:toPixel,fromContainerPixelToLatLng:()=>this.map.getCenter()};
+    return {fromLatLngToDivPixel:toPixel,fromLatLngToContainerPixel:toPixel,/* Điểm gọi chính gồm «this.map.getCenter». */ fromContainerPixelToLatLng:()=>this.map.getCenter()};
    }
   }
-  class Marker extends Events{constructor(o){super();Object.assign(this,o);this.button=document.createElement('button');this.button.type='button';Object.assign(this.button.style,{position:'absolute',top:'200px',left:'40%'});this.button.setAttribute('aria-label',o.title);this.button.append(o.content||'●');this.button.addEventListener('click',()=>this.emit('gmp-click'));o.map.el.append(this.button);(window.testMarkers??=[]).push(this);}set map(v){this._map=v;if(!v)this.button?.remove();}get map(){return this._map;}}
-  class InfoWindow{constructor(o){this.node=o.content;}open(o){o.map.el.append(this.node);}close(){this.node.remove();}}
-  class Circle{constructor(options){Object.assign(this,options);window.testSearchCircle=this;}setMap(map){this.map=map;}}
+  /* Tổ chức phương thức và trạng thái cho nhà trọ, phòng và tìm kiếm. */
+  class Marker extends Events{/* Điểm gọi chính gồm «document.createElement», «this.button.setAttribute», «this.button.append», «this.button.addEventListener», «this.emit», «o.map.el.append». Nhận «o» từ bên gọi. */ constructor(o){super();Object.assign(this,o);this.button=document.createElement('button');this.button.type='button';Object.assign(this.button.style,{position:'absolute',top:'200px',left:'40%'});this.button.setAttribute('aria-label',o.title);this.button.append(o.content||'●');this.button.addEventListener('click',()=>this.emit('gmp-click'));o.map.el.append(this.button);(window.testMarkers??=[]).push(this);}/* Các điều kiện ảnh hưởng đến kết quả gồm «!v». Nhận «v» từ bên gọi. Điểm gọi chính gồm «this.button.remove». */ set map(v){this._map=v;if(!v)this.button?.remove();}/* Chuẩn hóa hoặc chuyển đổi «map» trong phạm vi bản đồ. */ get map(){return this._map;}}
+  /* Tổ chức phương thức và trạng thái cho nhà trọ, phòng và tìm kiếm. */
+  class InfoWindow{/* Xử lý «constructor» trong phạm vi Google. Nhận «o» từ bên gọi. */ constructor(o){this.node=o.content;}/* Điểm gọi chính gồm «o.map.el.append». Nhận «o» từ bên gọi. */ open(o){o.map.el.append(this.node);}/* Điểm gọi chính gồm «this.node.remove». */ close(){this.node.remove();}}
+  /* Tổ chức phương thức và trạng thái cho nhà trọ, phòng và tìm kiếm. */
+  class Circle{/* Xử lý «constructor» trong phạm vi Google. Nhận «options» từ bên gọi. */ constructor(options){Object.assign(this,options);window.testSearchCircle=this;}/* Đồng bộ hoặc cập nhật «setMap» trong phạm vi bản đồ. Nhận «map» từ bên gọi. */ setMap(map){this.map=map;}}
   const maps={
    version:'3.65.0',Map:MapMock,OverlayView,LatLng,LatLngBounds,AdvancedMarkerElement:Marker,InfoWindow,Circle,
-   event:{addListener:(obj,name,callback)=>obj.addListener(name,callback),removeListener:listener=>listener.remove(),
-    trigger(obj,name){obj.emit(name);},clearInstanceListeners(obj){lifecycle.push(['clear']);obj.handlers={};}},
+   event:{/* Điểm gọi chính gồm «obj.addListener». Nhận «obj», «name» · tên, «callback» từ bên gọi. */ addListener:(obj,name,callback)=>obj.addListener(name,callback),/* Điểm gọi chính gồm «listener.remove». Nhận «listener» từ bên gọi. */ removeListener:listener=>listener.remove(),
+    /*
+     * Điểm gọi chính gồm «obj.emit».
+     * Nhận «obj», «name» · tên từ bên gọi.
+     */
+    trigger(obj,name){obj.emit(name);},/* Điểm gọi chính gồm «lifecycle.push». Nhận «obj» từ bên gọi. */ clearInstanceListeners(obj){lifecycle.push(['clear']);obj.handlers={};}},
   };
   maps.importLibrary=async()=>maps;
   window.google={maps};

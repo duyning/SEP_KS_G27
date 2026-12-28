@@ -1,3 +1,11 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho thu thập nội dung.
+ * Phụ thuộc nội bộ gồm «AppException.java».
+ * Được tham chiếu từ «CollectedPostController.java», «CollectedPostTests.java», «FacebookScraperClientTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «FacebookScraperClient», «auth», «scrape», «ready», «failure».
+ * FacebookScraperClient.java · F01768 · docs/modules/M08.md.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.dto.CollectedPostDtos.*;
@@ -11,12 +19,18 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+/* Cung cấp «FacebookScraperClient» trong phạm vi thu thập nội dung. */
 @Component
 public class FacebookScraperClient {
     private final RestClient client;
     private final String token;
     private final AtomicBoolean collecting = new AtomicBoolean();
 
+    /*
+     * Khởi tạo «FacebookScraperClient» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «url» · địa chỉ (String @Value(…)), «token» (String @Value(…)).
+     * Thao tác chính đi qua «factory.setConnectTimeout», «Duration.ofSeconds», «factory.setReadTimeout», «RestClient.builder».
+     */
     public FacebookScraperClient(@Value("${scraper.python.url:http://127.0.0.1:8091}") String url,
                                 @Value("${scraper.api-token:}") String token) {
         this.token = token;
@@ -25,6 +39,14 @@ public class FacebookScraperClient {
         client = RestClient.builder().baseUrl(url).requestFactory(factory).defaultHeader("X-Scraper-Token", token).build();
     }
 
+    /*
+     * Thao tác chính đi qua «ready», «client.get», «client.post», «failure».
+     * Đầu vào gồm «action» (String).
+     * Trả về «AuthStatus» với các giá trị trực tiếp như «result».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(result == null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CollectedPostController.authStatus», «CollectedPostController.login», «CollectedPostController.cancel».
+     */
     public AuthStatus auth(String action) {
         ready();
         try {
@@ -35,6 +57,14 @@ public class FacebookScraperClient {
         } catch (RestClientException ex) { throw failure(ex); }
     }
 
+    /*
+     * Thao tác chính đi qua «ready», «collecting.compareAndSet», «client.post», «result.posts», «failure».
+     * Đầu vào gồm «groupUrl» (String).
+     * Trả về «ScrapeResult» với các giá trị trực tiếp như «result».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(!collecting.compareAndSet(false, true)) → dừng bằng ngoại lệ», «(result == null || result.posts() == null || result.posts().size() > 500) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CollectedPostController.scrape», «CollectedPostTests.importIsPrivateDeduplicatedSanitizedAndExplicitlyPublished», «CollectedPostTests.deletionHidesPostFromBothFeedsAndCannotBeRepublishedOrReimported».
+     */
     public ScrapeResult scrape(String groupUrl) {
         ready();
         if (!collecting.compareAndSet(false, true)) throw new AppException("Đang có lượt thu thập khác. Vui lòng chờ.", HttpStatus.CONFLICT);
@@ -47,9 +77,21 @@ public class FacebookScraperClient {
         finally { collecting.set(false); }
     }
 
+    /*
+     * Thao tác chính đi qua «token.isBlank».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(token.isBlank()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «FacebookScraperClient.auth», «FacebookScraperClient.scrape».
+     */
     private void ready() {
         if (token.isBlank()) throw new AppException("Chưa cấu hình SCRAPER_API_TOKEN cho backend và Python.", HttpStatus.SERVICE_UNAVAILABLE);
     }
+    /*
+     * Thao tác chính đi qua «response.getStatusCode».
+     * Đầu vào gồm «ex» (RestClientException).
+     * Trả về «AppException».
+     * Điểm gọi trong mã gồm «FacebookScraperClient.auth», «FacebookScraperClient.scrape».
+     */
     private AppException failure(RestClientException ex) {
         // A worker's Facebook 401 must not log the platform account out.
         int code = ex instanceof RestClientResponseException response ? response.getStatusCode().value() : 502;

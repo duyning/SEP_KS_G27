@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của hóa đơn và công nợ · cấu hình · webhook qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «UserRole.java», «UserStatus.java», «JwtTokenProvider.java».
+ * Điểm đọc đầu tiên gồm «BillingSettingsAndWebhookTests», «createUser», «call», «fullVietQrDynamicAmountAndBankReconciliationWebhookWorkflow».
+ * BillingSettingsAndWebhookTests.java · F01890 · docs/modules/M02.md. Bảng liên quan gồm users, properties, room_types, rooms.
+ */
 package org.hlrcs;
 
 import org.hlrcs.entity.*;
@@ -25,6 +32,7 @@ import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/* Kiểm thử các trường hợp của hóa đơn và công nợ · cấu hình · webhook. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"app.maps.vietmap.enabled=false"})
 @ActiveProfiles("test")
 @TestPropertySource("classpath:application-test.properties")
@@ -42,6 +50,13 @@ class BillingSettingsAndWebhookTests {
 
     private final HttpClient http = HttpClient.newHttpClient();
 
+    /*
+     * Thao tác chính đi qua «users.save», «User.builder», «UUID.randomUUID».
+     * Đầu vào gồm «role» (UserRole), «name» · tên (String), «phone» · điện thoại (String).
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «BillingSettingsAndWebhookTests.fullVietQrDynamicAmountAndBankReconciliationWebhookWorkflow».
+     * H09340 · users.
+     */
     private User createUser(UserRole role, String name, String phone) {
         return users.save(User.builder()
                 .email("qr-" + UUID.randomUUID() + "@test.invalid")
@@ -53,6 +68,12 @@ class BillingSettingsAndWebhookTests {
                 .build());
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «env.getProperty», «req.header», «extraHeaders.forEach».
+     * Đầu vào gồm «token» (String), «method» (String), «path» (String), «body» · nội dung gửi (Object), «extraHeaders» (Map<String, String>).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «BillingSettingsAndWebhookTests.call», «BillingSettingsAndWebhookTests.fullVietQrDynamicAmountAndBankReconciliationWebhookWorkflow».
+     */
     private HttpResponse<String> call(String token, String method, String path, Object body, Map<String, String> extraHeaders) throws Exception {
         var req = HttpRequest.newBuilder(URI.create("http://localhost:" + env.getProperty("local.server.port") + path));
         if (token != null) req.header("Authorization", "Bearer " + token);
@@ -63,10 +84,17 @@ class BillingSettingsAndWebhookTests {
                 HttpResponse.BodyHandlers.ofString());
     }
 
+    /*
+     * Thao tác chính đi qua «call».
+     * Đầu vào gồm «token» (String), «method» (String), «path» (String), «body» · nội dung gửi (Object).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «BillingSettingsAndWebhookTests.call», «BillingSettingsAndWebhookTests.fullVietQrDynamicAmountAndBankReconciliationWebhookWorkflow».
+     */
     private HttpResponse<String> call(String token, String method, String path, Object body) throws Exception {
         return call(token, method, path, body, null);
     }
 
+    /* Thao tác chính đi qua «YearMonth.now», «ZoneId.of», «ym.atDay», «createUser», «tokens.generateTokenFromUser». H09343 · properties, room_types, rooms. T00756 đối chiếu qua assertEquals, assertFalse, assertTrue. */
     @Test
     void fullVietQrDynamicAmountAndBankReconciliationWebhookWorkflow() throws Exception {
         YearMonth ym = YearMonth.now(ZoneId.of("Asia/Ho_Chi_Minh"));

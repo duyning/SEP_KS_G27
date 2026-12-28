@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho tìm phòng với nhóm bộ chọn như «.portal-modal», «.accommodation-ai-dialog», «.accommodation-ai-mark», «.accommodation-ai-form».
+ * Được tham chiếu từ «AccommodationRecommendations.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * accommodation-recommendations.css · F00641 · docs/modules/M05.md.
+ */
 .portal-modal.accommodation-ai-dialog {
   --ai-ink: #142822;
   --ai-muted: #52645f;

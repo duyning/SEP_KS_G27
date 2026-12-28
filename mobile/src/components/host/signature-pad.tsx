@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý «signature-pad».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «contract-wizard.ts», «rental-contracts.ts».
+ * Được tham chiếu từ «contract-sign.tsx», «contract.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RenderedSegment», «buildSegments», «SignatureStrokesView», «segments», «SignaturePad», «toLogicalPoint», «handleResponderGrant».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * signature-pad.tsx · F01085 · docs/modules/M04.md.
+ */
 import { useMemo, useRef, useState } from 'react';
 import { type GestureResponderEvent, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -11,6 +20,7 @@ import {
 } from '@/services/contract-wizard';
 import type { SignaturePoint } from '@/services/rental-contracts';
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 interface RenderedSegment {
   key: string;
   left: number;
@@ -19,6 +29,13 @@ interface RenderedSegment {
   angleRad: number;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «width <= 0 || height <= 0», «dist < 0.5».
+ * Nhận «strokes: readonly (readonly SignaturePoint[])[]», «width: number», «height: number» từ bên gọi.
+ * Điểm gọi chính gồm «strokes.forEach», «segments.push».
+ * Điểm gọi trong mã gồm «SignatureStrokesView», «segments», «SignaturePad».
+ * H04778 được tham chiếu từ SignatureStrokesView, SignaturePad.
+ */
 function buildSegments(
   strokes: readonly (readonly SignaturePoint[])[],
   width: number,
@@ -56,6 +73,12 @@ function buildSegments(
   return segments;
 }
 
+/*
+ * Điểm gọi chính gồm «useState», «buildSegments», «segments.map».
+ * Nhận «{ strokes, height = 84, }: { strokes: readonly (readonly SignaturePoint[])[] height?: number }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [boxWidth, height, strokes]».
+ * Trả về cây giao diện cho React render.
+ */
 /**
  * Renders saved DRAWN signature strokes cleanly on any read-only card
  * (exact 600x200 aspect ratio matching backend RentalContractSignatureRequest).
@@ -67,7 +90,10 @@ export function SignatureStrokesView({
   strokes: readonly (readonly SignaturePoint[])[];
   height?: number;
 }) {
+  /* Trạng thái «boxWidth» được cập nhật qua «setBoxWidth». */
   const [boxWidth, setBoxWidth] = useState(0);
+  /* Tính lại «segments» khi phụ thuộc thay đổi, gồm «boxWidth», «height», «strokes». */
+  /* Điểm gọi chính gồm «buildSegments». */
   const segments = useMemo(
     () => buildSegments(strokes, boxWidth, height),
     [boxWidth, height, strokes]
@@ -76,7 +102,7 @@ export function SignatureStrokesView({
   return (
     <View
       style={[s.previewBox, { height }]}
-      onLayout={e => {
+      /* cập nhật qua setBoxWidth. E05676. */ onLayout={e => {
         const w = Math.floor(e.nativeEvent.layout.width);
         if (w > 0 && w !== boxWidth) setBoxWidth(w);
       }}
@@ -100,6 +126,13 @@ export function SignatureStrokesView({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «activeStroke.length > 1», «reachedLimit».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [activeStroke, strokes]», «useMemo [allStrokes, size.height, size.width]».
+ * Điểm gọi chính gồm «useState», «useRef», «buildSegments», «segments.map».
+ * Trả về cây giao diện cho React render.
+ */
 /**
  * Touch-optimized signature canvas mapping coordinates strictly onto the backend's
  * 600x200 integer space (max 24 strokes, 2..180 points per stroke).
@@ -115,10 +148,19 @@ export function SignaturePad({
   onChangeStrokes: (next: SignaturePoint[][]) => void;
   onDrawingChange?: (drawing: boolean) => void;
 }) {
+  /* Trạng thái «size» · kích thước được cập nhật qua «setSize». */
   const [size, setSize] = useState({ width: 0, height: 180 });
+  /* Trạng thái «activeStroke» được cập nhật qua «setActiveStroke». K04768 · Nơi đặt lại gồm handleResponderGrant, handleResponderMove, handleResponderRelease. */
   const [activeStroke, setActiveStroke] = useState<SignaturePoint[]>([]);
+  /* Giữ «activeRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const activeRef = useRef<SignaturePoint[]>([]);
 
+  /*
+   * Chuẩn hóa hoặc chuyển đổi «toLogicalPoint» trong phạm vi «signature-pad.tsx».
+   * Nhận «locationX: number», «locationY: number» từ bên gọi.
+   * Điểm gọi trong mã gồm «handleResponderGrant», «handleResponderMove».
+   * H04782 được tham chiếu từ handleResponderGrant, handleResponderMove.
+   */
   const toLogicalPoint = (locationX: number, locationY: number): SignaturePoint => {
     const w = Math.max(1, size.width);
     const h = Math.max(1, size.height);
@@ -129,6 +171,13 @@ export function SignaturePad({
 
   const canAcceptStroke = !disabled && strokes.length < SIGNATURE_MAX_STROKES;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!canAcceptStroke».
+   * Nhận «evt: GestureResponderEvent» từ bên gọi.
+   * Điểm gọi chính gồm «toLogicalPoint», «onDrawingChange».
+   * Các lời gọi cập nhật gồm «setActiveStroke».
+   * H04783 nhận thao tác từ E05681.
+   */
   const handleResponderGrant = (evt: GestureResponderEvent) => {
     if (!canAcceptStroke) return;
     const pt = toLogicalPoint(evt.nativeEvent.locationX, evt.nativeEvent.locationY);
@@ -137,6 +186,13 @@ export function SignaturePad({
     onDrawingChange?.(true);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!current.length || current.length >= SIGNATURE_MAX_POINTS_PER_STROKE», «Math.abs(last.x - pt.x) + Math.abs(last.y - pt.y) < 3».
+   * Nhận «evt: GestureResponderEvent» từ bên gọi.
+   * Điểm gọi chính gồm «toLogicalPoint».
+   * Các lời gọi cập nhật gồm «setActiveStroke».
+   * H04784 nhận thao tác từ E05682.
+   */
   const handleResponderMove = (evt: GestureResponderEvent) => {
     const current = activeRef.current;
     if (!current.length || current.length >= SIGNATURE_MAX_POINTS_PER_STROKE) return;
@@ -148,6 +204,12 @@ export function SignaturePad({
     setActiveStroke(next);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «current.length >= 2 && current.some(pt => pt.x !== current[0].x || pt.y !== current[0].y)».
+   * Điểm gọi chính gồm «onDrawingChange», «current.some», «onChangeStrokes».
+   * Các lời gọi cập nhật gồm «setActiveStroke».
+   * H04785 nhận thao tác từ E05683.
+   */
   const handleResponderRelease = () => {
     const current = activeRef.current;
     activeRef.current = [];
@@ -161,17 +223,26 @@ export function SignaturePad({
     }
   };
 
+  /*
+   * Điểm gọi chính gồm «onDrawingChange».
+   * Các lời gọi cập nhật gồm «setActiveStroke».
+   * H04786 nhận thao tác từ E05684.
+   */
   const handleResponderTerminate = () => {
     activeRef.current = [];
     setActiveStroke([]);
     onDrawingChange?.(false);
   };
 
+  /* Tính lại «allStrokes» khi phụ thuộc thay đổi, gồm «activeStroke», «strokes». */
+  /* Các điều kiện ảnh hưởng đến kết quả gồm «activeStroke.length > 1». */
   const allStrokes = useMemo(
     () => (activeStroke.length > 1 ? [...strokes, activeStroke] : strokes),
     [activeStroke, strokes]
   );
 
+  /* Tính lại «segments» khi phụ thuộc thay đổi, gồm «allStrokes», «size.height», «size.width». */
+  /* Điểm gọi chính gồm «buildSegments». */
   const segments = useMemo(
     () => buildSegments(allStrokes, size.width, size.height),
     [allStrokes, size.height, size.width]
@@ -183,7 +254,7 @@ export function SignaturePad({
     <View style={s.wrap}>
       <View
         style={[s.canvas, disabled && { opacity: 0.6 }]}
-        onLayout={e => {
+        /* cập nhật qua setSize. E05677. */ onLayout={e => {
           const w = Math.floor(e.nativeEvent.layout.width);
           const h = Math.max(150, Math.round((w * SIGNATURE_CANVAS_HEIGHT) / SIGNATURE_CANVAS_WIDTH));
           if (w > 0 && (w !== size.width || h !== size.height)) {
@@ -191,13 +262,13 @@ export function SignaturePad({
           }
         }}
         accessibilityLabel="Khung vẽ chữ ký bằng ngón tay"
-        onStartShouldSetResponder={() => canAcceptStroke}
-        onMoveShouldSetResponder={() => canAcceptStroke}
-        onResponderTerminationRequest={() => false}
-        onResponderGrant={handleResponderGrant}
-        onResponderMove={handleResponderMove}
-        onResponderRelease={handleResponderRelease}
-        onResponderTerminate={handleResponderTerminate}
+        /* onStartShouldSetResponder của View chuyển tới xử lý nội tuyến. E05678. */ onStartShouldSetResponder={() => canAcceptStroke}
+        /* onMoveShouldSetResponder của View chuyển tới xử lý nội tuyến. E05679. */ onMoveShouldSetResponder={() => canAcceptStroke}
+        /* onResponderTerminationRequest của View chuyển tới xử lý nội tuyến. E05680. */ onResponderTerminationRequest={() => false}
+        /* xét !canAcceptStroke · cập nhật qua setActiveStroke. E05681 → H04783. Tra nơi truyền E04008. */ onResponderGrant={handleResponderGrant}
+        /* xét !current.length || current.length >= SIGNATURE_MAX_POINTS_PER_STROKE · cập nhật qua setActiveStroke. E05682 → H04784. */ onResponderMove={handleResponderMove}
+        /* xét current.length >= 2 && current.some(pt => pt.x !== current[0].x || pt.y !== current[0].y) · cập nhật qua setActiveStroke. E05683 → H04785. Tra nơi truyền E04008, E04007. */ onResponderRelease={handleResponderRelease}
+        /* cập nhật qua setActiveStroke. E05684 → H04786. Tra nơi truyền E04008. */ onResponderTerminate={handleResponderTerminate}
       >
         {/* Subtle baseline guide */}
         <View style={[s.baseline, { top: Math.round(size.height * 0.74) }]} pointerEvents="none" />
@@ -239,7 +310,7 @@ export function SignaturePad({
             disabled={disabled || strokes.length === 0}
             accessibilityLabel="Hoàn tác nét ký gần nhất"
             style={[s.toolBtn, (disabled || strokes.length === 0) && { opacity: 0.42 }]}
-            onPress={() => onChangeStrokes(strokes.slice(0, -1))}
+            /* khóa khi disabled || strokes.length === 0. E05685. Tra nơi truyền E04007. */ onPress={() => onChangeStrokes(strokes.slice(0, -1))}
           >
             <Feather name="corner-up-left" size={13} color={c.forestInk} />
             <Text style={s.toolBtnText}>Hoàn tác</Text>
@@ -249,7 +320,7 @@ export function SignaturePad({
             disabled={disabled || strokes.length === 0}
             accessibilityLabel="Xóa và ký lại"
             style={[s.toolBtn, (disabled || strokes.length === 0) && { opacity: 0.42 }]}
-            onPress={() => onChangeStrokes([])}
+            /* khóa khi disabled || strokes.length === 0. E05686. Tra nơi truyền E04007. */ onPress={() => onChangeStrokes([])}
           >
             <Feather name="trash-2" size={13} color={c.error} />
             <Text style={[s.toolBtnText, { color: c.error }]}>Xóa & ký lại</Text>

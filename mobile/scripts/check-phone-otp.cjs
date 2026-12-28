@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-phone-otp.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «ok».
+ * check-phone-otp.cjs · F00939 · docs/modules/M04.md.
+ */
 // Expo web fixture only; no real SMS or DB writes.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -7,7 +13,7 @@ const base=process.env.MOBILE_OTP_TEST_URL||'http://127.0.0.1:8093';
  let user={userId:21,fullName:'Google kiểm thử',email:'google@example.test',role:'USER',status:'ACTIVE',phoneNumber:'',googleAccount:true},writes=0,checks=0;
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('https://accounts.google.com/gsi/client',r=>r.fulfill({contentType:'application/javascript',body:'window.google={accounts:{id:{initialize(){},renderButton(){}}}}'}));
- await page.route('**/api/**',r=>{const req=r.request(),p=new URL(req.url()).pathname,headers={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,PUT,OPTIONS','access-control-allow-headers':'content-type,authorization'},ok=data=>r.fulfill({headers,json:{success:true,data}});
+ await page.route('**/api/**',r=>{/* Điểm gọi chính gồm «r.fulfill». Nhận «data» từ bên gọi. */ const req=r.request(),p=new URL(req.url()).pathname,headers={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,PUT,OPTIONS','access-control-allow-headers':'content-type,authorization'},ok=data=>r.fulfill({headers,json:{success:true,data}});
   if(req.method()==='OPTIONS')return r.fulfill({status:200,headers});
   if(p==='/api/auth/login')return ok({...user,accessToken:'otp-app-fixture'});
   if(p==='/api/auth/me')return ok(user);

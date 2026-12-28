@@ -1,6 +1,21 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý hóa đơn và công nợ · điện nước.
+ * Phụ thuộc nội bộ gồm «room-billing.js».
+ * Được tham chiếu từ «RoomBillingPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «BillingUtilityProgressBar».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * BillingUtilityProgressBar.jsx · F00298 · docs/modules/M02.md.
+ */
 import { AlertTriangle, CheckCircle2, Zap } from 'lucide-react';
 import { formatBillingMonth } from '../../services/room-billing.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!completion || completion.totalRequired <= 0», «allDone», «activeFilter === 'MISSING_DATA'».
+ * Nhận «{ completion, month, activeFilter, onShowMissing, }» từ bên gọi.
+ * Điểm gọi chính gồm «formatBillingMonth».
+ * Trả về cây giao diện cho React render.
+ */
 export default function BillingUtilityProgressBar({
   completion,
   month,
@@ -55,7 +70,7 @@ export default function BillingUtilityProgressBar({
           <button
             type="button"
             className={`hb-btn hb-btn-sm ${activeFilter === 'MISSING_DATA' ? 'hb-btn-primary' : 'hb-btn-secondary'}`}
-            onClick={onShowMissing}
+            /* hiển thị phụ thuộc missingCount > 0. E01493. Tra nơi truyền E00672. */ onClick={onShowMissing}
           >
             <Zap size={13} aria-hidden="true" />
             <span>Xem phòng còn thiếu ({missingCount})</span>

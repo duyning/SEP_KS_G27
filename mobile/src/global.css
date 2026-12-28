@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Định nghĩa kiểu hiển thị cho «global».
+ * Được tham chiếu từ «theme.ts». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * global.css · F01129 · docs/modules/M04.md.
+ */
 :root {
   --font-display:
     Spline Sans, Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji,

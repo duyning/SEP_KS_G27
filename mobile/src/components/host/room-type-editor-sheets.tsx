@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý phòng · loại.
+ * Phụ thuộc nội bộ gồm «inline-error.tsx», «tokens.ts», «animated-pressable.tsx», «motion.ts», «host-room-type-editor.ts», «host-room-types.ts», «host.ts».
+ * Được tham chiếu từ «room-type-detail.tsx», «room-type.tsx», «room-type-photo-editor.tsx», «room-types-screen.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomTypeActionSheet», «RoomTypeDeleteSheet», «handleClose», «RoomTypeAmenitiesSheet», «RoomTypeAmenitiesSheetContent», «groups», «selectedSet».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * room-type-editor-sheets.tsx · F01078 · docs/modules/M05.md.
+ */
 import { useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -32,6 +41,12 @@ import {
 /* 1. Room Type Overflow Action Sheet (Menu `⋯`)                               */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!target», «inventory?.total != null», «reduced».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «join», «filter», «hostPrice».
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomTypeActionSheet({
   target,
   propertyName,
@@ -69,10 +84,10 @@ export function RoomTypeActionSheet({
     <Modal
       transparent
       animationType={reduced ? 'none' : 'fade'}
-      onRequestClose={onClose}
+      /* onRequestClose của Modal chuyển tới onClose. E05463. Tra nơi truyền E04242, E04276. */ onRequestClose={onClose}
     >
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={onClose} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E05464. Tra nơi truyền E04242, E04276. */ onPress={onClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -87,7 +102,7 @@ export function RoomTypeActionSheet({
             <AnimatedPressable
               accessibilityLabel="Đóng menu thao tác"
               style={s.closeBtn}
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E05465. Tra nơi truyền E04242, E04276. */ onPress={onClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -100,7 +115,7 @@ export function RoomTypeActionSheet({
                 accessibilityRole="button"
                 accessibilityLabel="Xem chi tiết loại phòng"
                 style={s.actionItem}
-                onPress={() => {
+                /* hiển thị phụ thuộc showViewDetail && onViewDetail. E05466. Tra nơi truyền E04242, E04276. */ onPress={() => {
                   onClose();
                   onViewDetail();
                 }}
@@ -121,7 +136,7 @@ export function RoomTypeActionSheet({
               accessibilityRole="button"
               accessibilityLabel="Quản lý phòng thuộc loại này"
               style={s.actionItem}
-              onPress={() => {
+              /* onPress của AnimatedPressable chuyển tới onClose, onManageRooms. E05467. Tra nơi truyền E04242, E04276. */ onPress={() => {
                 onClose();
                 onManageRooms();
               }}
@@ -151,7 +166,7 @@ export function RoomTypeActionSheet({
                 accessibilityState={{ disabled: !canEdit }}
                 accessibilityLabel="Chỉnh sửa loại phòng"
                 style={[s.actionItem, !canEdit && { opacity: 0.48 }]}
-                onPress={() => {
+                /* khóa khi !canEdit · hiển thị phụ thuộc showEdit && onEdit. E05468. Tra nơi truyền E04242, E04276. */ onPress={() => {
                   if (!canEdit) return;
                   onClose();
                   onEdit();
@@ -181,7 +196,7 @@ export function RoomTypeActionSheet({
               accessibilityState={{ disabled: !canDelete }}
               accessibilityLabel="Xóa loại phòng"
               style={[s.actionItemDanger, !canDelete && { opacity: 0.48 }]}
-              onPress={() => {
+              /* khóa khi !canDelete. E05469 → H04970. Tra nơi truyền E04242, E04276. */ onPress={() => {
                 if (!canDelete) return;
                 triggerHaptic('medium');
                 onClose();
@@ -212,6 +227,12 @@ export function RoomTypeActionSheet({
 /* 2. Safe Delete Room Type Bottom Sheet (Case 1 Blocked & Case 2 Confirm)     */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!target», «reduced», «evaluation.status === 'ELIGIBLE'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «evaluateRoomTypeDeletion».
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomTypeDeleteSheet({
   target,
   propertyName,
@@ -238,6 +259,11 @@ export function RoomTypeDeleteSheet({
 
   const evaluation = evaluateRoomTypeDeletion(target, inventory, { canManage });
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!busy».
+   * Điểm gọi chính gồm «onClose».
+   * H04688 nhận thao tác từ E05470, E05471, E05472.
+   */
   const handleClose = () => {
     if (!busy) onClose();
   };
@@ -246,10 +272,10 @@ export function RoomTypeDeleteSheet({
     <Modal
       transparent
       animationType={reduced ? 'none' : 'fade'}
-      onRequestClose={handleClose}
+      /* xét !busy. E05470 → H04688. Tra nơi truyền E04246, E04280. */ onRequestClose={handleClose}
     >
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={handleClose} />
+        <Pressable style={s.backdropTap} /* xét !busy. E05471 → H04688. Tra nơi truyền E04246, E04280. */ onPress={handleClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -280,7 +306,7 @@ export function RoomTypeDeleteSheet({
               disabled={busy}
               accessibilityLabel="Đóng hộp thoại xóa loại phòng"
               style={[s.closeBtn, busy && { opacity: 0.4 }]}
-              onPress={handleClose}
+              /* khóa khi busy · xét !busy. E05472 → H04688. Tra nơi truyền E04246, E04280. */ onPress={handleClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -369,7 +395,7 @@ export function RoomTypeDeleteSheet({
                 scaleTo={0.98}
                 style={s.primaryFullBtn}
                 accessibilityLabel="Xem các phòng liên quan"
-                onPress={onInspectRooms}
+                /* hiển thị phụ thuộc nhánh của evaluation.status === 'BLOCKED_ROOMS'. E05473. Tra nơi truyền E04247, E04281. */ onPress={onInspectRooms}
               >
                 <Feather name="key" size={16} color="#FFFFFF" />
                 <Text style={s.primaryBtnText}>Xem các phòng liên quan</Text>
@@ -378,7 +404,7 @@ export function RoomTypeDeleteSheet({
                 scaleTo={0.98}
                 style={s.secondaryFullBtn}
                 accessibilityLabel="Đóng"
-                onPress={handleClose}
+                /* hiển thị phụ thuộc nhánh của evaluation.status === 'BLOCKED_ROOMS' · xét !busy. E05474 → H04688. Tra nơi truyền E04246, E04280. */ onPress={handleClose}
               >
                 <Text style={s.secondaryBtnText}>Đóng</Text>
               </AnimatedPressable>
@@ -389,7 +415,7 @@ export function RoomTypeDeleteSheet({
                 scaleTo={0.98}
                 style={s.secondaryFullBtn}
                 accessibilityLabel="Đóng"
-                onPress={handleClose}
+                /* hiển thị phụ thuộc nhánh của evaluation.status === 'BLOCKED_PERMISSION' · xét !busy. E05475 → H04688. Tra nơi truyền E04246, E04280. */ onPress={handleClose}
               >
                 <Text style={s.secondaryBtnText}>Đóng</Text>
               </AnimatedPressable>
@@ -401,7 +427,7 @@ export function RoomTypeDeleteSheet({
                 disabled={busy}
                 style={[s.secondaryBtn, busy && { opacity: 0.5 }]}
                 accessibilityLabel="Hủy xóa loại phòng"
-                onPress={handleClose}
+                /* khóa khi busy · hiển thị phụ thuộc nhánh của evaluation.status === 'BLOCKED_PERMISSION' · xét !busy. E05476 → H04688. Tra nơi truyền E04246, E04280. */ onPress={handleClose}
               >
                 <Text style={s.secondaryBtnText}>Hủy</Text>
               </AnimatedPressable>
@@ -411,7 +437,7 @@ export function RoomTypeDeleteSheet({
                 style={[s.dangerBtn, busy && { opacity: 0.85 }]}
                 accessibilityLabel="Xác nhận xóa loại phòng"
                 accessibilityState={{ busy, disabled: busy }}
-                onPress={onConfirmDelete}
+                /* khóa khi busy · hiển thị phụ thuộc nhánh của evaluation.status === 'BLOCKED_PERMISSION'. E05477. Tra nơi truyền E04248, E04282. */ onPress={onConfirmDelete}
               >
                 {busy ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
@@ -434,6 +460,11 @@ export function RoomTypeDeleteSheet({
 /* 3. Grouped Amenities Multi-Select Sheet (Cancel vs Apply)                   */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomTypeAmenitiesSheet({
   visible,
   selected,
@@ -449,12 +480,19 @@ export function RoomTypeAmenitiesSheet({
   return (
     <RoomTypeAmenitiesSheetContent
       initialSelected={selected}
-      onClose={onClose}
-      onApply={onApply}
+      /* onClose của RoomTypeAmenitiesSheetContent chuyển tới onClose. E05478. Tra nơi truyền E04274. */ onClose={onClose}
+      /* onApply của RoomTypeAmenitiesSheetContent chuyển tới onApply. E05479. Tra nơi truyền E04275. */ onApply={onApply}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced», «groups.length === 0».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [search]», «useMemo [draft]».
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useState», «filterAmenityGroups», «groups.map», «group.keys.filter», «selectedSet.has».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomTypeAmenitiesSheetContent({
   initialSelected,
   onClose,
@@ -465,22 +503,35 @@ function RoomTypeAmenitiesSheetContent({
   onApply: (next: string[]) => void;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Trạng thái «draft» được cập nhật qua «setDraft». K04644 · Nơi đặt lại gồm toggleKey. */
   const [draft, setDraft] = useState<string[]>(() => [...initialSelected]);
+  /* Trạng thái «search» được cập nhật qua «setSearch». */
   const [search, setSearch] = useState('');
 
   const totalCatalogCount = Object.keys(ROOM_AMENITY_LABELS).length;
+  /* Tính lại «groups» khi phụ thuộc thay đổi, gồm «search». */
+  /* Điểm gọi chính gồm «filterAmenityGroups». */
   const groups = useMemo(() => filterAmenityGroups(search), [search]);
+  /* Tính lại «selectedSet» khi phụ thuộc thay đổi, gồm «draft». */
+  /* Đọc hoặc tra cứu «selectedSet» trong phạm vi phòng · loại. */
   const selectedSet = useMemo(() => new Set(draft), [draft]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «prev.includes(key)».
+   * Nhận «key: string» từ bên gọi.
+   * Điểm gọi chính gồm «triggerHaptic», «prev.includes», «prev.filter».
+   * Các lời gọi cập nhật gồm «setDraft».
+   * H04693 nhận thao tác từ E05486.
+   */
   const toggleKey = (key: string) => {
     triggerHaptic('selection');
     setDraft(prev => (prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]));
   };
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E05480. */ onRequestClose={onClose}>
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={onClose} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E05481. */ onPress={onClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={[s.sheet, { maxHeight: '88%' }]}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -493,7 +544,7 @@ function RoomTypeAmenitiesSheetContent({
             <AnimatedPressable
               accessibilityLabel="Đóng danh sách tiện nghi"
               style={s.closeBtn}
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E05482. */ onPress={onClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -505,7 +556,7 @@ function RoomTypeAmenitiesSheetContent({
               <Feather name="search" size={16} color={c.textSecondary} />
               <TextInput
                 value={search}
-                onChangeText={setSearch}
+                /* «Tìm tiện nghi (VD: điều hòa, wifi…)» · cập nhật qua setSearch. E05483. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setSearch}
                 placeholder="Tìm tiện nghi (VD: điều hòa, wifi…)"
                 placeholderTextColor={c.placeholder}
                 accessibilityLabel="Tìm tiện nghi"
@@ -515,7 +566,7 @@ function RoomTypeAmenitiesSheetContent({
                 <AnimatedPressable
                   accessibilityLabel="Xóa từ khóa tìm tiện nghi"
                   style={s.searchClearBtn}
-                  onPress={() => setSearch('')}
+                  /* hiển thị phụ thuộc search.length > 0 · cập nhật qua setSearch. E05484. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSearch('')}
                 >
                   <Feather name="x" size={14} color={c.textSecondary} />
                 </AnimatedPressable>
@@ -526,7 +577,7 @@ function RoomTypeAmenitiesSheetContent({
                 scaleTo={0.97}
                 accessibilityLabel="Bỏ chọn tất cả tiện nghi"
                 style={s.clearAllChip}
-                onPress={() => setDraft([])}
+                /* hiển thị phụ thuộc draft.length > 0 · cập nhật qua setDraft. E05485. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraft([])}
               >
                 <Text style={s.clearAllText}>Bỏ chọn</Text>
               </AnimatedPressable>
@@ -567,7 +618,7 @@ function RoomTypeAmenitiesSheetContent({
                             accessibilityState={{ checked }}
                             accessibilityLabel={label}
                             style={[s.checkRow, checked && s.checkRowActive]}
-                            onPress={() => toggleKey(key)}
+                            /* hiển thị phụ thuộc nhánh của groups.length === 0 · xét prev.includes(key) · cập nhật qua setDraft. E05486 → H04693. */ onPress={() => toggleKey(key)}
                           >
                             <View style={[s.checkBox, checked && s.checkBoxActive]}>
                               {checked && <Feather name="check" size={13} color="#FFFFFF" />}
@@ -596,7 +647,7 @@ function RoomTypeAmenitiesSheetContent({
               scaleTo={0.98}
               style={s.secondaryBtn}
               accessibilityLabel="Hủy thay đổi tiện nghi"
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E05487. */ onPress={onClose}
             >
               <Text style={s.secondaryBtnText}>Hủy</Text>
             </AnimatedPressable>
@@ -604,7 +655,7 @@ function RoomTypeAmenitiesSheetContent({
               scaleTo={0.98}
               style={s.primaryBtn}
               accessibilityLabel={`Áp dụng ${draft.length} tiện nghi`}
-              onPress={() => {
+              /* onPress của AnimatedPressable chuyển tới onApply, onClose. E05488. */ onPress={() => {
                 onApply(draft);
                 onClose();
               }}
@@ -623,6 +674,7 @@ function RoomTypeAmenitiesSheetContent({
 /* 4. Editor Fullscreen Lightbox Modal (Server + Local Photos)                 */
 /* -------------------------------------------------------------------------- */
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export interface EditorPreviewPhotoItem {
   key: string;
   uri: string;
@@ -633,6 +685,12 @@ export interface EditorPreviewPhotoItem {
   canMakeCover: boolean;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «items.length === 0», «reduced», «activeItem.isNew».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useRef», «useState».
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomTypePhotoFullscreenModal({
   items,
   initialIndex,
@@ -653,16 +711,26 @@ export function RoomTypePhotoFullscreenModal({
   onRemove: (item: EditorPreviewPhotoItem) => void;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Giữ «listRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const listRef = useRef<FlatList<EditorPreviewPhotoItem>>(null);
+  /* Giữ «target» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const target = useRef<number | null>(null);
   const safeInit = Math.min(Math.max(initialIndex, 0), Math.max(0, items.length - 1));
+  /* Trạng thái «index» được cập nhật qua «setIndex». K04651 · Nơi đặt lại gồm move. */
   const [index, setIndex] = useState(safeInit);
+  /* Trạng thái «viewport» được cập nhật qua «setViewport». */
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
 
   if (items.length === 0) return null;
   const clampedIndex = Math.min(index, items.length - 1);
   const activeItem = items[clampedIndex];
 
+  /*
+   * Điểm gọi chính gồm «listRef.current.scrollToOffset».
+   * Nhận «next: number» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setIndex».
+   * H04695 nhận thao tác từ E05494, E05495.
+   */
   const move = (next: number) => {
     const clamped = Math.min(items.length - 1, Math.max(0, next));
     target.current = clamped;
@@ -674,7 +742,7 @@ export function RoomTypePhotoFullscreenModal({
   };
 
   return (
-    <Modal animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E05489. Tra nơi truyền E05523. */ onRequestClose={onClose}>
       <SafeAreaView style={s.viewerScreen}>
         <View style={s.viewerHeader}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -695,7 +763,7 @@ export function RoomTypePhotoFullscreenModal({
           <AnimatedPressable
             accessibilityLabel="Đóng xem ảnh"
             style={s.closeBtn}
-            onPress={onClose}
+            /* onPress của AnimatedPressable chuyển tới onClose. E05490. Tra nơi truyền E05523. */ onPress={onClose}
           >
             <Feather name="x" size={22} color={c.forestInk} />
           </AnimatedPressable>
@@ -703,7 +771,7 @@ export function RoomTypePhotoFullscreenModal({
 
         <View
           style={{ flex: 1 }}
-          onLayout={e => {
+          /* cập nhật qua setViewport. E05491. Setter cục bộ, xem effect khi giá trị đổi. */ onLayout={e => {
             const { width, height } = e.nativeEvent.layout;
             setViewport({ width, height });
           }}
@@ -723,10 +791,10 @@ export function RoomTypePhotoFullscreenModal({
                 offset: viewport.width * i,
                 index: i,
               })}
-              onScrollBeginDrag={() => {
+              /* hiển thị phụ thuộc viewport.width > 0 && viewport.height > 0. E05492. */ onScrollBeginDrag={() => {
                 target.current = null;
               }}
-              onScroll={e => {
+              /* hiển thị phụ thuộc viewport.width > 0 && viewport.height > 0 · cập nhật qua setIndex. E05493. */ onScroll={e => {
                 const offset = e.nativeEvent.contentOffset.x / viewport.width;
                 if (target.current != null) {
                   if (Math.abs(offset - target.current) < 0.02) {
@@ -762,7 +830,7 @@ export function RoomTypePhotoFullscreenModal({
               accessibilityLabel="Ảnh trước"
               disabled={clampedIndex === 0}
               style={[s.viewerNavBtn, clampedIndex === 0 && { opacity: 0.35 }]}
-              onPress={() => move(clampedIndex - 1)}
+              /* khóa khi clampedIndex === 0 · hiển thị phụ thuộc items.length > 1 · cập nhật qua setIndex. E05494 → H04695. */ onPress={() => move(clampedIndex - 1)}
             >
               <Feather name="chevron-left" size={20} color={c.primary} />
             </AnimatedPressable>
@@ -773,7 +841,7 @@ export function RoomTypePhotoFullscreenModal({
               accessibilityLabel="Ảnh tiếp theo"
               disabled={clampedIndex === items.length - 1}
               style={[s.viewerNavBtn, clampedIndex === items.length - 1 && { opacity: 0.35 }]}
-              onPress={() => move(clampedIndex + 1)}
+              /* khóa khi clampedIndex === items.length - 1 · hiển thị phụ thuộc items.length > 1 · cập nhật qua setIndex. E05495 → H04695. */ onPress={() => move(clampedIndex + 1)}
             >
               <Feather name="chevron-right" size={20} color={c.primary} />
             </AnimatedPressable>
@@ -787,7 +855,7 @@ export function RoomTypePhotoFullscreenModal({
               scaleTo={0.97}
               disabled={disabled}
               style={s.viewerActionBtn}
-              onPress={() => {
+              /* khóa khi disabled · hiển thị phụ thuộc activeItem.canMakeCover · cập nhật qua setIndex. E05496. Tra nơi truyền E05524, E04268. */ onPress={() => {
                 onMakeCover(activeItem);
                 setIndex(0);
               }}
@@ -800,7 +868,7 @@ export function RoomTypePhotoFullscreenModal({
             scaleTo={0.97}
             disabled={disabled}
             style={s.viewerActionBtn}
-            onPress={() => {
+            /* khóa khi disabled. E05497. Tra nơi truyền E05523, E05525. */ onPress={() => {
               onClose();
               onReplace(activeItem);
             }}
@@ -812,7 +880,7 @@ export function RoomTypePhotoFullscreenModal({
             scaleTo={0.97}
             disabled={disabled}
             style={[s.viewerActionBtn, s.viewerActionDanger]}
-            onPress={() => {
+            /* khóa khi disabled · cập nhật qua setIndex. E05498. Tra nơi truyền E05526, E04268. */ onPress={() => {
               onRemove(activeItem);
               if (items.length <= 1) onClose();
               else if (clampedIndex >= items.length - 1) setIndex(Math.max(0, clampedIndex - 1));

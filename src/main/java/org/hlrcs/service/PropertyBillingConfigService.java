@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho nhà trọ · hóa đơn và công nợ · dịch vụ.
+ * Phụ thuộc nội bộ gồm «PropertyBillingConfig.java», «Service.java», «AppException.java», «BadRequestException.java», «ResourceNotFoundException.java», «BankAccountRepository.java», «BankReconciliationTransactionRepository.java».
+ * Được tham chiếu từ «BankWebhookController.java», «HostBillingSettingsController.java», «RoomBillingService.java», «RoomDepositService.java», «TenantBillingService.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PropertyBillingConfigService», «ConfigSummary», «PaymentQrView», «SettingsView», «SaveRequest», «SaveResponse», «TransactionView».
+ * PropertyBillingConfigService.java · F01807 · docs/modules/M02.md. Bảng liên quan gồm property_billing_configs, bank_reconciliation_transactions, sepay_connections, bank_accounts.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -26,6 +34,7 @@ import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/* Cung cấp «PropertyBillingConfigService» trong phạm vi nhà trọ · hóa đơn và công nợ · dịch vụ. */
 @Service
 @RequiredArgsConstructor
 public class PropertyBillingConfigService {
@@ -57,6 +66,7 @@ public class PropertyBillingConfigService {
     @Value("${app.backend-public-url:}")
     private String backendPublicUrl;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ConfigSummary». */
     public record ConfigSummary(boolean bankConfigured, String bankCode, String bankBin, String bankName,
                                 String accountNumber, String accountHolder, String transferPrefix,
                                 boolean requireQrBeforeSend, ReconciliationMode reconciliationMode,
@@ -64,11 +74,17 @@ public class PropertyBillingConfigService {
                                 boolean hasWebhookSecret, String webhookSecretHint, String webhookUrl,
                                 Instant lastWebhookAt, String lastWebhookError, long unmatchedCount) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý thanh toán · mã QR. */
     public record PaymentQrView(boolean bankConfigured, boolean paid, String qrDataUrl, String qrPayload,
                                 String bankCode, String bankName, String accountNumber, String accountHolder,
                                 String amount, String transferContent,
                                 ReconciliationMode reconciliationMode, ReconciliationStatus reconciliationStatus,
                                 String setupMethod, String qrImageUrl, String warningMessage) {
+        /*
+         * Khởi tạo «PaymentQrView» và nhận cấu hình hoặc phụ thuộc qua tham số.
+         * Đầu vào gồm «bankConfigured» (boolean), «paid» (boolean), «qrDataUrl» (String), «qrPayload» (String), «bankCode» (String), «bankName» (String), «accountNumber» (String), «accountHolder» (String), «amount» · số tiền (String), «transferContent» (String), «reconciliationMode» (ReconciliationMode), «reconciliationStatus» (ReconciliationStatus).
+         * Thao tác chính đi qua «this».
+         */
         public PaymentQrView(boolean bankConfigured, boolean paid, String qrDataUrl, String qrPayload,
                              String bankCode, String bankName, String accountNumber, String accountHolder,
                              String amount, String transferContent,
@@ -78,28 +94,41 @@ public class PropertyBillingConfigService {
         }
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý cấu hình. */
     public record SettingsView(Integer propertyId, String propertyName, ConfigSummary config,
                                String sampleQrDataUrl, List<VietQrService.BankOption> banks,
                                List<TransactionView> recentTransactions) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «SaveRequest». */
     public record SaveRequest(Integer propertyId, String bankCode, String accountNumber, String accountHolder,
                               String transferPrefix, Boolean requireQrBeforeSend,
                               ReconciliationMode reconciliationMode, String reconciliationProvider,
                               String webhookSecret, Boolean generateNewSecret) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «SaveResponse». */
     public record SaveResponse(SettingsView settings, String generatedWebhookSecret) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «TransactionView». */
     public record TransactionView(Long id, Long billId, String externalTxId, String provider, String accountNumber,
                                   String amount, String appliedAmount, String overpaymentAmount,
                                   String transferContent, String matchedPaymentCode, String status,
                                   LocalDate transactionDate, Instant receivedAt) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý webhook. */
     public record WebhookPayload(String externalTxId, String provider, String accountNumber,
                                  BigDecimal amount, String transferContent, LocalDate transactionDate) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý webhook. */
     public record WebhookResult(boolean duplicate, String status, Long transactionId, Long billId,
                                 String appliedAmount, String overpaymentAmount, String message) {}
 
+    /*
+     * Thao tác chính đi qua «bill.getPaymentCode», «config.effectiveTransferPrefix», «paymentCodeGenerator.generateUniqueCode», «bill.setPaymentCode».
+     * Đầu vào gồm «bill» (RoomBill), «config» (PropertyBillingConfig).
+     * Trả về «String» với các giá trị trực tiếp như «code».
+     * Điểm dừng trong thân hàm gồm «(bill.getPaymentCode() != null && !bill.getPaymentCode().isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyBillingConfigService.buildPaymentQrForBill», «RoomBillingService.issue».
+     */
     public String ensurePaymentCode(RoomBill bill, PropertyBillingConfig config) {
         if (bill.getPaymentCode() != null && !bill.getPaymentCode().isBlank()) {
             return bill.getPaymentCode();
@@ -110,6 +139,12 @@ public class PropertyBillingConfigService {
         return code;
     }
 
+    /*
+     * Thao tác chính đi qua «paymentCode.isBlank», «bill.effectiveInvoiceType».
+     * Đầu vào gồm «bill» (RoomBill), «paymentCode» (String).
+     * Trả về «String» với các giá trị trực tiếp như «paymentCode».
+     * Điểm dừng trong thân hàm gồm «(paymentCode == null || paymentCode.isBlank()) → trả về sớm», «(bill == null) → trả về sớm».
+     */
     /**
      * Generates distinct ASCII VietQR-safe transfer content per invoice type while preserving
      * the unique paymentCode token.
@@ -124,6 +159,14 @@ public class PropertyBillingConfigService {
         };
     }
 
+    /*
+     * Thao tác chính đi qua «configs.findByPropertyIdAndOwnerId», «transactions.countByPropertyIdAndOwnerIdAndStatus», «accountResolver.resolveForProperty», «resolved.isValid», «cfg.isBankConfigured».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «ownerId» · chủ sở hữu (Integer).
+     * Trả về «ConfigSummary».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «PropertyBillingConfigService.getSettings», «RoomBillingService.ledger».
+     * H08317 · property_billing_configs, bank_reconciliation_transactions.
+     */
     @Transactional(readOnly = true)
     public ConfigSummary summaryForProperty(Integer propertyId, Integer ownerId) {
         var cfg = configs.findByPropertyIdAndOwnerId(propertyId, ownerId).orElse(null);
@@ -155,6 +198,13 @@ public class PropertyBillingConfigService {
         return sepaySummary(ownerId, resolved, toSummary(propertyId, cfg, unmatched));
     }
 
+    /*
+     * Thao tác chính đi qua «sepayConnections.findById», «bankAccounts.findByLandlordIdAndSepayAccountIdIsNotNull», «resolved.isValid», «SepayLinkService.matchesAny», «resolved.bankBin».
+     * Đầu vào gồm «owner» (Integer), «resolved» (PaymentAccountResolver.ResolvedAccount), «base» (ConfigSummary).
+     * Trả về «ConfigSummary» với các giá trị trực tiếp như «base».
+     * Điểm gọi trong mã gồm «PropertyBillingConfigService.summaryForProperty».
+     * H08318 · sepay_connections, bank_accounts.
+     */
     private ConfigSummary sepaySummary(Integer owner, PaymentAccountResolver.ResolvedAccount resolved, ConfigSummary base) {
         var c=sepayConnections.findById(owner).orElse(null);
         var linkedBanks=bankAccounts.findByLandlordIdAndSepayAccountIdIsNotNull(owner);
@@ -166,6 +216,14 @@ public class PropertyBillingConfigService {
             c.getWebhookKeyCipher()!=null,null,null,c.getLastWebhookAt(),c.getSyncError(),base.unmatchedCount());
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «ownedProperty», «configs.findByPropertyIdAndOwnerId», «transactions.countByPropertyIdAndOwnerIdAndStatus», «summaryForProperty».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer).
+     * Trả về «SettingsView».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «HostBillingSettingsController.get», «PropertyBillingConfigService.saveSettings».
+     * H08319 · property_billing_configs, bank_reconciliation_transactions.
+     */
     @Transactional(readOnly = true)
     public SettingsView getSettings(Integer propertyId) {
         Integer ownerId = auth.getCurrentUser().getUserId();
@@ -184,6 +242,16 @@ public class PropertyBillingConfigService {
         return new SettingsView(propertyId, property.getName(), summary, sampleQr, VietQrService.SUPPORTED_BANKS, txList);
     }
 
+    /*
+     * Thao tác chính đi qua «req.propertyId», «auth.getCurrentUser», «ownedProperty», «configs.findByPropertyIdAndOwnerId», «created.setPropertyId».
+     * Đầu vào gồm «req» (SaveRequest).
+     * Trả về «SaveResponse» với các giá trị trực tiếp như «created».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(req == null || req.propertyId() == null) → dừng bằng ngoại lệ», «(!accountNumber.matches(…)) → dừng bằng ngoại lệ», «(accountHolder.length() < 2 || accountHolder.length() > 150) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostBillingSettingsController.save».
+     * H08320 · property_billing_configs.
+     */
     @Transactional
     public SaveResponse saveSettings(SaveRequest req) {
         if (req == null || req.propertyId() == null) {
@@ -273,6 +341,15 @@ public class PropertyBillingConfigService {
         return new SaveResponse(getSettings(req.propertyId()), generatedSecret);
     }
 
+    /*
+     * Thao tác chính đi qua «configs.findByPropertyId», «bill.getPropertyId», «bill.getTotalAmount», «bill.getPaidAmount», «outstanding.signum».
+     * Đầu vào gồm «bill» (RoomBill).
+     * Trả về «PaymentQrView».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(paid) → trả về sớm», «(!resolved.isValid()) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomBillingService.detail», «TenantBillingService.buildDetail».
+     * H08321 · property_billing_configs, room_bills, invoice_payment_snapshots.
+     */
     @Transactional
     public PaymentQrView buildPaymentQrForBill(RoomBill bill) {
         var cfg = configs.findByPropertyId(bill.getPropertyId()).orElse(null);
@@ -409,6 +486,15 @@ public class PropertyBillingConfigService {
                 resolvedMethod, resolved.qrImageUrl(), null);
     }
 
+    /*
+     * Thao tác chính đi qua «configs.findByPropertyId», «cfg.getReconciliationMode», «cfg.getWebhookSecretHash», «cfg.setReconciliationStatus», «cfg.setLastWebhookError».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «secretHeader» (String), «payload» (WebhookPayload).
+     * Trả về «WebhookResult».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(existingTx != null) → trả về sớm», «(!expectedAcc.equalsIgnoreCase(receivedAcc)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «BankWebhookController.receive».
+     */
     /**
      * Full 10-step bank reconciliation webhook processor.
      * Authenticated strictly via X-Webhook-Secret verified against stored SHA-256 hash.
@@ -444,6 +530,7 @@ public class PropertyBillingConfigService {
 
         String externalTxId = payload.externalTxId().trim();
         var existingTx = transactions.findByPropertyIdAndExternalTxId(propertyId, externalTxId).orElse(null);
+        /* Nhà cung cấp có thể gửi lại sự kiện. Trả kết quả giao dịch đã có trước khi tạo bản ghi hoặc cộng tiền lần nữa. */
         if (existingTx != null) {
             return new WebhookResult(true, existingTx.getStatus().name(), existingTx.getId(), existingTx.getBillId(),
                     existingTx.getAppliedAmount().toPlainString(), existingTx.getOverpaymentAmount().toPlainString(),
@@ -480,6 +567,7 @@ public class PropertyBillingConfigService {
         cfg.setUpdatedAt(now);
         configs.saveAndFlush(cfg);
 
+        /* Giữ giao dịch chưa khớp để đối soát sau. Không cộng vào phiếu chưa phát hành. */
         if (matchedBill == null || matchedBill.getIssuedAt() == null) {
             tx.setStatus(Status.UNMATCHED);
             tx.setAppliedAmount(BigDecimal.ZERO);
@@ -493,6 +581,16 @@ public class PropertyBillingConfigService {
         return applyTransactionToBill(tx, matchedBill, cfg.getOwnerId());
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «transactions.findByIdAndOwnerId», «tx.getStatus», «tx.getProvider», «sepayTransactions.findById».
+     * Đầu vào gồm «txId» (Long), «billId» (Long).
+     * Trả về «WebhookResult».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(tx.getStatus() != Status.UNMATCHED) → dừng bằng ngoại lệ», «(bill.getIssuedAt() == null) → dừng bằng ngoại lệ», «(!Objects.equals(bill.getPropertyId(), tx.getPropertyId())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostBillingSettingsController.assignTransaction».
+     * H08323 · bank_reconciliation_transactions, room_bills.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public WebhookResult assignUnmatchedTransaction(Long txId, Long billId) {
         Integer ownerId = auth.getCurrentUser().getUserId();
@@ -515,6 +613,14 @@ public class PropertyBillingConfigService {
         return applyTransactionToBill(tx, bill, ownerId);
     }
 
+    /*
+     * Thao tác chính đi qua «PAYMENT_CODE_TOKEN.matcher», «matcher.find», «bills.findByOwnerIdAndPaymentCodeIgnoreCase», «matcher.group», «found.put».
+     * Đầu vào gồm «owner» (int), «reference» (String), «account» (String), «amount» · số tiền (BigDecimal), «memo» (String), «paidOn» (LocalDate), «stableReference» (boolean).
+     * Trả về «boolean» với các giá trị trực tiếp như «false», «true».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(found.isEmpty()) → trả về sớm», «(sepayTransactions.existsById(reference)) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomDepositService.recordTransfer».
+     */
     /** Called only after the existing SePay webhook/API authentication and owner/connection locks. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public boolean processSepayTransfer(int owner, String reference, String account, BigDecimal amount, String memo, LocalDate paidOn, boolean stableReference) {
@@ -522,7 +628,9 @@ public class PropertyBillingConfigService {
         var matcher=PAYMENT_CODE_TOKEN.matcher(Objects.toString(memo, ""));
         while(matcher.find()) bills.findByOwnerIdAndPaymentCodeIgnoreCase(owner,matcher.group(1))
             .ifPresent(bill->found.put(bill.getId(),bill));
+        /* Không tìm thấy mã hóa đơn của chủ thì trả false để nhánh tiền cọc có thể nhận giao dịch. */
         if(found.isEmpty())return false;
+        /* Trả true cho tham chiếu đã nhận để cả hai nhánh cùng dừng, tránh cộng thêm vào công nợ. */
         if(sepayTransactions.existsById(reference))return true;
         var bill=found.values().iterator().next();
         var log=new DepositTransactionLog();log.setReference(reference);log.setOwnerId(owner);log.setAmount(amount);
@@ -549,6 +657,7 @@ public class PropertyBillingConfigService {
                 null,"/host/billing?propertyId="+bill.getPropertyId()+"&billId="+bill.getId(),bill.getId().intValue(),null,null);
             events.publishEvent(new ViewingUpdates.Changed(owner,"invoice.updated",bill.getId()));return true;
         }
+        /* Đến đây các điều kiện tự động đã đạt. Ghi nhận kết quả áp dụng thực tế vào nhật ký và thông báo cho chủ. */
         var outcome=applyTransactionToBill(tx,bill,owner);
         log.setOutcome("INVOICE_"+outcome.status());
         audit.record(owner,null,"SEPAY_RECONCILED","INVOICE",String.valueOf(bill.getId()),"SePay "+reference+" · "+outcome.appliedAmount()+" VND");
@@ -558,6 +667,15 @@ public class PropertyBillingConfigService {
         return true;
     }
 
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate», «bills.lockForReconciliation», «bill.getId», «entityManager.refresh», «bill.isCancelled».
+     * Đầu vào gồm «tx» (BankReconciliationTransaction), «bill» (RoomBill), «ownerId» · chủ sở hữu (Integer).
+     * Trả về «WebhookResult».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(bill.isCancelled() || bill.getIssuedAt() == null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «PropertyBillingConfigService.processWebhook», «PropertyBillingConfigService.assignUnmatchedTransaction», «PropertyBillingConfigService.processSepayTransfer».
+     * H08325 · users, room_bills, bank_reconciliation_transactions.
+     */
     private WebhookResult applyTransactionToBill(BankReconciliationTransaction tx, RoomBill bill, Integer ownerId) {
         users.findForRegistrationUpdate(ownerId).orElseThrow();
         bill=bills.lockForReconciliation(bill.getId(),ownerId).orElseThrow();
@@ -575,9 +693,11 @@ public class PropertyBillingConfigService {
         tx.setStatus(overpayment.signum() > 0 ? Status.OVERPAID : Status.MATCHED);
         tx = transactions.saveAndFlush(tx);
 
+        /* Chỉ phần tiền thực sự bù công nợ mới sinh khoản thanh toán. Phần vượt được theo dõi riêng. */
         if (applied.signum() > 0) {
             String reqKey = UUID.nameUUIDFromBytes(("webhook-" + tx.getPropertyId() + "-" + tx.getExternalTxId())
                     .getBytes(StandardCharsets.UTF_8)).toString();
+            /* Dùng cặp hóa đơn và khóa yêu cầu để nhận biết lần ghi nhận lặp trước khi cập nhật paidAmount. */
             if (payments.findByBillIdAndRequestKey(bill.getId(), reqKey).isEmpty()) {
                 var payment = new RoomBillPayment();
                 payment.setBillId(bill.getId());
@@ -619,6 +739,14 @@ public class PropertyBillingConfigService {
                         : "Đã đối soát giao dịch và cập nhật công nợ hóa đơn.");
     }
 
+    /*
+     * Thao tác chính đi qua «transferContent.isBlank», «VietQrService.sanitizeTransferContent», «PAYMENT_CODE_TOKEN.matcher», «matcher.find», «matcher.group».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «transferContent» (String).
+     * Trả về «RoomBill» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(transferContent == null || transferContent.isBlank()) → trả về sớm», «(found.isPresent()) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyBillingConfigService.processWebhook».
+     * H08326 · room_bills.
+     */
     private RoomBill findMatchingBill(Integer propertyId, String transferContent) {
         if (transferContent == null || transferContent.isBlank()) return null;
         String clean = VietQrService.sanitizeTransferContent(transferContent).toUpperCase(Locale.ROOT);
@@ -631,12 +759,26 @@ public class PropertyBillingConfigService {
         return null;
     }
 
+    /*
+     * Thao tác chính đi qua «properties.findById», «p.getOwner».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «ownerId» · chủ sở hữu (Integer).
+     * Trả về «Property».
+     * Điểm gọi trong mã gồm «PropertyBillingConfigService.getSettings», «PropertyBillingConfigService.saveSettings».
+     * H08327 · properties.
+     */
     private Property ownedProperty(Integer propertyId, Integer ownerId) {
         return properties.findById(propertyId)
                 .filter(p -> p.getOwner().getUserId().equals(ownerId))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhà trọ của bạn."));
     }
 
+    /*
+     * Thao tác chính đi qua «backendPublicUrl.isBlank», «backendPublicUrl.trim», «cfg.isBankConfigured», «cfg.getBankCode», «cfg.getBankBin».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «cfg» (PropertyBillingConfig), «unmatchedCount» (long).
+     * Trả về «ConfigSummary».
+     * Điểm dừng trong thân hàm gồm «(cfg == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyBillingConfigService.summaryForProperty».
+     */
     private ConfigSummary toSummary(Integer propertyId, PropertyBillingConfig cfg, long unmatchedCount) {
         String base = backendPublicUrl == null || backendPublicUrl.isBlank() ? "" : backendPublicUrl.trim().replaceFirst("/+$", "");
         String webhookUrl = base + "/api/webhooks/bank-reconciliation/" + propertyId;
@@ -655,6 +797,11 @@ public class PropertyBillingConfigService {
                 unmatchedCount);
     }
 
+    /*
+     * Thao tác chính đi qua «tx.getId», «tx.getBillId», «tx.getExternalTxId», «tx.getProvider», «tx.getAccountNumber».
+     * Đầu vào gồm «tx» (BankReconciliationTransaction).
+     * Trả về «TransactionView».
+     */
     private TransactionView toTxView(BankReconciliationTransaction tx) {
         return new TransactionView(
                 tx.getId(), tx.getBillId(), tx.getExternalTxId(), tx.getProvider(), tx.getAccountNumber(),
@@ -663,17 +810,36 @@ public class PropertyBillingConfigService {
                 tx.getTransactionDate(), tx.getReceivedAt());
     }
 
+    /*
+     * Thao tác chính đi qua «RANDOM.nextBytes», «Base64.getUrlEncoder».
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «PropertyBillingConfigService.saveSettings».
+     */
     private static String generateSecret() {
         byte[] bytes = new byte[24];
         RANDOM.nextBytes(bytes);
         return "nh_whsec_" + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
+    /*
+     * Thao tác chính đi qua «raw.length», «raw.substring».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(raw == null || raw.length() <= 8) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyBillingConfigService.saveSettings».
+     */
     private static String maskSecret(String raw) {
         if (raw == null || raw.length() <= 8) return "••••••••";
         return raw.substring(0, 6) + "••••" + raw.substring(raw.length() - 4);
     }
 
+    /*
+     * Thao tác chính đi qua «MessageDigest.getInstance», «md.digest», «value.getBytes», «sb.append», «sb.toString».
+     * Đầu vào gồm «value» (String).
+     * Trả về «String».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm gọi trong mã gồm «PropertyBillingConfigService.saveSettings», «PropertyBillingConfigService.processWebhook».
+     */
     static String sha256Hex(String value) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");

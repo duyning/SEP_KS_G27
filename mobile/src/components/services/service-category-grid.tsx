@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp các thao tác dịch vụ cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «motion.ts», «services-marketplace.ts».
+ * Được tham chiếu từ «services.tsx», «[serviceId].tsx», «register.tsx», «service-card.tsx», «service-registration-sheets.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «CategoryVisual», «getCategoryVisual», «ServiceCategoryGridProps», «ServiceCategoryGrid».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * service-category-grid.tsx · F01105 · docs/modules/M04.md.
+ */
 import { StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { authColors as c } from '@/components/auth/tokens';
@@ -15,12 +24,19 @@ const SVC_MINT = '#E4F2E9';
 const SVC_INK = '#173B33';
 const SVC_BORDER = '#DFE7E0';
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 export interface CategoryVisual {
   icon: 'grid' | 'truck' | 'droplet' | 'wind' | 'tool' | 'more-horizontal';
   iconColor: string;
   pastelBg: string;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «kind».
+ * Nhận «kind: ServiceCategoryKind» từ bên gọi.
+ * Điểm gọi trong mã gồm «ServiceCategoryGrid».
+ * H04899 được tham chiếu từ ServiceDetailScreen, ServiceRegistrationScreen.
+ */
 export function getCategoryVisual(kind: ServiceCategoryKind): CategoryVisual {
   switch (kind) {
     case 'all':
@@ -38,12 +54,18 @@ export function getCategoryVisual(kind: ServiceCategoryKind): CategoryVisual {
   }
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ. */
 export interface ServiceCategoryGridProps {
   categories: readonly ServiceCategory[];
   selectedId: number | 'all';
   onSelect: (categoryId: number | 'all') => void;
 }
 
+/*
+ * Điểm gọi chính gồm «categories.map», «shortCategoryLabel», «serviceCategoryKind», «cards.map», «getCategoryVisual», «String».
+ * Nhận «{ categories, selectedId, onSelect, }: ServiceCategoryGridProps» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function ServiceCategoryGrid({
   categories,
   selectedId,
@@ -73,7 +95,7 @@ export function ServiceCategoryGrid({
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               accessibilityLabel={`Danh mục ${card.label}`}
-              onPress={() => {
+              /* onPress của AnimatedPressable chuyển tới triggerHaptic, onSelect. E05859 → H04970. Tra nơi truyền E03736. */ onPress={() => {
                 void triggerHaptic('selection');
                 onSelect(active && card.id !== 'all' ? 'all' : card.id);
               }}

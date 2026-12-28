@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý nhà trọ.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «motion.ts», «host-context.tsx», «accommodations.ts», «host-property.ts», «host.ts».
+ * Được tham chiếu từ «home.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «FeatherName», «StatusMeta», «getStatusMeta», «foldSearch», «MyPropertiesScreen», «statusChips», «filteredRecords».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * my-properties-screen.tsx · F01056 · docs/modules/M04.md.
+ */
 import { useCallback, useMemo, useState, type ComponentProps } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { FlatList, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -13,8 +22,10 @@ import { getApiBase } from '@/services/accommodations';
 import { vacancyOverview, type HostProperty } from '@/services/host';
 import { propertyAddress } from '@/services/host-property';
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 type FeatherName = ComponentProps<typeof Feather>['name'];
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 interface StatusMeta {
   label: string;
   icon: FeatherName;
@@ -68,6 +79,12 @@ const STATUS_META: Record<string, StatusMeta> = {
   },
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «record.reverificationRequired».
+ * Nhận «record: HostProperty» từ bên gọi.
+ * Điểm gọi trong mã gồm «PropertyItemCard».
+ * H04535 được tham chiếu từ PropertyItemCard.
+ */
 function getStatusMeta(record: HostProperty): StatusMeta {
   if (record.reverificationRequired) {
     return {
@@ -89,6 +106,12 @@ function getStatusMeta(record: HostProperty): StatusMeta {
   );
 }
 
+/*
+ * Điểm gọi chính gồm «replace», «toLowerCase», «value.normalize».
+ * Nhận «value: string» từ bên gọi.
+ * Điểm gọi trong mã gồm «MyPropertiesScreen», «filteredRecords».
+ * H04536 được tham chiếu từ MyPropertiesScreen.
+ */
 const foldSearch = (value: string) =>
   value
     .normalize('NFD')
@@ -96,10 +119,18 @@ const foldSearch = (value: string) =>
     .toLowerCase()
     .replace(/đ/g, 'd');
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!records?.length», «count > 0 || selectedStatus === key», «!records».
+ * Hook và phụ thuộc trực tiếp gồm «useFocusEffect», «useCallback [host.store]», «useMemo [records, selectedStatus]».
+ * Điểm gọi chính gồm «useHost», «useReducedMotionPreference», «useState», «host.store.refresh», «vacancyOverview», «counts.set».
+ * Trả về cây giao diện cho React render.
+ */
 export function MyPropertiesScreen() {
   const host = useHost();
   const reducedMotion = useReducedMotionPreference();
+  /* Trạng thái «searchQuery» được cập nhật qua «setSearchQuery». K04445 · Nơi đặt lại gồm resetFilters. */
   const [searchQuery, setSearchQuery] = useState('');
+  /* Trạng thái «selectedStatus» được cập nhật qua «setSelectedStatus». K04446 · Nơi đặt lại gồm resetFilters. */
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
 
   useFocusEffect(
@@ -112,6 +143,11 @@ export function MyPropertiesScreen() {
   const records = host.data.properties?.records;
   const error = host.errors.properties;
 
+  /* Tính lại «statusChips» khi phụ thuộc thay đổi, gồm «records», «selectedStatus». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!records?.length», «count > 0 || selectedStatus === key».
+   * Điểm gọi chính gồm «counts.set», «counts.get», «chips.push».
+   */
   const statusChips = useMemo(() => {
     if (!records?.length) return [];
     const counts = new Map<string, number>();
@@ -130,6 +166,11 @@ export function MyPropertiesScreen() {
     return chips;
   }, [records, selectedStatus]);
 
+  /* Tính lại «filteredRecords» khi phụ thuộc thay đổi, gồm «records», «searchQuery», «selectedStatus». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!records», «selectedStatus !== 'ALL' && item.displayStatus !== selectedStatus», «!keyword».
+   * Điểm gọi chính gồm «foldSearch», «searchQuery.trim», «records.filter», «join», «filter», «haystack.includes».
+   */
   const filteredRecords = useMemo(() => {
     if (!records) return [];
     const keyword = foldSearch(searchQuery.trim());
@@ -148,6 +189,11 @@ export function MyPropertiesScreen() {
   }, [records, searchQuery, selectedStatus]);
 
   const hasActiveFilter = searchQuery.trim().length > 0 || selectedStatus !== 'ALL';
+  /*
+   * Xử lý «resetFilters» trong phạm vi nhà trọ.
+   * Các lời gọi cập nhật gồm «setSearchQuery», «setSelectedStatus».
+   * H04540 nhận thao tác từ E05063, E05066.
+   */
   const resetFilters = () => {
     setSearchQuery('');
     setSelectedStatus('ALL');
@@ -211,7 +257,7 @@ export function MyPropertiesScreen() {
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={s.noticeText}>Chưa tải được tổng số phòng.</Text>
             <RetryButton
-              onPress={() => {
+              /* hiển thị phụ thuộc nhánh của !host.errors.dashboard && !host.errors.rooms. E05056. */ onPress={() => {
                 void host.store.refresh();
               }}
             />
@@ -232,7 +278,7 @@ export function MyPropertiesScreen() {
             accessibilityRole="button"
             accessibilityLabel="Mở màn Ghi điện nước hàng tháng"
             style={s.opsShortcutBtn}
-            onPress={() => {
+            /* hiển thị phụ thuộc records && records.some(item => item.propertyId != null). E05057. */ onPress={() => {
               const firstOwned = records.find(item => item.propertyId != null);
               router.push({
                 pathname: '/host/utilities',
@@ -255,7 +301,7 @@ export function MyPropertiesScreen() {
             accessibilityRole="button"
             accessibilityLabel="Mở màn Hóa đơn và công nợ"
             style={s.opsShortcutBtn}
-            onPress={() => {
+            /* hiển thị phụ thuộc records && records.some(item => item.propertyId != null). E05058. */ onPress={() => {
               const firstOwned = records.find(item => item.propertyId != null);
               router.push({
                 pathname: '/host/billing',
@@ -283,7 +329,7 @@ export function MyPropertiesScreen() {
               Không thể tải danh sách nhà trọ. {records ? 'Đang giữ dữ liệu đã tải.' : ''}
             </Text>
             <RetryButton
-              onPress={() => {
+              /* hiển thị phụ thuộc error. E05059. */ onPress={() => {
                 void host.store.refresh();
               }}
             />
@@ -298,7 +344,7 @@ export function MyPropertiesScreen() {
             <Feather name="search" size={17} color={c.textSecondary} />
             <TextInput
               value={searchQuery}
-              onChangeText={setSearchQuery}
+              /* «Tìm tên nhà trọ, địa chỉ, quản lý...» · hiển thị phụ thuộc records && records.length > 0 · cập nhật qua setSearchQuery. E05060. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setSearchQuery}
               placeholder="Tìm tên nhà trọ, địa chỉ, quản lý..."
               placeholderTextColor={c.placeholder}
               accessibilityLabel="Tìm kiếm nhà trọ"
@@ -307,7 +353,7 @@ export function MyPropertiesScreen() {
             />
             {searchQuery.length > 0 && (
               <AnimatedPressable
-                onPress={() => setSearchQuery('')}
+                /* hiển thị phụ thuộc searchQuery.length > 0 · cập nhật qua setSearchQuery. E05061. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSearchQuery('')}
                 accessibilityLabel="Xóa từ khóa tìm kiếm"
                 style={s.clearBtn}
               >
@@ -331,7 +377,7 @@ export function MyPropertiesScreen() {
                     accessibilityRole="radio"
                     accessibilityState={{ checked: active }}
                     accessibilityLabel={`Lọc ${chip.label}, ${chip.count} nhà trọ`}
-                    onPress={() => setSelectedStatus(chip.key)}
+                    /* hiển thị phụ thuộc statusChips.length > 1 · cập nhật qua setSelectedStatus. E05062. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSelectedStatus(chip.key)}
                     style={[s.chip, active && s.chipActive]}
                   >
                     <Text style={[s.chipText, active && s.chipTextActive]}>
@@ -351,7 +397,7 @@ export function MyPropertiesScreen() {
             </Text>
             {hasActiveFilter && (
               <AnimatedPressable
-                onPress={resetFilters}
+                /* hiển thị phụ thuộc hasActiveFilter · cập nhật qua setSearchQuery, setSelectedStatus. E05063 → H04540. */ onPress={resetFilters}
                 accessibilityLabel="Đặt lại bộ lọc"
                 style={s.resetLinkBtn}
               >
@@ -378,7 +424,7 @@ export function MyPropertiesScreen() {
           scaleTo={0.97}
           accessibilityLabel="Đăng ký nhà trọ mới"
           style={s.registerBtn}
-          onPress={() => router.push('/host/property-registration')}
+          /* onPress của AnimatedPressable chuyển tới router.push. E05064. */ onPress={() => router.push('/host/property-registration')}
         >
           <Feather name="plus" size={16} color="#FFFFFF" />
           <Text style={s.registerBtnText}>Đăng ký</Text>
@@ -395,7 +441,7 @@ export function MyPropertiesScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           refreshing={host.loading}
-          onRefresh={() => {
+          /* hiển thị phụ thuộc nhánh của host.allowed. E05065. */ onRefresh={() => {
             void host.store.refresh();
           }}
           renderItem={({ item, index }) => (
@@ -432,7 +478,7 @@ export function MyPropertiesScreen() {
                 <AnimatedPressable
                   scaleTo={0.97}
                   style={s.emptySecondaryBtn}
-                  onPress={resetFilters}
+                  /* hiển thị phụ thuộc nhánh của records && records.length > 0 && filteredRecords.length === 0 · cập nhật qua setSearchQuery, setSelectedStatus. E05066 → H04540. */ onPress={resetFilters}
                   accessibilityLabel="Đặt lại bộ lọc"
                 >
                   <Text style={s.emptySecondaryBtnText}>Đặt lại bộ lọc</Text>
@@ -450,7 +496,7 @@ export function MyPropertiesScreen() {
                 <AnimatedPressable
                   scaleTo={0.97}
                   style={s.emptyPrimaryBtn}
-                  onPress={() => router.push('/host/property-registration')}
+                  /* hiển thị phụ thuộc nhánh của records?.length === 0 && !error. E05067. */ onPress={() => router.push('/host/property-registration')}
                   accessibilityLabel="Đăng ký nhà trọ ngay"
                 >
                   <Feather name="plus" size={16} color="#FFFFFF" />
@@ -475,15 +521,25 @@ export function MyPropertiesScreen() {
   );
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ onPress }: { onPress(): void }» từ bên gọi.
+ */
 function RetryButton({ onPress }: { onPress(): void }) {
   return (
-    <AnimatedPressable accessibilityLabel="Thử lại" style={s.retryBtn} onPress={onPress}>
+    <AnimatedPressable accessibilityLabel="Thử lại" style={s.retryBtn} /* onPress của AnimatedPressable chuyển tới onPress. E05068. */ onPress={onPress}>
       <Feather name="refresh-cw" size={13} color={c.primary} />
       <Text style={s.retryBtnText}>Thử lại</Text>
     </AnimatedPressable>
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reducedMotion», «known», «photo && imageToken && failed !== photo».
+ * Nhận «{ item, index, reducedMotion, }: { item: HostProperty index: number reducedMotion: boolean }» từ bên gọi.
+ * Điểm gọi chính gồm «useHost», «useState», «getStatusMeta», «propertyAddress», «delay», «FadeInDown.duration».
+ * Trả về cây giao diện cho React render.
+ */
 function PropertyItemCard({
   item,
   index,
@@ -494,6 +550,7 @@ function PropertyItemCard({
   reducedMotion: boolean;
 }) {
   const { imageToken } = useHost();
+  /* Trạng thái «failed» được cập nhật qua «setFailed». */
   const [failed, setFailed] = useState<number | null>(null);
   const photo = item.photos?.[0]?.documentId;
   const known =
@@ -516,7 +573,7 @@ function PropertyItemCard({
           known ? `, ${item.vacantRooms} phòng trống trên ${item.totalRooms} phòng` : ''
         }`}
         style={s.card}
-        onPress={() =>
+        /* onPress của AnimatedPressable chuyển tới router.push, String. E05069. */ onPress={() =>
           router.push({
             pathname: '/host/property',
             params: {
@@ -538,7 +595,7 @@ function PropertyItemCard({
                 style={s.thumbImage}
                 contentFit="cover"
                 cachePolicy="none"
-                onError={() => setFailed(photo)}
+                /* hiển thị phụ thuộc nhánh của photo && imageToken && failed !== photo · cập nhật qua setFailed. E05070. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setFailed(photo)}
               />
             ) : (
               <Feather name="home" size={24} color={c.primary} />

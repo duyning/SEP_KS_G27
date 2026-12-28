@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-favorites.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «record», «response».
+ * check-favorites.cjs · F00932 · docs/modules/M05.md.
+ */
 const assert = require('node:assert/strict'); const fs = require('node:fs'); const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const out = path.resolve(__dirname, '../.expo/favorites-review'); fs.mkdirSync(out, { recursive: true });
@@ -7,7 +13,16 @@ const rooms = Array.from({ length: 18 }, (_, i) => ({ propertyId: 7, roomTypeId:
  try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } }); page.setDefaultNavigationTimeout(120000);
   const errors = [], deletions = []; let failDelete = false, failList = false, account = 1; const lists = { 1: [1, 2, 99], 2: [3] };
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «id === 99».
+   * Nhận «id» · định danh từ bên gọi.
+   */
   const record = id => ({ favoriteId: 100 + id, roomTypeId: id, available: id !== 99, accommodation: id === 99 ? null : rooms[id - 1] });
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «status >= 400».
+   * Nhận «route», «data», «status = 200» từ bên gọi.
+   * Điểm gọi chính gồm «route.fulfill».
+   */
   const response = (route, data, status = 200) => route.fulfill({ status, json: { success: status < 400, data, ...(status >= 400 ? { message: 'Kiểm thử lỗi kết nối' } : {}) }, headers: { 'access-control-allow-origin': '*' } });
   page.on('pageerror', error => errors.push(error.message));
   await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({contentType:'application/javascript',body:'window.google={accounts:{id:{initialize(){},renderButton(el){el.textContent="Google"}}}};'}));

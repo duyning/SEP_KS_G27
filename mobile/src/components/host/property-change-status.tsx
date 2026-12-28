@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý nhà trọ.
+ * Phụ thuộc nội bộ gồm «primary-button.tsx», «tokens.ts», «animated-pressable.tsx», «host.ts», «property-change.ts».
+ * Được tham chiếu từ «property-change.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PropertyChangeStatusProps», «PropertyChangeStatusView».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * property-change-status.tsx · F01066 · docs/modules/M05.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '@/components/auth/primary-button';
@@ -9,6 +18,7 @@ import {
   propertyChangeStatusMeta,
 } from '@/services/property-change';
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ. */
 interface PropertyChangeStatusProps {
   registrationId: number;
   propertyName: string;
@@ -51,6 +61,12 @@ const TONE_MAP = {
   },
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «normalized === 'NEEDS_SUPPLEMENT'», «normalized === 'REJECTED'», «normalized === 'APPROVED'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «propertyChangeStatusMeta», «toUpperCase», «formatHostDate», «requestedFields.map», «steps.map».
+ * Trả về cây giao diện cho React render.
+ */
 export function PropertyChangeStatusView({
   registrationId,
   propertyName,
@@ -231,7 +247,7 @@ export function PropertyChangeStatusView({
         {meta.canEdit ? (
           <PrimaryButton
             title={normalized === 'REJECTED' ? 'Chỉnh sửa & gửi lại' : 'Bổ sung hồ sơ ngay'}
-            onPress={onEditAgain}
+            /* khóa khi refreshing · hiển thị phụ thuộc nhánh của meta.canEdit. E05230. Tra nơi truyền E04087. */ onPress={onEditAgain}
             disabled={refreshing}
           />
         ) : null}
@@ -240,7 +256,7 @@ export function PropertyChangeStatusView({
           scaleTo={0.985}
           disabled={refreshing}
           style={[s.secondaryBtn, refreshing && { opacity: 0.6 }]}
-          onPress={onRefresh}
+          /* khóa khi refreshing. E05231. Tra nơi truyền E04086. */ onPress={onRefresh}
         >
           <Feather name="refresh-cw" size={15} color={c.primary} />
           <Text style={s.secondaryBtnText}>
@@ -251,7 +267,7 @@ export function PropertyChangeStatusView({
         <AnimatedPressable
           scaleTo={0.985}
           style={s.ghostBtn}
-          onPress={onBackToProperty}
+          /* onPress của AnimatedPressable chuyển tới onBackToProperty. E05232. Tra nơi truyền E04088. */ onPress={onBackToProperty}
         >
           <Text style={s.ghostBtnText}>Về chi tiết nhà trọ</Text>
         </AnimatedPressable>

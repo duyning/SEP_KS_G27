@@ -1,3 +1,8 @@
+/*
+ * Module Tài khoản và phân quyền · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-profile.cjs» cho tài khoản và phân quyền.
+ * check-profile.cjs · F00941 · docs/modules/M06.md.
+ */
 const fs = require('node:fs'); const path = require('node:path'); const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const out = path.resolve(__dirname, '../.expo/profile-review'); fs.mkdirSync(out, { recursive: true });

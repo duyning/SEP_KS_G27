@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp các thao tác tìm kiếm cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «search-origin.js».
+ * Được tham chiếu từ «AccommodationRecommendations.jsx», «SearchFilterDrawer.jsx», «SearchPage.jsx», «map-clustering.test.js», «search-origin.test.js», «search-prototype.test.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «option», «readSearchFilters», «updateSearchFilters», «buildSelectedLocationFromFilters», «countActiveAdvancedFilters», «countActiveDrawerExtras».
+ * search-prototype.js · F00615 · docs/modules/M04.md.
+ */
 import {
   LOCATION_SOURCES,
   MAX_RADIUS_KM,
@@ -79,8 +87,21 @@ const URL_LOCATION_SOURCES = new Set([
   LOCATION_SOURCES.SEARCHED_PLACE,
 ]);
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «values.some(([key]) => key === value)».
+ * Nhận «values», «value», «fallback» từ bên gọi.
+ * Điểm gọi chính gồm «values.some».
+ * Điểm gọi trong mã gồm «readSearchFilters».
+ * H03385 được tham chiếu từ readSearchFilters.
+ */
 const option = (values, value, fallback) => (values.some(([key]) => key === value) ? value : fallback);
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «origin && requestedSort === 'nearest'», «origin», «matchedPredefined».
+ * Nhận «params» từ bên gọi.
+ * Điểm gọi chính gồm «Number», «params.get», «readSearchOrigin», «option», «predefinedLocationForOrigin», «URL_LOCATION_SOURCES.has».
+ * H03386 được tham chiếu từ SearchPage, reset.
+ */
 export function readSearchFilters(params) {
   const raw = Number(params.get('page') || 1);
   const origin = readSearchOrigin(params);
@@ -126,6 +147,12 @@ export function readSearchFilters(params) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!next.has('q') && params.has('keyword')», «Array.isArray(value)», «!text || (key !== 'q' && (text === 'all' || text === 'false')) || (key === 'page' && text === '1')».
+ * Nhận «params», «updates» từ bên gọi.
+ * Điểm gọi chính gồm «next.delete», «next.has», «params.has», «next.set», «params.get», «value.join».
+ * H03387 được tham chiếu từ SearchPage, change.
+ */
 export function updateSearchFilters(params, updates) {
   const next = new URLSearchParams(params);
   next.delete('keyword');
@@ -139,6 +166,12 @@ export function updateSearchFilters(params, updates) {
   return next;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «ephemeralGps && Number.isFinite(ephemeralGps.originLat) && Number.isFinite(ephemeralGps.originLng)», «!Number.isFinite(filters.originLat) || !Number.isFinite(filters.originLng)», «predefined».
+ * Nhận «filters», «ephemeralGps = null» từ bên gọi.
+ * Điểm gọi chính gồm «defaultLabelForLocationSource», «predefinedLocationForOrigin».
+ * H03388 được tham chiếu từ SearchPage.
+ */
 export function buildSelectedLocationFromFilters(filters, ephemeralGps = null) {
   if (ephemeralGps && Number.isFinite(ephemeralGps.originLat) && Number.isFinite(ephemeralGps.originLng)) {
     return {
@@ -169,6 +202,11 @@ export function buildSelectedLocationFromFilters(filters, ephemeralGps = null) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «filters.availableOnly», «filters.location !== 'all'», «filters.price !== 'all'».
+ * Nhận «filters», «origin» từ bên gọi.
+ * H03389 được tham chiếu từ SearchFilterDrawer.
+ */
 export function countActiveAdvancedFilters(filters, origin) {
   let count = filters.amenities.length;
   if (filters.availableOnly) count += 1;
@@ -179,6 +217,11 @@ export function countActiveAdvancedFilters(filters, origin) {
   return count;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «filters.availableOnly».
+ * Nhận «filters» từ bên gọi.
+ * H03390 được tham chiếu từ SearchPage.
+ */
 export function countActiveDrawerExtras(filters) {
   return filters.amenities.length + (filters.availableOnly ? 1 : 0);
 }

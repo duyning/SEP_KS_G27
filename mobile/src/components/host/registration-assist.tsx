@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý đăng ký.
+ * Phụ thuộc nội bộ gồm «auth-input.tsx», «inline-error.tsx», «primary-button.tsx», «tokens.ts», «animated-pressable.tsx», «registration-location-map.tsx», «motion.ts».
+ * Được tham chiếu từ «property-registration.tsx», «onboarding-stage2-form.tsx», «onboarding-supplement-sheet.tsx», «property-change-editors.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RegistrationSheet», «useDescriptionAssist», «generate», «dismiss», «DescriptionAssistTrigger», «DescriptionAssistResult», «LinkLookup».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * registration-assist.tsx · F01069 · docs/modules/M04.md.
+ */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -34,6 +43,12 @@ import {
 } from '@/services/property-registration';
 import { RegistrationLocationMap } from './registration-location-map';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced», «Platform.OS === 'ios'», «footer».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference».
+ * Trả về cây giao diện cho React render.
+ */
 export function RegistrationSheet({
   title,
   onClose,
@@ -47,7 +62,7 @@ export function RegistrationSheet({
 }) {
   const reduced = useReducedMotionPreference();
   return (
-    <Modal animationType={reduced ? 'none' : 'slide'} onRequestClose={onClose}>
+    <Modal animationType={reduced ? 'none' : 'slide'} /* onRequestClose của Modal chuyển tới onClose. E05255. Tra nơi truyền E04143, E05127. */ onRequestClose={onClose}>
       <SafeAreaProvider>
         <SafeAreaView style={s.sheetScreen} edges={['top', 'bottom', 'left', 'right']}>
           <View style={s.sheetHeader}>
@@ -57,7 +72,7 @@ export function RegistrationSheet({
             <AnimatedPressable
               accessibilityLabel="Đóng"
               style={s.closeBtn}
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E05256. Tra nơi truyền E04143, E05127. */ onPress={onClose}
             >
               <Feather name="x" size={21} color={c.forestInk} />
             </AnimatedPressable>
@@ -86,10 +101,21 @@ export function RegistrationSheet({
 /* Compact Inline AI Description Assist (Placed beside character counter)      */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «preview?.source === source».
+ * Nhận «values: RegistrationValues» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []».
+ * Điểm gọi chính gồm «useRef», «useState», «values.name.trim», «values.propertyType.trim», «map», «AMENITIES.filter».
+ * H04604 được tham chiếu từ RegistrationForm, OnboardingStage2Form.
+ */
 export function useDescriptionAssist(values: RegistrationValues) {
+  /* Giữ «request» · yêu cầu giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const request = useRef<AbortController | null>(null);
+  /* Trạng thái «busy» được cập nhật qua «setBusy». K04545 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm generate, runLookup, LocationSheet. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError». K04546 · Nơi đặt lại gồm generate, dismiss, lookup. */
   const [error, setError] = useState('');
+  /* Trạng thái «preview» được cập nhật qua «setPreview». K04547 · Nơi đặt lại gồm generate, dismiss. */
   const [preview, setPreview] = useState<{ source: string; text: string } | null>(null);
 
   useEffect(() => () => request.current?.abort(), []);
@@ -106,6 +132,12 @@ export function useDescriptionAssist(values: RegistrationValues) {
   const source = JSON.stringify(facts);
   const suggestion = preview?.source === source ? preview.text : '';
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «request.current», «facts.name.length < 3 || facts.propertyType.length < 2», «biểu thức tại chỗ».
+   * Điểm gọi chính gồm «tokenStore.get», «hostRequest», «data.description.trim».
+   * Các lời gọi cập nhật gồm «setError», «setBusy», «setPreview».
+   * Xử lý lỗi qua «Error», «cause».
+   */
   const generate = async () => {
     if (request.current) return;
     if (facts.name.length < 3 || facts.propertyType.length < 2) {
@@ -156,6 +188,10 @@ export function useDescriptionAssist(values: RegistrationValues) {
     error,
     suggestion,
     generate,
+    /*
+     * Xử lý «dismiss» trong phạm vi đăng ký.
+     * Các lời gọi cập nhật gồm «setPreview», «setError».
+     */
     dismiss() {
       setPreview(null);
       setError('');
@@ -163,6 +199,11 @@ export function useDescriptionAssist(values: RegistrationValues) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «busy».
+ * Nhận «{ busy, onPress, }: { busy: boolean onPress: () => void }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function DescriptionAssistTrigger({
   busy,
   onPress,
@@ -176,7 +217,7 @@ export function DescriptionAssistTrigger({
       disabled={busy}
       accessibilityLabel="Gợi ý mô tả bằng AI"
       style={[s.aiInlineBtn, busy && { opacity: 0.65 }]}
-      onPress={onPress}
+      /* khóa khi busy. E05257. Tra nơi truyền E04111, E05086. */ onPress={onPress}
     >
       {busy ? (
         <ActivityIndicator size="small" color={c.primary} />
@@ -188,6 +229,11 @@ export function DescriptionAssistTrigger({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!error && !suggestion».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function DescriptionAssistResult({
   error,
   suggestion,
@@ -214,7 +260,7 @@ export function DescriptionAssistResult({
             <AnimatedPressable
               accessibilityLabel="Đóng gợi ý mô tả"
               style={s.aiDismissHit}
-              onPress={onDismiss}
+              /* hiển thị phụ thuộc !!suggestion. E05258. Tra nơi truyền E04113, E05089. */ onPress={onDismiss}
             >
               <Feather name="x" size={16} color={c.textSecondary} />
             </AnimatedPressable>
@@ -226,13 +272,13 @@ export function DescriptionAssistResult({
             Kiểm tra lại và chỉ giữ các chi tiết đúng thực tế nhà trọ.
           </Text>
           <View style={s.aiPreviewActions}>
-            <AnimatedPressable scaleTo={0.98} style={s.aiSecondaryBtn} onPress={onDismiss}>
+            <AnimatedPressable scaleTo={0.98} style={s.aiSecondaryBtn} /* hiển thị phụ thuộc !!suggestion. E05259. Tra nơi truyền E04113, E05089. */ onPress={onDismiss}>
               <Text style={s.aiSecondaryText}>Bỏ qua</Text>
             </AnimatedPressable>
             <AnimatedPressable
               scaleTo={0.98}
               style={s.aiPrimaryBtn}
-              onPress={() => {
+              /* hiển thị phụ thuộc !!suggestion. E05260. Tra nơi truyền E04112, E05088. */ onPress={() => {
                 onApply(suggestion);
                 onDismiss();
               }}
@@ -251,11 +297,19 @@ export function DescriptionAssistResult({
 /* Location Picker Sheet                                                      */
 /* -------------------------------------------------------------------------- */
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 type LinkLookup = {
   location: RegistrationLocationSuggestion | null;
   addressQuery: string | null;
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «linkOpen && !point», «point», «linkOpen».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []».
+ * Điểm gọi chính gồm «useState», «registrationPoint», «useRef», «Boolean», «address.trim», «map».
+ * Trả về cây giao diện cho React render.
+ */
 export function LocationSheet({
   values,
   lookupPath = '/host/property-registrations/location/resolve-mobile',
@@ -267,20 +321,40 @@ export function LocationSheet({
   onApply(location: RegistrationLocationPatch): void;
   onClose(): void;
 }) {
+  /* Trạng thái «point» được cập nhật qua «setPoint». K04549 · Nơi đặt lại gồm showLocation. */
   const [point, setPoint] = useState(() => registrationPoint(values.latitude, values.longitude));
+  /* Trạng thái «suggestion» được cập nhật qua «setSuggestion». K04550 · Nơi đặt lại gồm showLocation. */
   const [suggestion, setSuggestion] = useState<RegistrationLocationSuggestion | null>(null);
+  /* Trạng thái «mapKey» được cập nhật qua «setMapKey». K04551 · Nơi đặt lại gồm showLocation. */
   const [mapKey, setMapKey] = useState(0);
+  /* Trạng thái «linkOpen» được cập nhật qua «setLinkOpen». K04552 · Nơi đặt lại gồm lookup. */
   const [linkOpen, setLinkOpen] = useState(false);
+  /* Trạng thái «input» được cập nhật qua «setInput». */
   const [input, setInput] = useState('');
+  /* Trạng thái «busy» được cập nhật qua «setBusy» trong «generate». K04554 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm generate, runLookup. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError» trong «generate», «dismiss». K04555 · Nơi đặt lại gồm generate, dismiss, lookup. */
   const [error, setError] = useState('');
+  /* Trạng thái «address» · địa chỉ được cập nhật qua «setAddress». K04556 · Nơi đặt lại gồm lookup. */
   const [address, setAddress] = useState<string | null>(null);
+  /* Trạng thái «match» được cập nhật qua «setMatch». K04557 · Nơi đặt lại gồm findAddress, lookup. */
   const [match, setMatch] = useState<ResolvedRegistrationAddress | null>(null);
+  /* Trạng thái «addressError» được cập nhật qua «setAddressError». K04558 · Nơi đặt lại gồm findAddress, lookup. */
   const [addressError, setAddressError] = useState('');
+  /* Giữ «request» · yêu cầu giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const request = useRef<AbortController | null>(null);
 
   useEffect(() => () => request.current?.abort(), []);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «request.current», «!controller.signal.aborted», «request.current === controller».
+   * Nhận «task: (token: string, signal: AbortSignal) => Promise<void>», «onError: (cause: unknown) => void» từ bên gọi.
+   * Điểm gọi chính gồm «tokenStore.get», «task», «onError».
+   * Các lời gọi cập nhật gồm «setBusy».
+   * Xử lý lỗi qua «cause».
+   * Điểm gọi trong mã gồm «lookup», «savePin».
+   * H04610 nhận thao tác từ E05267.
+   */
   const runLookup = async (
     task: (token: string, signal: AbortSignal) => Promise<void>,
     onError: (cause: unknown) => void
@@ -302,6 +376,15 @@ export function LocationSheet({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!resolved».
+   * Nhận «result: RegistrationLocationSuggestion» từ bên gọi.
+   * Điểm gọi chính gồm «registrationPoint», «String».
+   * Các lời gọi cập nhật gồm «setPoint», «setSuggestion», «setMapKey».
+   * Xử lý lỗi qua «Error».
+   * Điểm gọi trong mã gồm «lookup».
+   * H04611 nhận thao tác từ E05268.
+   */
   const showLocation = (result: RegistrationLocationSuggestion) => {
     const resolved = registrationPoint(String(result?.latitude), String(result?.longitude));
     if (!resolved) throw new Error('Máy chủ chưa trả về tọa độ hợp lệ.');
@@ -310,8 +393,24 @@ export function LocationSheet({
     setMapKey(key => key + 1);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «text.includes(',')», «!results.length && addressOnly.length >= 3 && !signal.aborted», «cause instanceof HostError && [400, 404, 422, 502].includes(cause.status)».
+   * Nhận «text: string», «token: string», «signal: AbortSignal» từ bên gọi.
+   * Điểm gọi chính gồm «search», «text.includes», «trim», «text.slice», «text.indexOf», «firstResolvedRegistrationAddress».
+   * Các lời gọi cập nhật gồm «setMatch», «setAddressError».
+   * Xử lý lỗi qua «cause», «throw».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * Điểm gọi trong mã gồm «lookup».
+   * H04612 nhận thao tác từ E05267.
+   */
   const findAddress = async (text: string, token: string, signal: AbortSignal) => {
     setMatch(null);
+    /*
+     * Điểm gọi chính gồm «hostRequest».
+     * Nhận «query: string» từ bên gọi.
+     * Điểm gọi trong mã gồm «findAddress».
+     * H04613 được tham chiếu từ findAddress.
+     */
     const search = (query: string) =>
       hostRequest<RegistrationAddressMatch[]>('/property-location/autocomplete', token, signal, { text: query }, 'POST');
     try {
@@ -342,6 +441,13 @@ export function LocationSheet({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «request.current», «raw.length < 3», «pair».
+   * Điểm gọi chính gồm «input.trim», «raw.match», «registrationPoint», «Keyboard.dismiss», «runLookup», «hostRequest».
+   * Các lời gọi cập nhật gồm «setError», «setAddress», «setMatch», «setAddressError», «setLinkOpen».
+   * Xử lý lỗi qua «Error».
+   * H04614 nhận thao tác từ E05265.
+   */
   const lookup = () => {
     if (request.current) return;
     const raw = input.trim();
@@ -385,8 +491,19 @@ export function LocationSheet({
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!point || request.current», «suggestion?.addressDetail || suggestion?.commune || suggestion?.nearby», «!signal.aborted».
+   * Điểm gọi chính gồm «apply», «runLookup», «hostRequest».
+   * H04615 nhận thao tác từ E05262.
+   */
   const savePin = () => {
     if (!point || request.current) return;
+    /*
+     * Điểm gọi chính gồm «onApply», «registrationLocationPatch».
+     * Nhận «details?: RegistrationLocationSuggestion» từ bên gọi.
+     * Điểm gọi trong mã gồm «savePin».
+     * H04616 được tham chiếu từ savePin.
+     */
     const apply = (details?: RegistrationLocationSuggestion) =>
       onApply(registrationLocationPatch(values, point, details));
     if (suggestion?.addressDetail || suggestion?.commune || suggestion?.nearby) {
@@ -404,13 +521,13 @@ export function LocationSheet({
   return (
     <RegistrationSheet
       title="Chọn vị trí trên bản đồ"
-      onClose={onClose}
+      /* «Chọn vị trí trên bản đồ» · điểm xử lý onClose. E05261. Tra nơi truyền E04152, E05121. */ onClose={onClose}
       footer={linkOpen && !point ? undefined : (
         <PrimaryButton
           title={point ? 'Lưu ghim vị trí' : 'Chạm bản đồ để đặt ghim'}
           disabled={!point || busy}
           loading={Boolean(point && busy && !linkOpen)}
-          onPress={savePin}
+          /* «point ? 'Lưu ghim vị trí' : 'Chạm bản đồ để đặt ghim'» · khóa khi !point || busy · hiển thị phụ thuộc nhánh của linkOpen && !point · xét !point || request.current. E05262 → H04615. */ onPress={savePin}
         />
       )}
     >
@@ -421,7 +538,7 @@ export function LocationSheet({
           accessibilityRole="button"
           accessibilityState={{ expanded: linkOpen }}
           style={s.lookupToggle}
-          onPress={() => {
+          /* cập nhật qua setLinkOpen. E05263. */ onPress={() => {
             if (linkOpen) Keyboard.dismiss();
             setLinkOpen(!linkOpen);
           }}
@@ -446,7 +563,7 @@ export function LocationSheet({
               label="Liên kết bản đồ hoặc tọa độ"
               placeholder="Dán link Google Maps hoặc nhập 21.0188, 105.5215"
               value={input}
-              onChangeText={val => {
+              /* «Liên kết bản đồ hoặc tọa độ» · hiển thị phụ thuộc linkOpen · cập nhật qua setInput, setError, setAddress. E05264. */ onChangeText={val => {
                 setInput(val);
                 setError('');
                 setAddress(null);
@@ -465,7 +582,7 @@ export function LocationSheet({
               scaleTo={0.98}
               disabled={busy}
               style={[s.lookupActionBtn, busy && { opacity: 0.65 }]}
-              onPress={() => {
+              /* khóa khi busy · hiển thị phụ thuộc linkOpen · xét request.current · cập nhật qua setError, setAddress, setMatch. E05265 → H04614. */ onPress={() => {
                 void lookup();
               }}
             >
@@ -486,7 +603,7 @@ export function LocationSheet({
                 <AuthInput
                   label="Địa chỉ từ liên kết"
                   value={address}
-                  onChangeText={text => {
+                  /* «Địa chỉ từ liên kết» · hiển thị phụ thuộc address !== null · cập nhật qua setAddress, setMatch, setAddressError. E05266. */ onChangeText={text => {
                     setAddress(text);
                     setMatch(null);
                     setAddressError('');
@@ -499,7 +616,7 @@ export function LocationSheet({
                   accessibilityRole="button"
                   disabled={busy || address.trim().length < 3}
                   style={[s.lookupActionBtn, (busy || address.trim().length < 3) && { opacity: 0.65 }]}
-                  onPress={() => {
+                  /* khóa khi busy || address.trim().length < 3 · hiển thị phụ thuộc address !== null · xét request.current · cập nhật qua setAddressError, setBusy, setMatch. E05267 → H04610, H04612. */ onPress={() => {
                     Keyboard.dismiss();
                     setAddressError('');
                     void runLookup((token, signal) => findAddress(address.trim(), token, signal),
@@ -513,7 +630,7 @@ export function LocationSheet({
                     accessibilityRole="button"
                     disabled={busy}
                     style={s.addressMatch}
-                    onPress={() => {
+                    /* khóa khi busy · hiển thị phụ thuộc match · xét !resolved · cập nhật qua setAddress, setMatch, setLinkOpen. E05268 → H04611. */ onPress={() => {
                       showLocation(match.location);
                       setAddress(null);
                       setMatch(null);
@@ -534,7 +651,7 @@ export function LocationSheet({
       <RegistrationLocationMap
         key={mapKey}
         point={point}
-        onSelect={next => {
+        /* cập nhật qua setBusy, setPoint, setSuggestion. E05269. */ onSelect={next => {
           if (request.current) {
             request.current.abort();
             request.current = null;

@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của tìm kiếm qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «accommodations.js», «room-comparison.js», «search-origin.js», «search-prototype.js».
+ * Điểm đọc đầu tiên gồm «data».
+ * search-origin.test.js · F00896 · docs/modules/M04.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { accommodationQuery } from '../src/services/accommodations.js';
@@ -48,6 +55,10 @@ test('invalid and missing coordinates never become zero-distance results', () =>
     assert.equal(parseSearchOrigin(lat, lng), null);
   }
   assert.deepEqual(parseSearchOrigin(-90, 180), { originLat: -90, originLng: 180 });
+  /*
+   * Xử lý «data» trong phạm vi tìm kiếm.
+   * Nhận «distanceKm» từ bên gọi.
+   */
   const data = distanceKm => ({ status: 'ready', data: { distanceKm, amenities: [], propertyAmenities: [] } });
   const row = comparisonRows([data(0), data(1.2345), data(null)]).find(item => item.key === 'distanceKm');
   assert.deepEqual(row.cells.map(cell => cell.text), ['0 km', '1,23 km', 'Chưa có dữ liệu']);

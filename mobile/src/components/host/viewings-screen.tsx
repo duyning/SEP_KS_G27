@@ -1,3 +1,12 @@
+/*
+ * Module Xem phòng và lịch hẹn · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý «viewings-screen».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «host-appointment-calendar.tsx», «host-viewing-card.tsx», «host-viewing-sheets.tsx», «index.ts», «motion.ts».
+ * Được tham chiếu từ «viewings.tsx», «property-management.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ViewingsScreen», «todayKey», «managedProperties», «propertyColors», «allViewings», «propertyScopedViewings», «dayMarkers».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * viewings-screen.tsx · F01089 · docs/modules/M11.md.
+ */
 import {subscribeUiClock,stopUiClock} from '@/services/ui-clock';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -59,6 +68,14 @@ import {
 
 const NATIVE_TAB_BAR_HEIGHT = Platform.select({ ios: 56, android: 72, default: 64 }) ?? 64;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «scopedPropertyId», «params.propertyId», «params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date)».
+ * Nhận «{ scopedPropertyId, onBack, }: { scopedPropertyId?: string onBack?(): void } = {}» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [nowMs]», «useEffect []», «useEffect [toastMessage]».
+ * Điểm gọi chính gồm «useHost», «useSafeAreaInsets», «useLocalSearchParams», «Number», «useState», «Date.now».
+ * Các lời gọi cập nhật gồm «setNowMs», «setTimeout», «setToastMessage», «setSelectedDay», «setSelectedIds», «setFreeTimeNotice».
+ * Trả về cây giao diện cho React render.
+ */
 export function ViewingsScreen({
   scopedPropertyId,
   onBack,
@@ -75,44 +92,66 @@ export function ViewingsScreen({
       ? Number(params.propertyId)
       : null;
 
+  /* Trạng thái «nowMs» được cập nhật qua «setNowMs» trong «ViewingsScreen». */
   const [nowMs, setNowMs] = useState(() => Date.now());
+  /* Tính lại «todayKey» khi phụ thuộc thay đổi, gồm «nowMs». */
+  /* Điểm gọi chính gồm «getTodayVietnamKey». */
   const todayKey = useMemo(() => getTodayVietnamKey(nowMs), [nowMs]);
 
+  /* Trạng thái «selectedDay» được cập nhật qua «setSelectedDay» trong «ViewingsScreen». */
   const [selectedDay, setSelectedDay] = useState<string>(() =>
     params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date)
       ? params.date
       : getTodayVietnamKey()
   );
+  /* Trạng thái «calendarExpanded» được cập nhật qua «setCalendarExpanded» trong «ViewingsScreen». */
   const [calendarExpanded, setCalendarExpanded] = useState(false);
+  /* Trạng thái «selectedPropertyId» được cập nhật qua «setSelectedPropertyId» trong «ViewingsScreen». */
   const [selectedPropertyId, setSelectedPropertyId] = useState<number | null>(
     Number.isFinite(lockedPropId) ? lockedPropId : null
   );
+  /* Trạng thái «search» được cập nhật qua «setSearch». K04813 · Nơi đặt lại gồm renderEmpty. */
   const [search, setSearch] = useState('');
+  /* Trạng thái «statusFilter» được cập nhật qua «setStatusFilter». K04814 · Nơi đặt lại gồm renderEmpty. */
   const [statusFilter, setStatusFilter] = useState<HostViewingStatusFilter>('ALL');
+  /* Trạng thái «sortOrder» được cập nhật qua «setSortOrder». K04815 · Nơi đặt lại gồm renderEmpty. */
   const [sortOrder, setSortOrder] = useState<HostViewingSort>('time-asc');
 
   // Bulk selection & Free-time range state
+  /* Trạng thái «selectionMode» được cập nhật qua «setSelectionMode». K04816 · Nơi đặt lại gồm handleToggleBulkMode, handleBulkConfirmed. */
   const [selectionMode, setSelectionMode] = useState(false);
+  /* Trạng thái «fromTime» được cập nhật qua «setFromTime». */
   const [fromTime, setFromTime] = useState('08:00');
+  /* Trạng thái «toTime» được cập nhật qua «setToTime». */
   const [toTime, setToTime] = useState('12:00');
+  /* Trạng thái «freeTimeNotice» được cập nhật qua «setFreeTimeNotice» trong «ViewingsScreen». K04819 · Nơi đặt lại gồm handleToggleBulkMode, handleMatchFreeTime, handleBulkConfirmed. */
   const [freeTimeNotice, setFreeTimeNotice] = useState<string | null>(null);
+  /* Trạng thái «selectedIds» được cập nhật qua «setSelectedIds» trong «ViewingsScreen». K04820 · Nơi đặt lại gồm handleToggleBulkMode, handleMatchFreeTime, handleBulkConfirmed. */
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
   // Modal / Sheet states
+  /* Trạng thái «propertySheetOpen» được cập nhật qua «setPropertySheetOpen». */
   const [propertySheetOpen, setPropertySheetOpen] = useState(false);
+  /* Trạng thái «filterSheetOpen» được cập nhật qua «setFilterSheetOpen». */
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  /* Trạng thái «timePickerTarget» được cập nhật qua «setTimePickerTarget». */
   const [timePickerTarget, setTimePickerTarget] = useState<'from' | 'to' | null>(null);
+  /* Trạng thái «confirmItem» được cập nhật qua «setConfirmItem». */
   const [confirmItem, setConfirmItem] = useState<HostViewing | null>(null);
+  /* Trạng thái «bulkConfirmOpen» được cập nhật qua «setBulkConfirmOpen». */
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  /* Trạng thái «toastMessage» được cập nhật qua «setToastMessage» trong «ViewingsScreen». K04826 · Nơi đặt lại gồm handleSingleConfirmed, handleBulkConfirmed. */
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Tick every 30s so the 15-minute review cutoff stays live
+  /* Hiệu ứng liên quan đến «subscribeUiClock», «setNowMs», «Date.now» với danh sách phụ thuộc rỗng. Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     const id = subscribeUiClock(() => setNowMs(Date.now()), 30_000);
     return () => stopUiClock(id);
   }, []);
 
   // Auto-dismiss transient toast banner
+  /* Hiệu ứng liên quan đến «setTimeout», «setToastMessage», «clearTimeout» khi phụ thuộc thay đổi, gồm «toastMessage». Hàm trả về phụ trách dọn dẹp. K04828 · Có nhánh dọn tài nguyên qua clearTimeout. */
   useEffect(() => {
     if (!toastMessage) return;
     const id = setTimeout(() => setToastMessage(null), 3200);
@@ -129,6 +168,11 @@ export function ViewingsScreen({
   useRealtimeResource(['booking.*'],event=>{if(event.resourceId)void host.store.refreshViewing(Number(event.resourceId));else void host.store.refreshViewingsOnly(true);},host.allowed);
 
   // Resolve managed properties from authoritative host API responses
+  /* Tính lại «managedProperties» khi phụ thuộc thay đổi, gồm «host.data.viewings.properties», «host.data.dashboard.properties», «host.data.properties.records». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(fromViewings) && fromViewings.length > 0», «Array.isArray(fromDashboard) && fromDashboard.length > 0».
+   * Điểm gọi chính gồm «map», «host.data.properties.records.filter».
+   */
   const managedProperties = useMemo<HostPropertySummary[]>(() => {
     const fromViewings = host.data.viewings?.properties;
     if (Array.isArray(fromViewings) && fromViewings.length > 0) return fromViewings;
@@ -145,11 +189,15 @@ export function ViewingsScreen({
       ? lockedPropId
       : selectedPropertyId;
 
+  /* Tính lại «propertyColors» khi phụ thuộc thay đổi, gồm «managedProperties». */
+  /* Điểm gọi chính gồm «buildPropertyColorMap». */
   const propertyColors = useMemo(
     () => buildPropertyColorMap(managedProperties),
     [managedProperties]
   );
 
+  /* Tính lại «allViewings» khi phụ thuộc thay đổi, gồm «host.data.viewings.viewings». */
+  /* Xử lý «allViewings» trong phạm vi «viewings-screen.tsx». */
   const allViewings = useMemo(
     () => host.data.viewings?.viewings ?? [],
     [host.data.viewings?.viewings]
@@ -157,6 +205,7 @@ export function ViewingsScreen({
   const isDataLoaded = host.data.viewings !== undefined;
 
   // Pending count per property (for PropertyPickerSheet)
+  /* Tính lại «byProp.set», «byProp.get» khi phụ thuộc thay đổi, gồm «allViewings». */
   const { pendingByProperty, totalPending } = useMemo(() => {
     const byProp = new Map<number, number>();
     let total = 0;
@@ -170,6 +219,11 @@ export function ViewingsScreen({
   }, [allViewings]);
 
   // Scoped to selected property
+  /* Tính lại «propertyScopedViewings» khi phụ thuộc thay đổi, gồm «allViewings», «effectivePropertyId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «effectivePropertyId == null».
+   * Điểm gọi chính gồm «allViewings.filter».
+   */
   const propertyScopedViewings = useMemo(
     () =>
       effectivePropertyId == null
@@ -179,20 +233,28 @@ export function ViewingsScreen({
   );
 
   // Calendar day markers (strictly scoped to active property)
+  /* Tính lại «dayMarkers» khi phụ thuộc thay đổi, gồm «propertyScopedViewings». */
+  /* Điểm gọi chính gồm «indexViewingsByDay». */
   const dayMarkers = useMemo(
     () => indexViewingsByDay(propertyScopedViewings),
     [propertyScopedViewings]
   );
 
   // All viewings on selected day (for accurate daily stats before search/status filter)
+  /* Tính lại «dayViewings» khi phụ thuộc thay đổi, gồm «propertyScopedViewings», «selectedDay». */
+  /* Điểm gọi chính gồm «propertyScopedViewings.filter», «extractDateKey». */
   const dayViewings = useMemo(
     () => propertyScopedViewings.filter(v => extractDateKey(v.scheduledDate) === selectedDay),
     [propertyScopedViewings, selectedDay]
   );
 
+  /* Tính lại «dayStats» khi phụ thuộc thay đổi, gồm «dayViewings». */
+  /* Điểm gọi chính gồm «computeDayStats». */
   const dayStats = useMemo(() => computeDayStats(dayViewings), [dayViewings]);
 
   // Apply search, status, and sort (do NOT filter out cards by freeTime so host can see full day & adjust)
+  /* Tính lại «filteredDayViewings» khi phụ thuộc thay đổi, gồm «dayViewings», «search», «statusFilter», «sortOrder». */
+  /* Điểm gọi chính gồm «filterAndSortDayViewings». */
   const filteredDayViewings = useMemo(
     () =>
       filterAndSortDayViewings(dayViewings, {
@@ -203,37 +265,53 @@ export function ViewingsScreen({
     [dayViewings, search, statusFilter, sortOrder]
   );
 
+  /* Tính lại «timelineSections» khi phụ thuộc thay đổi, gồm «filteredDayViewings». */
+  /* Điểm gọi chính gồm «groupViewingsByTimeSession». */
   const timelineSections = useMemo<TimelineSessionGroup[]>(
     () => groupViewingsByTimeSession(filteredDayViewings),
     [filteredDayViewings]
   );
 
   // Eligible items in the current visible day scope
+  /* Tính lại «eligibleInScope» khi phụ thuộc thay đổi, gồm «filteredDayViewings», «nowMs». */
+  /* Điểm gọi chính gồm «filteredDayViewings.filter», «isViewingEligibleForDecision». */
   const eligibleInScope = useMemo(
     () => filteredDayViewings.filter(v => isViewingEligibleForDecision(v, nowMs)),
     [filteredDayViewings, nowMs]
   );
+  /* Tính lại «eligibleIdSet» khi phụ thuộc thay đổi, gồm «eligibleInScope». */
+  /* Điểm gọi chính gồm «eligibleInScope.map». */
   const eligibleIdSet = useMemo(
     () => new Set(eligibleInScope.map(v => v.bookingId)),
     [eligibleInScope]
   );
 
   // Keep selectedIds strictly valid within current visible eligible scope (never confirm hidden IDs!)
+  /* Tính lại «validSelectedIds» khi phụ thuộc thay đổi, gồm «selectedIds», «eligibleIdSet». */
+  /* Điểm gọi chính gồm «selectedIds.filter», «eligibleIdSet.has». */
   const validSelectedIds = useMemo(
     () => selectedIds.filter(id => eligibleIdSet.has(id)),
     [selectedIds, eligibleIdSet]
   );
+  /* Tính lại «validSelectedSet» khi phụ thuộc thay đổi, gồm «validSelectedIds». */
+  /* Xử lý «validSelectedSet» trong phạm vi «viewings-screen.tsx». */
   const validSelectedSet = useMemo(() => new Set(validSelectedIds), [validSelectedIds]);
+  /* Tính lại «selectedItems» khi phụ thuộc thay đổi, gồm «eligibleInScope», «validSelectedSet». */
+  /* Điểm gọi chính gồm «eligibleInScope.filter», «validSelectedSet.has». */
   const selectedItems = useMemo(
     () => eligibleInScope.filter(v => validSelectedSet.has(v.bookingId)),
     [eligibleInScope, validSelectedSet]
   );
 
+  /* Tính lại «nearestOtherDay» khi phụ thuộc thay đổi, gồm «propertyScopedViewings», «selectedDay». */
+  /* Điểm gọi chính gồm «findNearestDayWithViewings». */
   const nearestOtherDay = useMemo(
     () => findNearestDayWithViewings(propertyScopedViewings, selectedDay),
     [propertyScopedViewings, selectedDay]
   );
 
+  /* Tính lại «activeProperty» khi phụ thuộc thay đổi, gồm «managedProperties», «effectivePropertyId». */
+  /* Điểm gọi chính gồm «managedProperties.find». */
   const activeProperty = useMemo(
     () => managedProperties.find(p => p.propertyId === effectivePropertyId) || null,
     [managedProperties, effectivePropertyId]
@@ -247,6 +325,12 @@ export function ViewingsScreen({
   const hasActiveSearchOrFilter =
     Boolean(search.trim()) || statusFilter !== 'ALL' || sortOrder !== 'time-asc';
 
+  /* Giữ tham chiếu hàm «handleSelectDay» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «collapseAfter».
+   * Nhận «dateKey: string», «collapseAfter = false» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setSelectedDay», «setSelectedIds», «setFreeTimeNotice», «setCalendarExpanded».
+   */
   const handleSelectDay = useCallback((dateKey: string, collapseAfter = false) => {
     setSelectedDay(dateKey);
     setSelectedIds([]);
@@ -254,12 +338,24 @@ export function ViewingsScreen({
     if (collapseAfter) setCalendarExpanded(false);
   }, []);
 
+  /* Giữ tham chiếu hàm «handleSelectProperty» với danh sách phụ thuộc rỗng. */
+  /*
+   * Xử lý thao tác «handleSelectProperty» trong phạm vi nhà trọ.
+   * Nhận «propertyId: number | null» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setSelectedPropertyId», «setSelectedIds», «setFreeTimeNotice».
+   */
   const handleSelectProperty = useCallback((propertyId: number | null) => {
     setSelectedPropertyId(propertyId);
     setSelectedIds([]);
     setFreeTimeNotice(null);
   }, []);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «prev».
+   * Điểm gọi chính gồm «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setSelectionMode», «setSelectedIds», «setFreeTimeNotice».
+   * H04838 nhận thao tác từ E05747.
+   */
   const handleToggleBulkMode = () => {
     triggerHaptic('selection');
     setSelectionMode(prev => {
@@ -271,6 +367,13 @@ export function ViewingsScreen({
     });
   };
 
+  /* Giữ tham chiếu hàm «handleToggleSelectItem» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «prev.includes(bookingId)», «prev.length >= MAX_BATCH_APPROVAL_ITEMS».
+   * Nhận «bookingId: number» từ bên gọi.
+   * Điểm gọi chính gồm «prev.includes», «prev.filter».
+   * Các lời gọi cập nhật gồm «setSelectedIds».
+   */
   const handleToggleSelectItem = useCallback((bookingId: number) => {
     setSelectedIds(prev => {
       if (prev.includes(bookingId)) return prev.filter(id => id !== bookingId);
@@ -279,6 +382,12 @@ export function ViewingsScreen({
     });
   }, []);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!result.ok», «result.ids.length === 0», «result.overflowCount > 0».
+   * Điểm gọi chính gồm «triggerHaptic», «selectEligibleIdsForFreeTime».
+   * Các lời gọi cập nhật gồm «setFreeTimeNotice», «setSelectedIds».
+   * H04840 nhận thao tác từ E05751.
+   */
   const handleMatchFreeTime = () => {
     triggerHaptic('selection');
     const result = selectEligibleIdsForFreeTime(filteredDayViewings, {
@@ -307,12 +416,25 @@ export function ViewingsScreen({
     }
   };
 
+  /*
+   * Điểm gọi chính gồm «host.store.patchViewings», «host.store.refreshViewingsOnly».
+   * Nhận «updated: HostViewing» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setToastMessage».
+   * H04841 nhận thao tác từ E05772.
+   */
   const handleSingleConfirmed = (updated: HostViewing) => {
     host.store.patchViewings([updated]);
     void host.store.refreshViewingsOnly(true);
     setToastMessage(`Đã xác nhận lịch xem phòng của ${updated.renterName || 'khách thuê'}.`);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «updated.length > 0», «remainingFailedIds.length === 0».
+   * Nhận «updated: HostViewing[]», «remainingFailedIds: number[]» từ bên gọi.
+   * Điểm gọi chính gồm «host.store.patchViewings», «host.store.refreshViewingsOnly».
+   * Các lời gọi cập nhật gồm «setSelectedIds», «setSelectionMode», «setFreeTimeNotice», «setToastMessage».
+   * H04842 nhận thao tác từ E05775.
+   */
   const handleBulkConfirmed = (updated: HostViewing[], remainingFailedIds: number[]) => {
     if (updated.length > 0) {
       host.store.patchViewings(updated);
@@ -326,6 +448,11 @@ export function ViewingsScreen({
     }
   };
 
+  /* Giữ tham chiếu hàm «handleOpenDetail» với danh sách phụ thuộc rỗng. */
+  /*
+   * Điểm gọi chính gồm «router.push», «String».
+   * Nhận «item: HostViewing» từ bên gọi.
+   */
   const handleOpenDetail = useCallback((item: HostViewing) => {
     router.push({ pathname: '/host/viewing', params: { id: String(item.bookingId) } });
   }, []);
@@ -351,7 +478,7 @@ export function ViewingsScreen({
       {managedProperties.length > 0 && (
         <AnimatedPressable
           disabled={lockedPropId !== null || managedProperties.length <= 1}
-          onPress={() => {
+          /* khóa khi lockedPropId !== null || managedProperties.length <= 1 · hiển thị phụ thuộc managedProperties.length > 0 · cập nhật qua setPropertySheetOpen. E05737 → H04970. */ onPress={() => {
             triggerHaptic('selection');
             setPropertySheetOpen(true);
           }}
@@ -393,13 +520,13 @@ export function ViewingsScreen({
         selectedDay={selectedDay}
         todayKey={todayKey}
         expanded={calendarExpanded}
-        onToggleExpand={() => setCalendarExpanded(v => !v)}
-        onSelectDay={handleSelectDay}
+        /* cập nhật qua setCalendarExpanded. E05738. Setter cục bộ, xem effect khi giá trị đổi. */ onToggleExpand={() => setCalendarExpanded(v => !v)}
+        /* xét collapseAfter · cập nhật qua setSelectedDay, setSelectedIds, setFreeTimeNotice. E05739 → H04836. */ onSelectDay={handleSelectDay}
         dayMarkers={dayMarkers}
         propertyColors={propertyColors}
         legendProperties={activeProperty ? [activeProperty] : managedProperties}
         activePropertyId={effectivePropertyId}
-        onQuickSelectProperty={lockedPropId === null ? handleSelectProperty : undefined}
+        /* onQuickSelectProperty của HostAppointmentCalendar chuyển tới lockedPropId === null ? handleSelectProperty : undefined. E05740. */ onQuickSelectProperty={lockedPropId === null ? handleSelectProperty : undefined}
       />
 
       {/* Selected Day Title + Compact Daily Stats Row */}
@@ -414,7 +541,7 @@ export function ViewingsScreen({
         <View style={styles.statsRow}>
           <AnimatedPressable
             scaleTo={0.97}
-            onPress={() => {
+            /* cập nhật qua setStatusFilter. E05741 → H04970. */ onPress={() => {
               triggerHaptic('selection');
               setStatusFilter('ALL');
             }}
@@ -435,7 +562,7 @@ export function ViewingsScreen({
 
           <AnimatedPressable
             scaleTo={0.97}
-            onPress={() => {
+            /* cập nhật qua setStatusFilter. E05742 → H04970. */ onPress={() => {
               triggerHaptic('selection');
               setStatusFilter(prev => (prev === 'PENDING' ? 'ALL' : 'PENDING'));
             }}
@@ -466,7 +593,7 @@ export function ViewingsScreen({
 
           <AnimatedPressable
             scaleTo={0.97}
-            onPress={() => {
+            /* cập nhật qua setStatusFilter. E05743 → H04970. */ onPress={() => {
               triggerHaptic('selection');
               setStatusFilter(prev => (prev === 'APPROVED' ? 'ALL' : 'APPROVED'));
             }}
@@ -498,7 +625,7 @@ export function ViewingsScreen({
           <Feather name="search" size={16} color={c.textMuted} />
           <TextInput
             value={search}
-            onChangeText={val => {
+            /* «Tìm khách, SĐT, loại phòng...» · cập nhật qua setSearch, setSelectedIds. E05744. */ onChangeText={val => {
               setSearch(val);
               setSelectedIds([]);
             }}
@@ -509,7 +636,7 @@ export function ViewingsScreen({
           />
           {Boolean(search) && (
             <AnimatedPressable
-              onPress={() => setSearch('')}
+              /* hiển thị phụ thuộc Boolean(search) · cập nhật qua setSearch. E05745. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSearch('')}
               accessibilityLabel="Xóa tìm kiếm"
               style={styles.clearSearchBtn}
             >
@@ -519,7 +646,7 @@ export function ViewingsScreen({
         </View>
 
         <AnimatedPressable
-          onPress={() => {
+          /* cập nhật qua setFilterSheetOpen. E05746 → H04970. */ onPress={() => {
             triggerHaptic('selection');
             setFilterSheetOpen(true);
           }}
@@ -544,7 +671,7 @@ export function ViewingsScreen({
 
         {host.allowed && (
           <AnimatedPressable
-            onPress={handleToggleBulkMode}
+            /* hiển thị phụ thuộc host.allowed · xét prev · cập nhật qua setSelectionMode, setSelectedIds, setFreeTimeNotice. E05747 → H04838. */ onPress={handleToggleBulkMode}
             accessibilityRole="button"
             accessibilityLabel={selectionMode ? 'Tắt chế độ chọn nhiều' : 'Bật chế độ chọn nhiều'}
             style={[
@@ -583,7 +710,7 @@ export function ViewingsScreen({
             </View>
             {validSelectedIds.length > 0 && (
               <AnimatedPressable
-                onPress={() => {
+                /* hiển thị phụ thuộc validSelectedIds.length > 0 · cập nhật qua setSelectedIds. E05748 → H04970. */ onPress={() => {
                   triggerHaptic('selection');
                   setSelectedIds([]);
                 }}
@@ -595,7 +722,7 @@ export function ViewingsScreen({
 
           <View style={styles.timePickersRow}>
             <AnimatedPressable
-              onPress={() => {
+              /* hiển thị phụ thuộc selectionMode · cập nhật qua setTimePickerTarget. E05749 → H04970. */ onPress={() => {
                 triggerHaptic('selection');
                 setTimePickerTarget('from');
               }}
@@ -608,7 +735,7 @@ export function ViewingsScreen({
             <Feather name="arrow-right" size={16} color={c.textMuted} />
 
             <AnimatedPressable
-              onPress={() => {
+              /* hiển thị phụ thuộc selectionMode · cập nhật qua setTimePickerTarget. E05750 → H04970. */ onPress={() => {
                 triggerHaptic('selection');
                 setTimePickerTarget('to');
               }}
@@ -619,7 +746,7 @@ export function ViewingsScreen({
             </AnimatedPressable>
 
             <AnimatedPressable
-              onPress={handleMatchFreeTime}
+              /* hiển thị phụ thuộc selectionMode · xét !result.ok · cập nhật qua setFreeTimeNotice, setSelectedIds. E05751 → H04840. */ onPress={handleMatchFreeTime}
               style={styles.matchBtn}
             >
               <Text style={styles.matchBtnText}>Chọn lịch phù hợp</Text>
@@ -662,7 +789,7 @@ export function ViewingsScreen({
           <Feather name="wifi-off" size={15} color={c.error} />
           <Text style={styles.errorBannerText}>{host.errors.viewings}</Text>
           <AnimatedPressable
-            onPress={() => {
+            /* hiển thị phụ thuộc Boolean(host.errors.viewings). E05752. */ onPress={() => {
               void host.store.refreshViewingsOnly(false);
             }}
             style={styles.retryPill}
@@ -674,6 +801,11 @@ export function ViewingsScreen({
     </View>
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!isDataLoaded && !host.errors.viewings», «managedProperties.length === 0 && isDataLoaded», «pendingRegistrationCount > 0».
+   * Điểm gọi chính gồm «formatDateKeyVi».
+   * Trả về cây giao diện cho React render.
+   */
   const renderEmpty = () => {
     if (!isDataLoaded && !host.errors.viewings) {
       return <ContentLoading variant="list" count={3} message="Đang tải lịch xem phòng..." />;
@@ -691,7 +823,7 @@ export function ViewingsScreen({
               Bạn có {pendingRegistrationCount} hồ sơ đang chờ xử lý. Lịch yêu cầu xem phòng sẽ hiển thị ngay khi nhà trọ được duyệt.
             </Text>
             <AnimatedPressable
-              onPress={() => router.push('/host/properties')}
+              /* onPress của AnimatedPressable chuyển tới router.push. E05753. */ onPress={() => router.push('/host/properties')}
               style={styles.emptyActionBtn}
             >
               <Text style={styles.emptyActionText}>Xem nhà trọ của tôi</Text>
@@ -710,7 +842,7 @@ export function ViewingsScreen({
             Hãy đăng ký nhà trọ của bạn để bắt đầu tiếp nhận lịch xem phòng từ khách thuê tại Hòa Lạc.
           </Text>
           <AnimatedPressable
-            onPress={() => router.push('/host/property-registration')}
+            /* onPress của AnimatedPressable chuyển tới router.push. E05754. */ onPress={() => router.push('/host/property-registration')}
             style={styles.emptyActionBtn}
           >
             <Text style={styles.emptyActionText}>Đăng ký nhà trọ</Text>
@@ -730,7 +862,7 @@ export function ViewingsScreen({
             Thử đổi từ khóa tìm kiếm hoặc đặt lại bộ lọc trạng thái trong ngày này.
           </Text>
           <AnimatedPressable
-            onPress={() => {
+            /* cập nhật qua setSearch, setStatusFilter, setSortOrder. E05755. */ onPress={() => {
               setSearch('');
               setStatusFilter('ALL');
               setSortOrder('time-asc');
@@ -754,7 +886,7 @@ export function ViewingsScreen({
         </Text>
         {nearestOtherDay && (
           <AnimatedPressable
-            onPress={() => {
+            /* hiển thị phụ thuộc nearestOtherDay · xét collapseAfter · cập nhật qua setSelectedDay, setSelectedIds, setFreeTimeNotice. E05756 → H04970, H04836. */ onPress={() => {
               triggerHaptic('selection');
               handleSelectDay(nearestOtherDay, false);
             }}
@@ -780,7 +912,7 @@ export function ViewingsScreen({
         <View style={styles.headerLeft}>
           {onBack && (
             <AnimatedPressable
-              onPress={onBack}
+              /* hiển thị phụ thuộc onBack. E05757. Tra nơi truyền E04100. */ onPress={onBack}
               accessibilityRole="button"
               accessibilityLabel="Quay lại"
               style={styles.headerIconBtn}
@@ -799,7 +931,7 @@ export function ViewingsScreen({
         </View>
 
         <AnimatedPressable
-          onPress={() => {
+          /* cập nhật qua setCalendarExpanded. E05758 → H04970. */ onPress={() => {
             triggerHaptic('selection');
             setCalendarExpanded(prev => !prev);
           }}
@@ -841,7 +973,7 @@ export function ViewingsScreen({
           refreshControl={
             <RefreshControl
               refreshing={host.loading}
-              onRefresh={() => {
+              /* hiển thị phụ thuộc nhánh của !host.allowed. E05759. */ onRefresh={() => {
                 void host.store.refreshViewingsOnly(false);
               }}
               tintColor={c.primary}
@@ -866,9 +998,9 @@ export function ViewingsScreen({
               selectionMode={selectionMode}
               selected={validSelectedSet.has(item.bookingId)}
               selectionLimitReached={validSelectedIds.length >= MAX_BATCH_APPROVAL_ITEMS}
-              onToggleSelect={handleToggleSelectItem}
-              onPressDetail={handleOpenDetail}
-              onPressConfirm={setConfirmItem}
+              /* hiển thị phụ thuộc nhánh của !host.allowed · xét prev.includes(bookingId) · cập nhật qua setSelectedIds. E05760 → H04839. */ onToggleSelect={handleToggleSelectItem}
+              /* hiển thị phụ thuộc nhánh của !host.allowed. E05761 → H04843. */ onPressDetail={handleOpenDetail}
+              /* hiển thị phụ thuộc nhánh của !host.allowed · cập nhật qua setConfirmItem. E05762. Setter cục bộ, xem effect khi giá trị đổi. */ onPressConfirm={setConfirmItem}
               canDecide={host.allowed}
               nowMs={nowMs}
             />
@@ -891,7 +1023,7 @@ export function ViewingsScreen({
             </Text>
             {selectedItems.length > 0 && (
               <AnimatedPressable
-                onPress={() => {
+                /* hiển thị phụ thuộc selectedItems.length > 0 · cập nhật qua setSelectedIds. E05763 → H04970. */ onPress={() => {
                   triggerHaptic('selection');
                   setSelectedIds([]);
                 }}
@@ -902,7 +1034,7 @@ export function ViewingsScreen({
           </View>
           <AnimatedPressable
             disabled={selectedItems.length === 0}
-            onPress={() => {
+            /* khóa khi selectedItems.length === 0 · hiển thị phụ thuộc selectionMode · cập nhật qua setBulkConfirmOpen. E05764 → H04970. */ onPress={() => {
               triggerHaptic('selection');
               setBulkConfirmOpen(true);
             }}
@@ -927,8 +1059,8 @@ export function ViewingsScreen({
         propertyColors={propertyColors}
         pendingByProperty={pendingByProperty}
         totalPending={totalPending}
-        onSelect={handleSelectProperty}
-        onClose={() => setPropertySheetOpen(false)}
+        /* cập nhật qua setSelectedPropertyId, setSelectedIds, setFreeTimeNotice. E05765 → H04837. */ onSelect={handleSelectProperty}
+        /* cập nhật qua setPropertySheetOpen. E05766. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setPropertySheetOpen(false)}
       />
 
       <ViewingRequestFilterSheet
@@ -941,25 +1073,25 @@ export function ViewingsScreen({
         properties={managedProperties}
         propertyColors={propertyColors}
         lockProperty={lockedPropId !== null}
-        onApply={next => {
+        /* cập nhật qua setSelectedPropertyId, setStatusFilter, setSortOrder. E05767. */ onApply={next => {
           if (lockedPropId === null) setSelectedPropertyId(next.propertyId);
           setStatusFilter(next.status);
           setSortOrder(next.sort);
           setSelectedIds([]);
         }}
-        onClose={() => setFilterSheetOpen(false)}
+        /* cập nhật qua setFilterSheetOpen. E05768. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setFilterSheetOpen(false)}
       />
 
       <TimePickerSheet
         visible={timePickerTarget !== null}
         title={timePickerTarget === 'from' ? 'Chọn giờ bắt đầu rảnh' : 'Chọn giờ kết thúc rảnh'}
         value={timePickerTarget === 'from' ? fromTime : toTime}
-        onSelect={hhmm => {
+        /* cập nhật qua setFromTime, setToTime, setFreeTimeNotice. E05769. */ onSelect={hhmm => {
           if (timePickerTarget === 'from') setFromTime(hhmm);
           else setToTime(hhmm);
           setFreeTimeNotice(null);
         }}
-        onClose={() => setTimePickerTarget(null)}
+        /* cập nhật qua setTimePickerTarget. E05770. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setTimePickerTarget(null)}
       />
 
       <SingleConfirmViewingSheet
@@ -967,9 +1099,9 @@ export function ViewingsScreen({
         propertyColor={
           confirmItem ? propertyColors.get(confirmItem.propertyId) || c.primary : c.primary
         }
-        onClose={() => setConfirmItem(null)}
-        onConfirmed={handleSingleConfirmed}
-        onReloadRequested={() => {
+        /* cập nhật qua setConfirmItem. E05771. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setConfirmItem(null)}
+        /* cập nhật qua setToastMessage. E05772 → H04841. */ onConfirmed={handleSingleConfirmed}
+        /* onReloadRequested của SingleConfirmViewingSheet chuyển tới host.store.refreshViewingsOnly. E05773. */ onReloadRequested={() => {
           void host.store.refreshViewingsOnly(true);
         }}
       />
@@ -982,9 +1114,9 @@ export function ViewingsScreen({
           isValidFreeTimeRange(fromTime, toTime) ? { fromTime, toTime } : undefined
         }
         propertyColors={propertyColors}
-        onClose={() => setBulkConfirmOpen(false)}
-        onItemsConfirmed={handleBulkConfirmed}
-        onReloadRequested={() => {
+        /* cập nhật qua setBulkConfirmOpen. E05774. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setBulkConfirmOpen(false)}
+        /* xét updated.length > 0 · cập nhật qua setSelectedIds, setSelectionMode, setFreeTimeNotice. E05775 → H04842. */ onItemsConfirmed={handleBulkConfirmed}
+        /* onReloadRequested của BulkConfirmationSheet chuyển tới host.store.refreshViewingsOnly. E05776. */ onReloadRequested={() => {
           void host.store.refreshViewingsOnly(true);
         }}
       />

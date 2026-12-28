@@ -1,3 +1,9 @@
+/*
+ * Module Tài khoản và phân quyền · Web React.
+ * Định nghĩa kiểu hiển thị cho «profile-prototype-integration» với nhóm bộ chọn như «.prototype-profile».
+ * Được tham chiếu từ «ProfilePage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * profile-prototype-integration.css · F00744 · docs/modules/M06.md.
+ */
 /* Bindings and small-screen fixes; desktop geometry comes from the original CSS. */
 .prototype-profile button,.prototype-profile input { font-family:inherit; }
 .prototype-profile #sidebarBecomeHostItem .profile-nav-btn { justify-content:flex-start;text-align:left; }

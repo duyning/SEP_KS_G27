@@ -1,4 +1,3 @@
-import PublicFooter from '../components/layout/PublicFooter.jsx';
 import CommunityNotificationBell from '../components/CommunityNotificationBell.jsx';
 import HostIdentityImage from '../components/HostIdentityImage.jsx';
 import HostAccountApplicationForm from '../components/HostAccountApplicationForm.jsx';
@@ -706,7 +705,95 @@ export default function BecomeHostPrototype({
         </main>
       </div>
 
-      <PublicFooter />
+      <footer className="footer-wrapper">
+        <div className="container footer-grid">
+          <div className="footer-col col-brand">
+            <Link className="nav-brand" style={{ marginBottom: '16px' }} to="/">
+              <div className="brand-logo-icon">
+                <svg width="22" height="22" viewBox="0 0 48 48" fill="none">
+                  <path d="M16.5 40H11.5C9.29 40 7.5 38.21 7.5 36V21.2C7.5 19.82 8.15 18.52 9.26 17.69L21.66 8.43C23.05 7.39 24.95 7.39 26.34 8.43L38.74 17.69C39.85 18.52 40.5 19.82 40.5 21.2V36C40.5 38.21 38.71 40 36.5 40H31.5" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M17.4 33.2V27.4C17.4 23.75 20.35 20.8 24 20.8C27.65 20.8 30.6 23.75 30.6 27.4V33.2" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
+              <div className="brand-title-wrap">
+                <span className="brand-name" style={{ color: '#ffffff' }}>
+                  NestHub
+                </span>
+                <span className="brand-sub" style={{ color: 'var(--slate-400)' }}>
+                  Kết nối &amp; quản lý nhà trọ
+                </span>
+              </div>
+            </Link>
+            <p className="footer-desc">
+              Nền tảng kết nối phòng trọ sinh viên minh bạch, bảo vệ quyền lợi người thuê và hỗ trợ chủ nhà số hóa vận
+              hành nhà trọ tại Đô thị vệ tinh Hòa Lạc.
+            </p>
+          </div>
+
+          <div className="footer-col">
+            <h4 className="footer-col-title">Khu vực phòng trọ</h4>
+            <ul className="footer-links">
+              <li>
+                <Link to="/search?location=tan-xa">Phòng trọ Tân Xã (Gần ĐH FPT)</Link>
+              </li>
+              <li>
+                <Link to="/search?location=thach-hoa">Phòng trọ Thạch Hòa</Link>
+              </li>
+              <li>
+                <Link to="/search?location=binh-yen">Căn hộ mini Bình Yên</Link>
+              </li>
+              <li>
+                <Link to="/search?location=cnc">Phòng gần Khu Công nghệ cao</Link>
+              </li>
+              <li>
+                <Link to="/search?price=under-15">Phòng trọ giá rẻ sinh viên &lt; 2tr</Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="footer-col">
+            <h4 className="footer-col-title">Tiện ích hệ thống</h4>
+            <ul className="footer-links">
+              <li>
+                <Link to="/profile">Hồ sơ cá nhân</Link>
+              </li>
+              <li>
+                <Link to="/favorites">Phòng yêu thích</Link>
+              </li>
+              <li>
+                <Link to="/search">Tìm kiếm phòng trọ</Link>
+              </li>
+              <li>
+                <Link to="/become-host">Đăng ký làm chủ trọ</Link>
+              </li>
+              <li>
+                <a href="/#features">Quy trình xác minh chính chủ</a>
+              </li>
+            </ul>
+          </div>
+
+          <div className="footer-col">
+            <h4 className="footer-col-title">Trụ sở hỗ trợ sinh viên</h4>
+            <p className="footer-contact-item">📍 Văn phòng: Đường D1, Khu CNC Hòa Lạc, Thạch Thất, Hà Nội</p>
+            <p className="footer-contact-item">
+              📞 Hotline: <strong>0912 345 678</strong> (8:00 - 21:00)
+            </p>
+            <p className="footer-contact-item">✉️ Email: support@nesthub.vn</p>
+            <div className="verified-badge-footer">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
+              <span>Bảo vệ quyền lợi người thuê phòng trọ</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="footer-bottom">
+          <div className="container footer-bottom-inner">
+            <p>© 2026 NestHub. Bản quyền thuộc về nền tảng NestHub.</p>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

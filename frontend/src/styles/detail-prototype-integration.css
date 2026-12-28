@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho «detail-prototype-integration» với nhóm bộ chọn như «.prototype-detail».
+ * Được tham chiếu từ «AccommodationDetailPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * detail-prototype-integration.css · F00672 · docs/modules/M04.md.
+ */
 /* API and accessible React controls inside the original detail layout. */
 .prototype-detail .property-gallery-title {font-size:18px;margin:0 0 16px;color:var(--text-main,#0f172a)}
 .prototype-detail .selected-room-type h2 {font-size:22px;margin:0 0 8px;line-height:1.4}
@@ -69,6 +75,15 @@
  .prototype-detail .detail-photo-nav svg {width:20px}
  .prototype-detail .mobile-bottom-cta {padding-bottom:max(12px,env(safe-area-inset-bottom));z-index:45}
  .prototype-detail .footer-wrapper {padding-bottom:80px}
+}
+@media(max-width:540px){
+ .prototype-detail .mobile-bottom-cta {flex-direction:column;align-items:stretch;gap:8px;padding:8px 12px max(10px,env(safe-area-inset-bottom))}
+ .prototype-detail .mobile-price-group {flex-direction:row;align-items:baseline;gap:4px}
+ .prototype-detail .mobile-actions-group {align-items:stretch;gap:6px}
+ .prototype-detail .mobile-actions-group > * {display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px;text-align:center}
+ .prototype-detail .btn-mobile-call {white-space:nowrap}
+ .prototype-detail .btn-mobile-book {flex:1}
+ .prototype-detail .footer-wrapper {padding-bottom:calc(112px + env(safe-area-inset-bottom))}
 }
 @media(max-width:480px){
  .prototype-detail .btn-header-action {font-size:11px;gap:5px}

@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho vận hành · tài khoản · dịch vụ.
+ * Phụ thuộc nội bộ gồm «CreateStaffAccountRequest.java», «ModerationLog.java», «Service.java», «User.java», «UserRole.java», «UserStatus.java», «AppException.java».
+ * Được tham chiếu từ «AdminOverviewController.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «StaffAccountService», «Created», «create», «generatePassword», «pick».
+ * StaffAccountService.java · F01863 · docs/modules/M04.md. Bảng liên quan gồm users, moderation_logs.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -18,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 
+/* Cung cấp «StaffAccountService» trong phạm vi vận hành · tài khoản · dịch vụ. */
 @Service
 @RequiredArgsConstructor
 public class StaffAccountService {
@@ -33,8 +42,18 @@ public class StaffAccountService {
     private final PasswordEncoder encoder;
     private final StaffCredentialsDelivery delivery;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Created». */
     public record Created(Integer userId, String identifier, String fullName, UserRole role, String channel) {}
 
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate», «principal.getUserId», «admin.getStatus», «admin.getRole», «admin.getSessionVersion».
+     * Đầu vào gồm «principal» (User), «request» · yêu cầu (CreateStaffAccountRequest).
+     * Trả về «Created».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException».
+     * Điểm gọi trong mã gồm «AdminOverviewController.createStaff».
+     * H09060 · users, moderation_logs.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Created create(User principal, CreateStaffAccountRequest request) {
         User admin = users.findForRegistrationUpdate(principal.getUserId()).orElse(null);
@@ -69,6 +88,11 @@ public class StaffAccountService {
         return new Created(staff.getUserId(), contact.identifier(), name, staff.getRole(), contact.phone() ? "SMS" : "EMAIL");
     }
 
+    /*
+     * Thao tác chính đi qua «pick», «RANDOM.nextInt».
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «StaffAccountService.create».
+     */
     private static String generatePassword() {
         char[] password = new char[18];
         password[0] = pick(UPPER);
@@ -84,6 +108,12 @@ public class StaffAccountService {
         return new String(password);
     }
 
+    /*
+     * Thao tác chính đi qua «alphabet.charAt», «RANDOM.nextInt», «alphabet.length».
+     * Đầu vào gồm «alphabet» (String).
+     * Trả về «char».
+     * Điểm gọi trong mã gồm «StaffAccountService.generatePassword».
+     */
     private static char pick(String alphabet) {
         return alphabet.charAt(RANDOM.nextInt(alphabet.length()));
     }

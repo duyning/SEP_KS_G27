@@ -1,3 +1,10 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Kiểm thử.
+ * Bao phủ các hành vi của nhà trọ · nhóm · sự cố qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «MediaType.java», «PropertyGroupInvitationRepository.java», «JwtTokenProvider.java», «PropertyGroupLifecycleService.java».
+ * Điểm đọc đầu tiên gồm «PropertyGroupAndIncidentTests», «clean», «makeUser», «Setup», «createPropertySetup», «createContract», «api».
+ * PropertyGroupAndIncidentTests.java · F01926 · docs/modules/M13.md. Bảng liên quan gồm incident_report_attachments, incident_report_history, incident_reports, property_group_attachments.
+ */
 package org.hlrcs;
 
 import org.hlrcs.entity.*;
@@ -30,6 +37,7 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/* Kiểm thử các trường hợp của nhà trọ · nhóm · sự cố. */
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:group-incident-test;MODE=MySQL;DB_CLOSE_DELAY=-1",
         "community.ai.mode=OFF",
@@ -65,6 +73,7 @@ class PropertyGroupAndIncidentTests {
 
     @Autowired PropertyGroupLifecycleService lifecycle;
 
+    /* Thao tác chính đi qua «incidentAttachments.deleteAll», «incidentHistories.deleteAll», «incidents.deleteAll», «groupAttachments.deleteAll», «groupMessages.deleteAll». H09900 · incident_report_attachments, incident_report_history, incident_reports. */
     @BeforeEach
     void clean() {
         incidentAttachments.deleteAll();
@@ -80,6 +89,13 @@ class PropertyGroupAndIncidentTests {
         directConversations.deleteAll();
     }
 
+    /*
+     * Thao tác chính đi qua «users.save», «User.builder».
+     * Đầu vào gồm «fullName» · họ tên (String), «email» · địa chỉ thư điện tử (String), «phone» · điện thoại (String), «role» (UserRole).
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «PropertyGroupAndIncidentTests.createPropertySetup», «PropertyGroupAndIncidentTests.verifiedTenantActiveContractAutoJoinsGroupAndSeesLandlordContact», «PropertyGroupAndIncidentTests.unregisteredTenantReceivesInvitationRateLimitsAndAcceptsSingleUse».
+     * H09901 · users.
+     */
     private User makeUser(String fullName, String email, String phone, UserRole role) {
         return users.save(User.builder()
                 .email(email)
@@ -91,8 +107,16 @@ class PropertyGroupAndIncidentTests {
                 .build());
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Setup». */
     private record Setup(User host, Property property, Room room1, Room room2, String hostJwt) {}
 
+    /*
+     * Thao tác chính đi qua «makeUser», «UUID.randomUUID», «properties.save», «Property.builder», «roomTypes.save».
+     * Đầu vào gồm «name» · tên (String).
+     * Trả về «Setup».
+     * Điểm gọi trong mã gồm «PropertyGroupAndIncidentTests.verifiedTenantActiveContractAutoJoinsGroupAndSeesLandlordContact», «PropertyGroupAndIncidentTests.unregisteredTenantReceivesInvitationRateLimitsAndAcceptsSingleUse», «PropertyGroupAndIncidentTests.terminationRevokesAccessPreservesHistoryAndProtectsMultiContractTenants».
+     * H09902 · properties, room_types, rooms.
+     */
     private Setup createPropertySetup(String name) {
         User host = makeUser("Chủ trọ " + name, "host-" + UUID.randomUUID() + "@nesthub.test", "0901112233", UserRole.ROOM_HOST);
         Property prop = properties.save(Property.builder()
@@ -112,6 +136,13 @@ class PropertyGroupAndIncidentTests {
         return new Setup(host, prop, r1, r2, tokens.generateTokenFromUser(host));
     }
 
+    /*
+     * Thao tác chính đi qua «c.setRoomId», «room.getRoomId», «c.setOwnerId», «host.getUserId», «c.setStatus».
+     * Đầu vào gồm «prop» (Property), «room» (Room), «host» (User), «tenantName» (String), «tenantEmail» (String), «tenantPhone» (String), «status» · trạng thái (String).
+     * Trả về «RentalContract» với các giá trị trực tiếp như «c».
+     * Điểm gọi trong mã gồm «PropertyGroupAndIncidentTests.verifiedTenantActiveContractAutoJoinsGroupAndSeesLandlordContact», «PropertyGroupAndIncidentTests.unregisteredTenantReceivesInvitationRateLimitsAndAcceptsSingleUse», «PropertyGroupAndIncidentTests.terminationRevokesAccessPreservesHistoryAndProtectsMultiContractTenants».
+     * H09903 · rental_contracts, room_tenancies.
+     */
     private RentalContract createContract(Property prop, Room room, User host, String tenantName, String tenantEmail, String tenantPhone, String status) throws Exception {
         RentalContract c = new RentalContract();
         c.setRoomId(room.getRoomId());
@@ -147,6 +178,13 @@ class PropertyGroupAndIncidentTests {
         return c;
     }
 
+    /*
+     * Thao tác chính đi qua «MockMvcRequestBuilders.request», «org.springframework.http.HttpMethod.valueOf», «req.header», «req.contentType», «req.content».
+     * Đầu vào gồm «method» (String), «url» · địa chỉ (String), «jwt» (String), «body» · nội dung gửi (Object), «expectedStatus» (int).
+     * Trả về «JsonNode».
+     * Điểm dừng trong thân hàm gồm «(content.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyGroupAndIncidentTests.verifiedTenantActiveContractAutoJoinsGroupAndSeesLandlordContact», «PropertyGroupAndIncidentTests.unregisteredTenantReceivesInvitationRateLimitsAndAcceptsSingleUse», «PropertyGroupAndIncidentTests.terminationRevokesAccessPreservesHistoryAndProtectsMultiContractTenants».
+     */
     private JsonNode api(String method, String url, String jwt, Object body, int expectedStatus) throws Exception {
         var req = MockMvcRequestBuilders.request(org.springframework.http.HttpMethod.valueOf(method), url);
         if (jwt != null) req.header("Authorization", "Bearer " + jwt);
@@ -162,6 +200,11 @@ class PropertyGroupAndIncidentTests {
         return root.has("data") ? root.get("data") : root;
     }
 
+    /*
+     * Thao tác chính đi qua «ImageIO.write», «out.toByteArray».
+     * Trả về «byte[]».
+     * Điểm gọi trong mã gồm «PropertyGroupAndIncidentTests.incidentReportingPrivateSharedLifecycleAndHostDashboard».
+     */
     private byte[] tinyPng() throws Exception {
         BufferedImage img = new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -169,6 +212,7 @@ class PropertyGroupAndIncidentTests {
         return out.toByteArray();
     }
 
+    /* Thao tác chính đi qua «createPropertySetup», «UUID.randomUUID», «makeUser», «tokens.generateTokenFromUser», «createContract». H09906 · rental_contracts, property_group_chats, properties. T01029 đối chiếu qua assertEquals. */
     @Test
     void verifiedTenantActiveContractAutoJoinsGroupAndSeesLandlordContact() throws Exception {
         Setup setup = createPropertySetup("Nhà trọ An Khang");
@@ -211,6 +255,7 @@ class PropertyGroupAndIncidentTests {
         assertEquals("Nhà trọ An Khang Riverside", hubRenamed.path("groups").get(0).path("title").asString());
     }
 
+    /* Thao tác chính đi qua «createPropertySetup», «UUID.randomUUID», «createContract», «lifecycle.syncContract», «api». H09907 · property_group_invitations. T01030 đối chiếu qua assertEquals, assertTrue. */
     @Test
     void unregisteredTenantReceivesInvitationRateLimitsAndAcceptsSingleUse() throws Exception {
         Setup setup = createPropertySetup("Nhà trọ Bình Minh");
@@ -258,6 +303,7 @@ class PropertyGroupAndIncidentTests {
         api("POST", "/api/messaging/invitations/accept", tokens.generateTokenFromUser(other), Map.of("token", rawToken), 409);
     }
 
+    /* Thao tác chính đi qua «createPropertySetup», «UUID.randomUUID», «makeUser», «tokens.generateTokenFromUser», «createContract». H09908 · rental_contracts. T01031 đối chiếu qua assertTrue. */
     @Test
     void terminationRevokesAccessPreservesHistoryAndProtectsMultiContractTenants() throws Exception {
         Setup setup = createPropertySetup("Nhà trọ Sen Hồng");
@@ -297,6 +343,7 @@ class PropertyGroupAndIncidentTests {
         assertTrue(keptMessage, "Message history must be preserved after member revocation");
     }
 
+    /* Thao tác chính đi qua «createPropertySetup», «UUID.randomUUID», «makeUser», «tokens.generateTokenFromUser», «createContract». T01032 đối chiếu qua assertEquals, assertTrue, assertFalse. Thiết lập phụ thuộc qua MockMvcRequestBuilders.get. */
     @Test
     void groupChatAnnouncementsPinningSearchUnreadAndMemberPrivacy() throws Exception {
         Setup setup = createPropertySetup("Nhà trọ Hoa Mai");
@@ -362,6 +409,7 @@ class PropertyGroupAndIncidentTests {
         assertFalse(detailRaw.contains(secretPhone), "Group member payload must not expose tenant phone");
     }
 
+    /* Thao tác chính đi qua «createPropertySetup», «makeUser», «UUID.randomUUID», «tokens.generateTokenFromUser», «lifecycle.syncContract». T01033 đối chiếu qua assertEquals, assertTrue. Thiết lập phụ thuộc qua MockMvcRequestBuilders.multipart, MockMvcRequestBuilders.get. */
     @Test
     void incidentReportingPrivateSharedLifecycleAndHostDashboard() throws Exception {
         Setup setup = createPropertySetup("Nhà trọ Hòa Lạc");
@@ -467,6 +515,7 @@ class PropertyGroupAndIncidentTests {
         assertEquals(privateId, resolvedOnly.path("items").get(0).path("id").asLong());
     }
 
+    /* Thao tác chính đi qua «createPropertySetup», «makeUser», «UUID.randomUUID», «tokens.generateTokenFromUser», «createContract». T01034 đối chiếu qua assertTrue, assertEquals. */
     @Test
     void hostMessagingHubReturnsOnlyOwnTenantContactsPropertiesAndPendingIncidentCount() throws Exception {
         Setup setupA = createPropertySetup("Nhà trọ A");

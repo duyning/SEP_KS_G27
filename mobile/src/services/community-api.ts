@@ -1,3 +1,11 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Mobile Expo.
+ * Cung cấp các thao tác cộng đồng cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «accommodations.ts», «community.ts».
+ * Được tham chiếu từ «community.tsx», «[postId].tsx», «create.tsx», «mine.tsx», «community-api.web.ts». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «CommunityApiError», «constructor», «extractFieldErrors», «CommunityFeedQuery», «fetchCommunityFeed», «fetchCommunityPostDetail», «fetchMyCommunityPostCount».
+ * community-api.ts · F01140 · docs/modules/M08.md.
+ */
 import { File, Paths } from 'expo-file-system';
 import { fetch as expoFetch } from 'expo/fetch';
 import { getApiBase, requestJson } from './accommodations';
@@ -20,10 +28,15 @@ import {
 
 const UPLOAD_TIMEOUT_MS = 120_000;
 
+/* Tổ chức phương thức và trạng thái cho cộng đồng. */
 export class CommunityApiError extends Error {
   status: number;
   fields?: Record<string, string>;
 
+  /*
+   * Xử lý «constructor» trong phạm vi cộng đồng.
+   * Nhận «message: string», «status = 0», «fields?: Record<string, string>» từ bên gọi.
+   */
   constructor(message: string, status = 0, fields?: Record<string, string>) {
     super(message);
     this.name = 'CommunityApiError';
@@ -32,6 +45,13 @@ export class CommunityApiError extends Error {
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!data || typeof data !== 'object' || Array.isArray(data)», «typeof v === 'string' && v.trim()», «Object.keys(out).length».
+ * Nhận «data: unknown» từ bên gọi.
+ * Điểm gọi chính gồm «v.trim».
+ * Điểm gọi trong mã gồm «submitOrResubmitCommunityPost», «submitCommunityReport».
+ * H05094 được tham chiếu từ submitOrResubmitCommunityPost, submitCommunityReport.
+ */
 function extractFieldErrors(data: unknown): Record<string, string> | undefined {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return undefined;
   const out: Record<string, string> = {};
@@ -41,6 +61,7 @@ function extractFieldErrors(data: unknown): Record<string, string> | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng. */
 export interface CommunityFeedQuery {
   mine?: boolean;
   category?: CommunityCategoryFilter;
@@ -52,6 +73,14 @@ export interface CommunityFeedQuery {
   signal?: AbortSignal;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «query.category», «query.q?.trim()», «query.location && query.location !== 'all'».
+ * Nhận «query: CommunityFeedQuery = {}» từ bên gọi.
+ * Điểm gọi chính gồm «params.set», «query.q.trim», «requestJson», «getApiBase», «params.toString», «rawItems.map».
+ * Xử lý lỗi qua «CommunityApiError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05095 được tham chiếu từ CommunityFeedScreen, MyCommunityPostsScreen.
+ */
 export async function fetchCommunityFeed(
   query: CommunityFeedQuery = {}
 ): Promise<CommunityFeedPage> {
@@ -92,6 +121,14 @@ export async function fetchCommunityFeed(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «mine», «token», «!response.ok || result?.success !== true || !result.data».
+ * Nhận «postId: number», «mine: boolean», «token?: string | null», «signal?: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «requestJson», «getApiBase», «normalizeCommunityPost».
+ * Xử lý lỗi qua «CommunityApiError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05096 được tham chiếu từ load, init.
+ */
 export async function fetchCommunityPostDetail(
   postId: number,
   mine: boolean,
@@ -119,6 +156,13 @@ export async function fetchCommunityPostDetail(
   return normalizeCommunityPost(result.data);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!response.ok || result?.success !== true», «Number.isFinite(Number(result.data))».
+ * Nhận «token: string», «signal?: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «requestJson», «getApiBase», «Number».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05097 được tham chiếu từ CommunityFeedScreen.
+ */
 export async function fetchMyCommunityPostCount(
   token: string,
   signal?: AbortSignal
@@ -132,6 +176,15 @@ export async function fetchMyCommunityPostCount(
   return Number.isFinite(Number(result.data)) ? Number(result.data) : 0;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «editPostId», «!photos.length && !video», «!response.ok || result?.success !== true || !result.data».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «getApiBase», «requestJson», «extractFieldErrors», «normalizeCommunityPost», «Date.now», «slice».
+ * Các lời gọi cập nhật gồm «setTimeout».
+ * Xử lý lỗi qua «CommunityApiError», «err», «throw».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05098 được tham chiếu từ handleFinalSubmit.
+ */
 export async function submitOrResubmitCommunityPost(options: {
   editPostId?: number | null;
   payload: CommunityPostPayload;
@@ -179,6 +232,7 @@ export async function submitOrResubmitCommunityPost(options: {
   );
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
+  /* Điểm gọi chính gồm «controller.abort». */
   const onParentAbort = () => controller.abort();
   signal?.addEventListener('abort', onParentAbort, { once: true });
 
@@ -240,6 +294,13 @@ export async function submitOrResubmitCommunityPost(options: {
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!response.ok || result?.success === false».
+ * Nhận «postId: number», «token: string», «signal?: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «requestJson», «getApiBase».
+ * Xử lý lỗi qua «CommunityApiError».
+ * H05100 được tham chiếu từ handleConfirmDelete.
+ */
 export async function deleteCommunityPost(
   postId: number,
   token: string,
@@ -262,6 +323,14 @@ export async function deleteCommunityPost(
 /* Comments API                                                               */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!response.ok || result?.success !== true || !result.data», «Array.isArray(d.items)».
+ * Nhận «postId: number», «page = 0», «size = 20», «signal?: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «requestJson», «getApiBase», «Number».
+ * Xử lý lỗi qua «CommunityApiError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05101 được tham chiếu từ CommunityPostDetailScreen.
+ */
 export async function fetchPostComments(
   postId: number,
   page = 0,
@@ -292,6 +361,14 @@ export async function fetchPostComments(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!response.ok || result?.success !== true || !result.data».
+ * Nhận «postId: number», «content: string», «token: string», «signal?: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «requestJson», «getApiBase», «content.trim».
+ * Xử lý lỗi qua «CommunityApiError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05102 được tham chiếu từ handlePostComment.
+ */
 export async function createPostComment(
   postId: number,
   content: string,
@@ -320,6 +397,13 @@ export async function createPostComment(
   return result.data as CommunityComment;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!response.ok || result?.success === false».
+ * Nhận «postId: number», «commentId: number», «token: string», «signal?: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «requestJson», «getApiBase».
+ * Xử lý lỗi qua «CommunityApiError».
+ * H05103 được tham chiếu từ onPress.
+ */
 export async function deletePostComment(
   postId: number,
   commentId: number,
@@ -343,6 +427,15 @@ export async function deletePostComment(
 /* Reports API                                                                */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «evidence», «file.type === evidence.mimeType», «!response.ok || result?.success !== true || !result.data».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «Date.now», «slice», «toString», «controller.abort», «signal.addEventListener», «reportFile.write».
+ * Các lời gọi cập nhật gồm «setTimeout».
+ * Xử lý lỗi qua «CommunityApiError», «catch».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05104 được tham chiếu từ handleSubmitReport.
+ */
 export async function submitCommunityReport(options: {
   postId: number;
   reason: CommunityReportReason;
@@ -358,6 +451,7 @@ export async function submitCommunityReport(options: {
   );
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 45_000);
+  /* Điểm gọi chính gồm «controller.abort». */
   const onParentAbort = () => controller.abort();
   signal?.addEventListener('abort', onParentAbort, { once: true });
 
@@ -400,6 +494,14 @@ export async function submitCommunityReport(options: {
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!response.ok || result?.success !== true || !result.data», «Array.isArray(d.content)».
+ * Nhận «page = 0», «token: string», «signal?: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «requestJson», «getApiBase», «Number».
+ * Xử lý lỗi qua «CommunityApiError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05106 được tham chiếu từ MyCommunityPostsScreen.
+ */
 export async function fetchMyCommunityReports(
   page = 0,
   token: string,

@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «FieldValidationException.java».
+ * Điểm đọc đầu tiên gồm «CommunityBoundaryUnitTest», «boundaryCases».
+ * CommunityBoundaryUnitTest.java · F01950 · docs/modules/M08.md.
+ */
 package org.hlrcs.service;
 import org.hlrcs.entity.*;
 import org.hlrcs.entity.enums.*;
@@ -16,7 +23,16 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng.
+ * Kế thừa «CommunityUnitSupport».
+ */
 class CommunityBoundaryUnitTest extends CommunityUnitSupport {
+    /*
+     * Thao tác chính đi qua «add», «when», «f.scanner.configured», «ReflectionTestUtils.setField», «f.s.processNext».
+     * Trả về «List<DynamicTest>» với các giá trị trực tiếp như «true», «cases».
+     * T01179 đối chiếu qua verifyNoInteractions, assertThrows, verify. Thiết lập phụ thuộc qua when, mock.
+     */
     @TestFactory List<DynamicTest> boundaryCases(){
         add("CommunityAutoModeration.processNext","Abnormal","Mode switches OFF after initial check, before decision lock","Recheck inside lock stops claim",()->{var f=new CommunityAutoModerationUnitTest.F(CommunityAutoModeration.Mode.AUTO,true);when(f.scanner.configured()).thenAnswer(i->{ReflectionTestUtils.setField(f.s,"mode",CommunityAutoModeration.Mode.OFF);return true;});f.s.processNext();verifyNoInteractions(f.jobs);});
         add("CommunityPostFormatting.validate","Abnormal","JSON parser returns Java null","FieldValidationException",()->{var mapper=mock(tools.jackson.databind.ObjectMapper.class);when(mapper.readTree("{}")).thenReturn((tools.jackson.databind.JsonNode)null);assertThrows(FieldValidationException.class,()->CommunityPostFormatting.validate(mapper,"{}",""));});

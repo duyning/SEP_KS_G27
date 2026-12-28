@@ -1,3 +1,5 @@
+-- Module Khởi chạy, giao diện chung và kiểm thử · MySQL. 20261114_service_custom_areas.sql · F01272 · docs/modules/M04.md.
+-- Chuẩn bị hoặc thay đổi dữ liệu MySQL cho dịch vụ.
 -- MySQL: additive migration for proposals and their approved public snapshots.
 -- Run before deploying the backend. Safe to rerun if Hibernate has added a column.
 -- Legacy service_area text is preserved; the application splits legacy values

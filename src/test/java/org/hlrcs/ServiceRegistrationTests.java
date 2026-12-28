@@ -1,3 +1,10 @@
+/*
+ * Module Dịch vụ và xét duyệt · Kiểm thử.
+ * Bao phủ các hành vi của dịch vụ · đăng ký qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «CapabilityRepository.java», «ModerationLogRepository.java», «ServiceDocumentRepository.java», «ServiceRegistrationRepository.java», «ServiceRepository.java», «UserCapabilityRepository.java», «UserNoticeRepository.java».
+ * Điểm đọc đầu tiên gồm «ServiceRegistrationTests», «approvedAndRejectedServiceNoticesUseTheExistingInboxAndExactApplicationLink», «supplementRoundsAndFinalReviewNotifyApplicantInRealtimeWithoutLeakingToOthers», «concurrentReviewsCreateOnlyOneNoticeAndFailedActionsCreateNone», «formerAiAccountCannotReviewApplications», «account», «uri».
+ * ServiceRegistrationTests.java · F01936 · docs/modules/M12.md. Bảng liên quan gồm user_notices, users, service_registrations, services.
+ */
 package org.hlrcs;
 
 import org.junit.jupiter.api.Test;
@@ -16,6 +23,7 @@ import java.net.http.*;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+/* Kiểm thử các trường hợp của dịch vụ · đăng ký. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -38,6 +46,7 @@ class ServiceRegistrationTests {
     @Autowired org.springframework.test.web.servlet.MockMvc mvc;
     private final HttpClient client = HttpClient.newHttpClient();
 
+    /* Thao tác chính đi qua «account», «token», «application», «review», «decisions.get». H10030 · user_notices. T01094 đối chiếu qua assertEquals, assertTrue. */
     @Test void approvedAndRejectedServiceNoticesUseTheExistingInboxAndExactApplicationLink() throws Exception {
         for (var decisions : List.of(List.of("APPROVE","APPROVE"),List.of("REJECT","REJECT"),List.of("APPROVE","REJECT"))) {
             var owner=account();String own=token(owner), stranger=token(account());int id=application(owner);
@@ -61,6 +70,7 @@ class ServiceRegistrationTests {
         }
     }
 
+    /* Thao tác chính đi qua «account», «token», «application», «mvc.perform», «org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get». H10031 · user_notices. T01095 đối chiếu qua assertEquals, assertTrue. Thiết lập phụ thuộc qua org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get. */
     @Test void supplementRoundsAndFinalReviewNotifyApplicantInRealtimeWithoutLeakingToOthers() throws Exception {
         var owner=account();String own=token(owner), stranger=token(account()), staff=token(account(UserRole.STAFF));int id=application(owner);
         var ownerStream=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/viewings/updates")
@@ -82,6 +92,11 @@ class ServiceRegistrationTests {
         assertEquals(0,json.readTree(api(stranger,"GET","/api/notifications?category=APPLICATION",null).body()).path("data").path("items").size());
     }
 
+    /*
+     * Thao tác chính đi qua «account», «token», «application», «assertEquals», «review».
+     * Có nhánh phát sinh «RuntimeException».
+     * H10032 · user_notices. T01096 đối chiếu qua assertEquals, assertTrue.
+     */
     @Test void concurrentReviewsCreateOnlyOneNoticeAndFailedActionsCreateNone() throws Exception {
         var owner=account();String own=token(owner), staff=token(account(UserRole.STAFF)), admin=token(account(UserRole.ADMIN));int id=application(owner);
         assertEquals(403,review(own,id,"APPROVE","APPROVE","").statusCode());
@@ -94,6 +109,7 @@ class ServiceRegistrationTests {
         assertEquals(1,notices.findByRecipient_UserId(owner.getUserId()).size());
     }
 
+    /* Thao tác chính đi qua «account», «application», «users.save», «User.builder», «encoder.encode». H10033 · users, service_registrations, services. T01097 đối chiếu qua assertEquals, assertFalse, assertTrue. */
     @Test void formerAiAccountCannotReviewApplications() throws Exception {
         var owner = account(); int id = application(owner);
         var actor = users.save(User.builder().email("service-review-ai@system.invalid").fullName("AI xét duyệt dịch vụ")
@@ -104,31 +120,73 @@ class ServiceRegistrationTests {
         assertTrue(capabilities.findByUser_UserId(owner.getUserId()).isEmpty());
     }
 
+    /*
+     * Thao tác chính đi qua «account».
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.approvedAndRejectedServiceNoticesUseTheExistingInboxAndExactApplicationLink», «ServiceRegistrationTests.supplementRoundsAndFinalReviewNotifyApplicantInRealtimeWithoutLeakingToOthers», «ServiceRegistrationTests.concurrentReviewsCreateOnlyOneNoticeAndFailedActionsCreateNone».
+     */
     private User account() {
         return account(UserRole.USER);
     }
+    /*
+     * Thao tác chính đi qua «users.save», «User.builder», «UUID.randomUUID», «encoder.encode».
+     * Đầu vào gồm «role» (UserRole).
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.approvedAndRejectedServiceNoticesUseTheExistingInboxAndExactApplicationLink», «ServiceRegistrationTests.supplementRoundsAndFinalReviewNotifyApplicantInRealtimeWithoutLeakingToOthers», «ServiceRegistrationTests.concurrentReviewsCreateOnlyOneNoticeAndFailedActionsCreateNone».
+     * H10035 · users.
+     */
     private User account(UserRole role) {
         return users.save(User.builder().email("service-" + UUID.randomUUID() + "@test.local")
                 .fullName("Người đăng ký").passwordHash(encoder.encode("Test@123456"))
                 .role(role).status(UserStatus.ACTIVE).build());
     }
+    /*
+     * Thao tác chính đi qua «URI.create», «environment.getProperty».
+     * Đầu vào gồm «path» (String).
+     * Trả về «URI».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.token», «ServiceRegistrationTests.get», «ServiceRegistrationTests.submit».
+     */
     private URI uri(String path) { return URI.create("http://localhost:" + environment.getProperty("local.server.port") + path); }
+    /*
+     * Thao tác chính đi qua «client.send», «HttpRequest.newBuilder», «uri», «HttpRequest.BodyPublishers.ofString», «json.writeValueAsString».
+     * Đầu vào gồm «user» (User).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.approvedAndRejectedServiceNoticesUseTheExistingInboxAndExactApplicationLink», «ServiceRegistrationTests.supplementRoundsAndFinalReviewNotifyApplicantInRealtimeWithoutLeakingToOthers», «ServiceRegistrationTests.concurrentReviewsCreateOnlyOneNoticeAndFailedActionsCreateNone».
+     */
     private String token(User user) throws Exception {
         var response = client.send(HttpRequest.newBuilder(uri("/api/auth/login")).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("email", user.getEmail(), "password", "Test@123456")))).build(), HttpResponse.BodyHandlers.ofString());
         assertEquals(200, response.statusCode(), response.body());
         return json.readTree(response.body()).path("data").path("accessToken").asString();
     }
+    /*
+     * Thao tác chính đi qua «categories.findAll».
+     * Trả về «Map<String, Object>».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.application», «ServiceRegistrationTests.identitySubmit», «ServiceRegistrationTests.newRegistrationRequiresAtLeastOneImage».
+     * H10038 · service_categories.
+     */
     private Map<String, Object> details() {
         return new HashMap<>(Map.of("applicantName", "Nguyễn Văn An", "categoryId", categories.findAll().get(0).getCategoryId(),
                 "serviceName", "Dịch vụ chuyển trọ", "description", "Dịch vụ chuyển trọ sinh viên tại Hòa Lạc.",
                 "pricingType", "FIXED", "price", 150000, "serviceArea", "Tân Xã, Thạch Hòa", "contactPhone", "0987654321", "contactEmail", "contact@example.com"));
     }
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «request.header», «client.send», «request.GET».
+     * Đầu vào gồm «token» (String), «path» (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.identityFilesArePrivateAndStaffCanReadBothSides», «ServiceRegistrationTests.pendingApplicationsCanBeCancelledOnlyByOwnerWithFreshRevision», «ServiceRegistrationTests.supplementRoundTripKeepsIdentityPrivateFilesAndRequiresFreshReview».
+     */
     private HttpResponse<String> get(String token, String path) throws Exception {
         var request = HttpRequest.newBuilder(uri("/api/service-registrations" + path));
         if (token != null) request.header("Authorization", "Bearer " + token);
         return client.send(request.GET().build(), HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «json.writeValueAsString», «body.append», «bytes.write», «body.toString», «cover».
+     * Đầu vào gồm «token» (String), «data» (Map<String, Object>), «fileContent» (String), «count» (int).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.application», «ServiceRegistrationTests.publicCatalogueFiltersDatabaseCategoriesAndOmitsEveryIneligibleState», «ServiceRegistrationTests.submissionPersistsFullProfileAndPrivateDocumentsWithoutGrantingCapability».
+     */
     private HttpResponse<String> submit(String token, Map<String, Object> data, String fileContent, int count) throws Exception {
         String boundary = "ServiceTestBoundary";
         var body = new StringBuilder("--" + boundary + "\r\nContent-Disposition: form-data; name=\"details\"\r\nContent-Type: application/json\r\n\r\n" + json.writeValueAsString(data) + "\r\n");
@@ -144,26 +202,62 @@ class ServiceRegistrationTests {
         if (token != null) request.header("Authorization", "Bearer " + token);
         return client.send(request.POST(HttpRequest.BodyPublishers.ofByteArray(bytes.toByteArray())).build(), HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «builder.header», «client.send», «builder.method».
+     * Đầu vào gồm «token» (String), «method» (String), «path» (String), «data» (Object).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.approvedAndRejectedServiceNoticesUseTheExistingInboxAndExactApplicationLink», «ServiceRegistrationTests.supplementRoundsAndFinalReviewNotifyApplicantInRealtimeWithoutLeakingToOthers», «ServiceRegistrationTests.reviewRevision».
+     */
     private HttpResponse<String> api(String token, String method, String path, Object data) throws Exception {
         var builder = HttpRequest.newBuilder(uri(path));
         if (token != null) builder.header("Authorization", "Bearer " + token);
         if (data != null) builder.header("Content-Type", "application/json");
         return client.send(builder.method(method, data == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json.writeValueAsString(data))).build(), HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «application», «details».
+     * Đầu vào gồm «owner» (User).
+     * Trả về «int».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.approvedAndRejectedServiceNoticesUseTheExistingInboxAndExactApplicationLink», «ServiceRegistrationTests.supplementRoundsAndFinalReviewNotifyApplicantInRealtimeWithoutLeakingToOthers», «ServiceRegistrationTests.concurrentReviewsCreateOnlyOneNoticeAndFailedActionsCreateNone».
+     */
     private int application(User owner) throws Exception {
         return application(owner, details());
     }
+    /*
+     * Thao tác chính đi qua «submit», «token», «assertEquals», «result.statusCode», «result.body».
+     * Đầu vào gồm «owner» (User), «details» (Map<String, Object>).
+     * Trả về «int».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.approvedAndRejectedServiceNoticesUseTheExistingInboxAndExactApplicationLink», «ServiceRegistrationTests.supplementRoundsAndFinalReviewNotifyApplicantInRealtimeWithoutLeakingToOthers», «ServiceRegistrationTests.concurrentReviewsCreateOnlyOneNoticeAndFailedActionsCreateNone».
+     */
     private int application(User owner, Map<String, Object> details) throws Exception {
         var result = submit(token(owner), details, "%PDF-1.4\nverification document", 1);
         assertEquals(201, result.statusCode(), result.body());
         return json.readTree(result.body()).path("data").path("registrationId").asInt();
     }
+    /*
+     * Thao tác chính đi qua «reviewRevision».
+     * Đầu vào gồm «staff» (String), «id» · định danh (int), «cap» (String), «listing» (String), «reason» · lý do (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.approvedAndRejectedServiceNoticesUseTheExistingInboxAndExactApplicationLink», «ServiceRegistrationTests.concurrentReviewsCreateOnlyOneNoticeAndFailedActionsCreateNone», «ServiceRegistrationTests.formerAiAccountCannotReviewApplications».
+     */
     private HttpResponse<String> review(String staff, int id, String cap, String listing, String reason) throws Exception {
         return reviewRevision(staff, id, cap, listing, reason, 0);
     }
+    /*
+     * Thao tác chính đi qua «api».
+     * Đầu vào gồm «staff» (String), «id» · định danh (int), «cap» (String), «listing» (String), «reason» · lý do (String), «revision» (int).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.supplementRoundsAndFinalReviewNotifyApplicantInRealtimeWithoutLeakingToOthers», «ServiceRegistrationTests.concurrentReviewsCreateOnlyOneNoticeAndFailedActionsCreateNone», «ServiceRegistrationTests.review».
+     */
     private HttpResponse<String> reviewRevision(String staff, int id, String cap, String listing, String reason, int revision) throws Exception {
         return api(staff, "POST", "/api/staff/service-applications/" + id + "/review", Map.of("capabilityDecision", cap, "listingDecision", listing, "reason", reason, "revision", revision));
     }
+    /*
+     * Thao tác chính đi qua «bytes.write», «json.writeValueAsString», «images.add», «images.addAll», «Arrays.asList».
+     * Đầu vào gồm «token» (String), «path» (String), «details» (Object), «document» (boolean), «image» (byte[]), «moreImages» (byte[][]).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.newRegistrationRequiresAtLeastOneImage», «ServiceRegistrationTests.pendingApplicationsCanBeCancelledOnlyByOwnerWithFreshRevision», «ServiceRegistrationTests.galleriesArePrivateAtomicAndPublishedOnlyAfterApproval».
+     */
     private HttpResponse<String> serviceMultipart(String token, String path, Object details, boolean document, byte[] image, byte[]... moreImages) throws Exception {
         String boundary="ServiceManagementBoundary";
         var bytes=new java.io.ByteArrayOutputStream();
@@ -176,11 +270,22 @@ class ServiceRegistrationTests {
         return client.send(HttpRequest.newBuilder(uri(path)).header("Authorization","Bearer "+token).header("Content-Type","multipart/form-data; boundary="+boundary)
                 .POST(HttpRequest.BodyPublishers.ofByteArray(bytes.toByteArray())).build(),HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «javax.imageio.ImageIO.write», «bytes.toByteArray».
+     * Trả về «byte[]».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.requiresBothActualImageSidesAndRollsBackInvalidUploads», «ServiceRegistrationTests.identityParts».
+     */
     private byte[] identityImage() throws Exception {
         var bytes = new java.io.ByteArrayOutputStream();
         javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(16, 10, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", bytes);
         return bytes.toByteArray();
     }
+    /*
+     * Thao tác chính đi qua «bytes.write», «json.writeValueAsString», «details», «cover», «client.send».
+     * Đầu vào gồm «token» (String), «sides» (List<String>), «identity» (byte[]), «mime» (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.requiresBothActualImageSidesAndRollsBackInvalidUploads».
+     */
     private HttpResponse<String> identitySubmit(String token, List<String> sides, byte[] identity, String mime) throws Exception {
         String boundary = "IdentityBoundary";
         var bytes = new java.io.ByteArrayOutputStream();
@@ -196,6 +301,7 @@ class ServiceRegistrationTests {
                 .header("Content-Type", "multipart/form-data; boundary=" + boundary)
                 .POST(HttpRequest.BodyPublishers.ofByteArray(bytes.toByteArray())).build(), HttpResponse.BodyHandlers.ofString());
     }
+    /* Thao tác chính đi qua «account», «token», «assertEquals», «identitySubmit», «identityImage». H10049 · service_registrations. T01098 đối chiếu qua assertEquals, assertTrue. */
     @Test void requiresBothActualImageSidesAndRollsBackInvalidUploads() throws Exception {
         var owner = account(); String own = token(owner);
         for (var sides : List.of(List.<String>of(), List.of("idCardFront"), List.of("idCardBack"))) {
@@ -210,6 +316,7 @@ class ServiceRegistrationTests {
         assertEquals(400, identitySubmit(own, List.of("idCardFront", "idCardBack"), "%PDF-1.4".getBytes(), "application/pdf").statusCode());
         assertEquals(201, identitySubmit(own, List.of("idCardFront", "idCardBack"), identityImage(), "image/png").statusCode());
     }
+    /* Thao tác chính đi qua «account», «application», «token», «documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc», «documents.deleteAll». H10050 · service_documents, service_registrations, user_capabilities. T01099 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void legacyMissingIdentityCannotApproveEvenCapabilityOnlyButCanRequestSupplementOrReject() throws Exception {
         var owner = account(); int id = application(owner); String staff = token(account(UserRole.STAFF));
         var evidence = documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(id);
@@ -226,6 +333,7 @@ class ServiceRegistrationTests {
         documents.deleteAll(documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(secondId));
         assertEquals(200, review(staff, secondId, "REJECT", "REJECT", "Không cung cấp đủ giấy tờ xác minh.").statusCode());
     }
+    /* Thao tác chính đi qua «account», «application», «token», «documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc», «assertEquals». H10051 · service_documents. T01100 đối chiếu qua assertEquals, assertTrue. */
     @Test void identityFilesArePrivateAndStaffCanReadBothSides() throws Exception {
         var owner = account(); int id = application(owner); String own = token(owner), stranger = token(account()), staff = token(account(UserRole.STAFF));
         var files = documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(id).stream().filter(org.hlrcs.service.ServiceIdentityPolicy::isIdentity).toList();
@@ -239,13 +347,24 @@ class ServiceRegistrationTests {
             assertEquals(200, api(staff, "GET", "/api/staff/service-applications/" + id + "/files/" + file.getDocumentId(), null).statusCode());
         }
     }
+    /*
+     * Thao tác chính đi qua «bytes.write», «identityImage».
+     * Đầu vào gồm «bytes» (java.io.ByteArrayOutputStream), «boundary» (String).
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.submit», «ServiceRegistrationTests.serviceMultipart», «ServiceRegistrationTests.resubmit».
+     */
     private void identityParts(java.io.ByteArrayOutputStream bytes, String boundary) throws Exception {
         for (String part : List.of("idCardFront", "idCardBack")) {
             bytes.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + part + "\"; filename=\"identity.png\"\r\nContent-Type: image/png\r\n\r\n").getBytes());
             bytes.write(identityImage()); bytes.write("\r\n".getBytes());
         }
     }
+    /*
+     * Thao tác chính đi qua «Base64.getDecoder».
+     * Trả về «byte[]».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.submit», «ServiceRegistrationTests.identitySubmit», «ServiceRegistrationTests.newRegistrationRequiresAtLeastOneImage».
+     */
     private byte[] cover() { return Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jTbkAAAAASUVORK5CYII="); }
+    /* Thao tác chính đi qua «account», «token», «serviceMultipart», «details», «assertEquals». H10054 · service_registrations. T01101 đối chiếu qua assertEquals, assertTrue. */
     @Test void newRegistrationRequiresAtLeastOneImage() throws Exception {
         var owner = account(); var own = token(owner);
         for (byte[] image : new byte[][] { null, new byte[0] }) {
@@ -261,6 +380,7 @@ class ServiceRegistrationTests {
         assertEquals(1, data.path("imageCount").asInt());
         assertEquals("PENDING", data.path("status").asString());
     }
+    /* Thao tác chính đi qua «account», «token», «application», «assertEquals», «api». H10055 · service_registrations, services, user_capabilities. T01102 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void pendingApplicationsCanBeCancelledOnlyByOwnerWithFreshRevision() throws Exception {
         var owner = account(); var own = token(owner); var staff = token(account(UserRole.STAFF));
         int id = application(owner); String path = "/api/service-registrations/" + id + "/cancel";
@@ -295,6 +415,11 @@ class ServiceRegistrationTests {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «account», «token», «application», «java.util.concurrent.CompletableFuture.supplyAsync», «api».
+     * Có nhánh phát sinh «RuntimeException».
+     * H10056 · service_registrations, services. T01103 đối chiếu qua assertEquals.
+     */
     @Test void cancellationAndReviewCannotBothSucceed() throws Exception {
         var owner = account(); String own = token(owner), staff = token(account(UserRole.STAFF)); int id = application(owner);
         var cancel = java.util.concurrent.CompletableFuture.supplyAsync(() -> { try {
@@ -309,6 +434,7 @@ class ServiceRegistrationTests {
                 listings.existsByRegistration_RegistrationId(id));
     }
 
+    /* Thao tác chính đi qua «account», «token», «assertEquals», «serviceMultipart», «details». H10057 · service_registrations, services, service_documents. T01104 đối chiếu qua assertEquals, assertTrue. */
     @Test void galleriesArePrivateAtomicAndPublishedOnlyAfterApproval() throws Exception {
         var owner = account(); String own = token(owner), staff = token(account(UserRole.STAFF)), outsider = token(account());
         String base = "/api/service-registrations";
@@ -352,6 +478,11 @@ class ServiceRegistrationTests {
         assertEquals(200, resubmitted.statusCode(), resubmitted.body());
         assertEquals(2, json.readTree(resubmitted.body()).path("data").path("imageCount").asInt());
     }
+    /*
+     * Thao tác chính đi qua «account», «token», «application», «assertEquals», «review».
+     * Có nhánh phát sinh «RuntimeException».
+     * H10058 · services, service_documents, user_capabilities. T01105 đối chiếu qua assertEquals.
+     */
     @Test void changesSerializeRetainSupplementFlowAndCannotReactivateRevokedCapability() throws Exception {
         var owner=account();String own=token(owner), staff=token(account(UserRole.STAFF));int app=application(owner);
         assertEquals(200,review(staff,app,"APPROVE","APPROVE","Hồ sơ đã được xác minh đầy đủ.").statusCode());
@@ -376,6 +507,7 @@ class ServiceRegistrationTests {
         assertEquals("INACTIVE",capabilities.findByUser_UserId(owner.getUserId()).get(0).getStatus());
         assertEquals(404,api(null,"GET","/api/services/"+id+"/image",null).statusCode());
     }
+    /* Thao tác chính đi qua «account», «token», «details», «serviceMultipart», «cover». H10059 · services, user_capabilities. T01106 đối chiếu qua assertEquals, assertTrue. */
     @Test void providerCanPublishMultipleServicesAndChangesRequireApprovalIncludingDeletionAndImages() throws Exception {
         var owner=account();String own=token(owner), staff=token(account(UserRole.STAFF));
         var original=details();
@@ -431,9 +563,21 @@ class ServiceRegistrationTests {
         assertTrue(api(own,"GET","/api/service-registrations/mine",null).body().contains("Dịch vụ đã sửa"));
         assertEquals(0,json.readTree(api(token(account()),"GET","/api/service-registrations/mine",null).body()).path("data").size());
     }
+    /*
+     * Thao tác chính đi qua «api».
+     * Đầu vào gồm «staff» (String), «id» · định danh (int), «revision» (int).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.supplementRoundsAndFinalReviewNotifyApplicantInRealtimeWithoutLeakingToOthers», «ServiceRegistrationTests.legacyMissingIdentityCannotApproveEvenCapabilityOnlyButCanRequestSupplementOrReject», «ServiceRegistrationTests.galleriesArePrivateAtomicAndPublishedOnlyAfterApproval».
+     */
     private HttpResponse<String> supplement(String staff, int id, int revision) throws Exception {
         return api(staff, "POST", "/api/staff/service-applications/" + id + "/supplement-request", Map.of("reason", "Vui lòng bổ sung giấy phép và sửa mô tả dịch vụ.", "revision", revision));
     }
+    /*
+     * Thao tác chính đi qua «details», «json.writeValueAsString», «body.append», «bytes.write», «body.toString».
+     * Đầu vào gồm «token» (String), «id» · định danh (int), «revision» (int), «keep» (List<Integer>), «content» (String), «count» (int).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.supplementRoundsAndFinalReviewNotifyApplicantInRealtimeWithoutLeakingToOthers», «ServiceRegistrationTests.legacyMissingIdentityCannotApproveEvenCapabilityOnlyButCanRequestSupplementOrReject», «ServiceRegistrationTests.galleriesArePrivateAtomicAndPublishedOnlyAfterApproval».
+     */
     private HttpResponse<String> resubmit(String token, int id, int revision, List<Integer> keep, String content, int count) throws Exception {
         var data = Map.of("details", details(), "revision", revision, "retainedDocumentIds", keep, "note", "Đã sửa thông tin và bổ sung tài liệu cần thiết.");
         String boundary = "SupplementBoundary";
@@ -447,6 +591,7 @@ class ServiceRegistrationTests {
         if(token!=null)request.header("Authorization", "Bearer " + token);
         return client.send(request.POST(HttpRequest.BodyPublishers.ofByteArray(bytes.toByteArray())).build(), HttpResponse.BodyHandlers.ofString());
     }
+    /* Thao tác chính đi qua «account», «token», «application», «documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc», «assertEquals». H10062 · service_documents, service_registrations, user_capabilities. T01107 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void supplementRoundTripKeepsIdentityPrivateFilesAndRequiresFreshReview() throws Exception {
         var owner=account(); String ownerToken=token(owner); int id=application(owner);
         String staff=token(account(UserRole.STAFF)), admin=token(account(UserRole.ADMIN));
@@ -473,6 +618,11 @@ class ServiceRegistrationTests {
         assertEquals(200,api(null,"GET","/api/services/"+receipt.path("serviceId").asInt(),null).statusCode());
         assertEquals(5,logs.findByTargetTypeAndTargetIdOrderByCreatedAtDesc("SERVICE_REGISTRATION",id).size());
     }
+    /*
+     * Thao tác chính đi qua «account», «token», «application», «documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc», «assertEquals».
+     * Có nhánh phát sinh «RuntimeException».
+     * H10063 · service_documents, service_registrations, user_capabilities. T01108 đối chiếu qua assertEquals, assertTrue, assertFalse.
+     */
     @Test void supplementGuardsOwnershipFilesRollbackAndConcurrentResubmissions() throws Exception {
         var owner=account();String own=token(owner);int id=application(owner);String staff=token(account(UserRole.STAFF));
         int file=documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(id).get(0).getDocumentId();
@@ -499,6 +649,11 @@ class ServiceRegistrationTests {
         assertEquals(409,resubmit(own,id,3,List.of(file),"",0).statusCode());
         assertFalse(listings.existsByRegistration_RegistrationId(id));
     }
+    /*
+     * Thao tác chính đi qua «account», «application», «token», «assertEquals», «api».
+     * Có nhánh phát sinh «RuntimeException».
+     * H10064 · moderation_logs, service_registrations, services. T01109 đối chiếu qua assertEquals.
+     */
     @Test void supplementAndFinalReviewRaceCannotBothSucceed() throws Exception {
         var owner=account();int id=application(owner);String staff=token(account(UserRole.STAFF));
         assertEquals(400,api(staff,"POST","/api/staff/service-applications/"+id+"/supplement-request",Map.of("reason","          ","revision",0)).statusCode());
@@ -511,6 +666,7 @@ class ServiceRegistrationTests {
         assertEquals(row.getStatus()==RegistrationStatus.APPROVED,listings.existsByRegistration_RegistrationId(id));
         assertEquals(row.getStatus()==RegistrationStatus.APPROVED,!capabilities.findByUser_UserId(owner.getUserId()).isEmpty());
     }
+    /* Thao tác chính đi qua «account», «application», «token», «assertEquals», «api». H10065 · user_capabilities, services, moderation_logs. T01110 đối chiếu qua assertEquals, assertFalse, assertTrue. */
     @Test void everyStaffAndAdminCanReadAndReviewWithoutAssignment() throws Exception {
         var owner = account(); int id = application(owner); String admin = token(account(UserRole.ADMIN));
         var staff = account(UserRole.STAFF); String staffToken = token(staff);
@@ -545,6 +701,7 @@ class ServiceRegistrationTests {
         var cap = capabilities.findByUser_UserId(owner.getUserId()).get(0); cap.setStatus("INACTIVE"); capabilities.save(cap);
         assertEquals(404, api(null, "GET", "/api/services/" + published.getServiceId(), null).statusCode());
     }
+    /* Thao tác chính đi qua «account», «token», «application», «assertEquals», «review». H10066 · user_capabilities, services, moderation_logs. T01111 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void capabilityAndListingDecisionsAreIndependentAndRejectionsDoNotPublish() throws Exception {
         var staff = account(UserRole.STAFF); String staffToken = token(staff);
         var rejected = account(); int rejectedId = application(rejected);
@@ -564,6 +721,7 @@ class ServiceRegistrationTests {
         assertTrue(current.path("serviceId").isNull());
         assertFalse(current.path("publicEligible").asBoolean());
     }
+    /* Thao tác chính đi qua «account», «application», «token», «assertEquals», «api». H10067 · user_capabilities. T01112 đối chiếu qua assertEquals, assertTrue. */
     @Test void reviewRejectsUnauthorizedInvalidAndSelfReviewButAdminInheritsStaffReview() throws Exception {
         var owner = account(); int id = application(owner);
         String admin = token(account(UserRole.ADMIN)); var staff = account(UserRole.STAFF); String staffToken = token(staff);
@@ -579,6 +737,11 @@ class ServiceRegistrationTests {
         assertEquals(403, review(staffToken, self, "APPROVE", "APPROVE", "Không thể duyệt hồ sơ của chính mình.").statusCode());
         assertEquals(200, review(admin, self, "REJECT", "REJECT", "Admin khác có thể duyệt hồ sơ nhân viên.").statusCode());
     }
+    /*
+     * Thao tác chính đi qua «account», «application», «token», «review», «java.util.concurrent.CompletableFuture.supplyAsync».
+     * Có nhánh phát sinh «RuntimeException».
+     * H10068 · user_capabilities, services, moderation_logs. T01113 đối chiếu qua assertEquals, assertTrue.
+     */
     @Test void concurrentReviewsDoNotDuplicateCapabilityListingOrAudit() throws Exception {
         var owner = account(); int id = application(owner); var staff = account(UserRole.STAFF); String staffToken = token(staff);
         String admin = token(account(UserRole.ADMIN));
@@ -597,6 +760,7 @@ class ServiceRegistrationTests {
         assertTrue(listings.existsByRegistration_RegistrationId(id));
         assertEquals(1, logs.findByTargetTypeAndTargetIdOrderByCreatedAtDesc("SERVICE_REGISTRATION", id).size());
     }
+    /* Thao tác chính đi qua «token», «account», «UserRole.values», «details», «values.put». H10069 · users. T01114 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void serviceOwnerCapabilityDoesNotReplaceAnyAccountRoleAndOwnerSeesPublicationResult() throws Exception {
         String admin = token(account(UserRole.ADMIN));
         for (var role : UserRole.values()) {
@@ -625,6 +789,7 @@ class ServiceRegistrationTests {
             assertEquals(pricingType.equals("NEGOTIABLE") ? "Thỏa thuận" : pricingType.equals("FROM") ? "Từ 150.000 VNĐ" : "150.000 VNĐ", publicListing.path("pricingLabel").asString());
         }
     }
+    /* Thao tác chính đi qua «token», «account», «json.readTree», «api», «assertTrue». H10070 · service_categories, services, users. T01115 đối chiếu qua assertTrue, assertEquals, assertFalse. */
     @Test void publicCatalogueFiltersDatabaseCategoriesAndOmitsEveryIneligibleState() throws Exception {
         String reviewer = token(account(UserRole.STAFF));
         var categoryRows = json.readTree(api(null, "GET", "/api/services/categories", null).body()).path("data");
@@ -660,6 +825,7 @@ class ServiceRegistrationTests {
         assertEquals(404, api(null, "GET", "/api/services/" + serviceId, null).statusCode());
         assertEquals(0, json.readTree(api(null, "GET", "/api/services?categoryId=" + category.getCategoryId(), null).body()).path("data").size());
     }
+    /* Thao tác chính đi qua «account», «token», «assertTrue», «json.readTree», «get». H10071 · service_registrations, user_capabilities. T01116 đối chiếu qua assertTrue, assertEquals, assertNotNull. */
     @Test void submissionPersistsFullProfileAndPrivateDocumentsWithoutGrantingCapability() throws Exception {
         var applicant = account(); String auth = token(applicant);
         assertTrue(json.readTree(get(auth, "/categories").body()).path("data").size() >= 4);
@@ -685,6 +851,7 @@ class ServiceRegistrationTests {
         assertEquals("PENDING", current.path("registration").path("status").asString());
         assertEquals(409, submit(auth, details(), "%PDF-1.4\nfile", 1).statusCode());
     }
+    /* Thao tác chính đi qua «token», «account», «submit», «details», «assertEquals». H10072 · service_registrations. T01117 đối chiếu qua assertEquals. */
     @Test void submissionRequiresIdentityButAllowsNoGeneralDocuments() throws Exception {
         String auth = token(account());
         var response = submit(auth, details(), "", 0);
@@ -700,6 +867,7 @@ class ServiceRegistrationTests {
         assertEquals(2, json.readTree(result.body()).path("data").path("documents").size());
         assertEquals(200, reviewRevision(token(account(UserRole.STAFF)), id, "APPROVE", "APPROVE", "", 1).statusCode());
     }
+    /* Thao tác chính đi qua «account», «token», «assertEquals», «submit», «details». H10073 · service_registrations. T01118 đối chiếu qua assertEquals, assertTrue. */
     @Test void invalidSubmissionsRollbackTheWholeProfile() throws Exception {
         var applicant = account(); String auth = token(applicant);
         assertEquals(401, submit(null, details(), "%PDF-1.4\nfile", 1).statusCode());
@@ -713,6 +881,7 @@ class ServiceRegistrationTests {
         }
         assertTrue(registrations.findByUser_UserIdOrderByRegistrationIdDesc(applicant.getUserId()).isEmpty());
     }
+    /* Thao tác chính đi qua «account», «token», «capabilities.save», «UserCapability.builder», «capabilityTypes.findByCode». H10074 · user_capabilities, capabilities, service_registrations. T01119 đối chiếu qua assertEquals. */
     @Test void existingCapabilityAllowsMoreServicesWhileSupplementBlocksUnapprovedApplicant() throws Exception {
         var applicant = account(); String auth = token(applicant);
         capabilities.save(UserCapability.builder().user(applicant).capability(capabilityTypes.findByCode("MANAGE_SERVICE").orElseThrow()).status("ACTIVE").build());
@@ -725,6 +894,11 @@ class ServiceRegistrationTests {
         var value = details(); value.put("pricingType", "NEGOTIABLE"); value.remove("price");
         assertEquals(201, submit(otherAuth, value, "%PDF-1.4\nfile", 1).statusCode());
     }
+    /*
+     * Thao tác chính đi qua «account», «token», «details», «submit», «java.util.concurrent.CompletableFuture.supplyAsync».
+     * Có nhánh phát sinh «RuntimeException».
+     * H10075 · service_registrations. T01120 đối chiếu qua assertEquals.
+     */
     @Test void concurrentRequestsCreateOnlyOnePendingProfile() throws Exception {
         var applicant = account(); String auth = token(applicant); var value = details();
         java.util.function.Supplier<Integer> action = () -> {
@@ -738,20 +912,46 @@ class ServiceRegistrationTests {
         assertEquals(1, registrations.findByUser_UserIdOrderByRegistrationIdDesc(applicant.getUserId()).size());
     }
 
+    /*
+     * Thao tác chính đi qua «application», «assertEquals», «review», «listings.findByRegistration_RegistrationId».
+     * Đầu vào gồm «owner» (User), «staff» (String).
+     * Trả về «int».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.ratingsSupportZeroStarsFilteringOnePerUserAndOwnerReply», «ServiceRegistrationTests.concurrentRatingsPersistOnlyOnceAndImagesAreValidated», «ServiceRegistrationTests.complaintEvidenceIsPrivateAndExplanationReturnsToStaffWithHistory».
+     * H10076 · services.
+     */
     private int publicListing(User owner, String staff) throws Exception {
         int id = application(owner);
         assertEquals(200, review(staff, id, "APPROVE", "APPROVE", "").statusCode());
         return listings.findByRegistration_RegistrationId(id).orElseThrow().getServiceId();
     }
+    /*
+     * Thao tác chính đi qua «serviceMultipart».
+     * Đầu vào gồm «who» (String), «id» · định danh (int), «stars» (int), «image» (byte[]).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.ratingsSupportZeroStarsFilteringOnePerUserAndOwnerReply», «ServiceRegistrationTests.concurrentRatingsPersistOnlyOnceAndImagesAreValidated», «ServiceRegistrationTests.removalBlocksAllPublicAccessAndApprovedUpdatesCannotRepublish».
+     */
     private HttpResponse<String> rate(String who, int id, int stars, byte[] image) throws Exception {
         return serviceMultipart(who, "/api/services/" + id + "/ratings", Map.of("stars", stars, "content", "Đánh giá trải nghiệm dịch vụ thực tế."), false, image);
     }
+    /*
+     * Thao tác chính đi qua «serviceMultipart».
+     * Đầu vào gồm «who» (String), «id» · định danh (int), «image» (byte[]).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.complaintEvidenceIsPrivateAndExplanationReturnsToStaffWithHistory», «ServiceRegistrationTests.removalBlocksAllPublicAccessAndApprovedUpdatesCannotRepublish», «ServiceRegistrationTests.staffCannotModerateOwnServiceOrOwnReportAndConcurrentDecisionsAreSafe».
+     */
     private HttpResponse<String> report(String who, int id, byte[] image) throws Exception {
         return serviceMultipart(who, "/api/service-complaints", Map.of("serviceId", id, "content", "Đã chuyển khoản nhưng không được cung cấp dịch vụ."), false, image);
     }
+    /*
+     * Thao tác chính đi qua «api».
+     * Đầu vào gồm «who» (String), «id» · định danh (int), «revision» (int), «action» (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.complaintEvidenceIsPrivateAndExplanationReturnsToStaffWithHistory», «ServiceRegistrationTests.removalBlocksAllPublicAccessAndApprovedUpdatesCannotRepublish», «ServiceRegistrationTests.staffCannotModerateOwnServiceOrOwnReportAndConcurrentDecisionsAreSafe».
+     */
     private HttpResponse<String> decide(String who, int id, int revision, String action) throws Exception {
         return api(who, "POST", "/api/staff/service-complaints/" + id + "/review", Map.of("revision", revision, "action", action, "content", "Vui lòng kiểm tra và trình báo lại giao dịch này."));
     }
+    /* Thao tác chính đi qua «account», «token», «publicListing», «assertEquals», «api». T01121 đối chiếu qua assertEquals, assertTrue. */
     @Test void ratingsSupportZeroStarsFilteringOnePerUserAndOwnerReply() throws Exception {
         var owner = account(); String own = token(owner), staff = token(account(UserRole.STAFF)), customer = token(account());
         int id = publicListing(owner, staff); String path = "/api/services/" + id + "/ratings";
@@ -783,6 +983,11 @@ class ServiceRegistrationTests {
         assertEquals(409, api(own, "POST", replyPath, Map.of("content", "Gửi lại lần nữa")).statusCode());
         assertTrue(api(null, "GET", path, null).body().contains("Chúng tôi sẽ kiểm tra lại"));
     }
+    /*
+     * Thao tác chính đi qua «token», «account», «publicListing», «assertEquals», «serviceMultipart».
+     * Có nhánh phát sinh «RuntimeException».
+     * T01122 đối chiếu qua assertEquals.
+     */
     @Test void concurrentRatingsPersistOnlyOnceAndImagesAreValidated() throws Exception {
         String staff = token(account(UserRole.STAFF)), customer = token(account());
         int id = publicListing(account(), staff); String path = "/api/services/" + id + "/ratings";
@@ -795,6 +1000,7 @@ class ServiceRegistrationTests {
         assertEquals(List.of(201, 409), codes);
         assertEquals(1, json.readTree(api(null, "GET", path, null).body()).path("data").path("total").asInt());
     }
+    /* Thao tác chính đi qua «account», «token», «publicListing», «assertEquals», «api». H10082 · moderation_logs. T01123 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void complaintEvidenceIsPrivateAndExplanationReturnsToStaffWithHistory() throws Exception {
         var owner = account(); String own = token(owner), customer = token(account()), outsider = token(account()), staff = token(account(UserRole.STAFF)), admin = token(account(UserRole.ADMIN));
         int id = publicListing(owner, staff);
@@ -842,6 +1048,7 @@ class ServiceRegistrationTests {
         assertEquals(200, api(null, "GET", "/api/services/" + id, null).statusCode());
         assertEquals(3, logs.findByTargetTypeAndTargetIdOrderByCreatedAtDesc("SERVICE_COMPLAINT", complaintId).size());
     }
+    /* Thao tác chính đi qua «account», «token», «publicListing», «json.readTree», «rate». H10083 · services. T01124 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void removalBlocksAllPublicAccessAndApprovedUpdatesCannotRepublish() throws Exception {
         var owner = account(); String own = token(owner), staff = token(account(UserRole.STAFF)), customer = token(account());
         int id = publicListing(owner, staff);
@@ -863,6 +1070,11 @@ class ServiceRegistrationTests {
         assertFalse(api(null, "GET", "/api/services", null).body().contains("Thông tin mới sau khi bị gỡ"));
         assertTrue(api(own, "GET", "/api/service-complaints/incoming", null).body().contains("RESOLVED"));
     }
+    /*
+     * Thao tác chính đi qua «account», «token», «publicListing», «json.readTree», «report».
+     * Có nhánh phát sinh «RuntimeException».
+     * H10084 · moderation_logs. T01125 đối chiếu qua assertEquals.
+     */
     @Test void staffCannotModerateOwnServiceOrOwnReportAndConcurrentDecisionsAreSafe() throws Exception {
         var owner = account(UserRole.STAFF); String own = token(owner), staff = token(account(UserRole.STAFF)), admin = token(account(UserRole.ADMIN));
         int id = publicListing(owner, staff);
@@ -876,11 +1088,18 @@ class ServiceRegistrationTests {
         assertEquals(1, logs.findByTargetTypeAndTargetIdOrderByCreatedAtDesc("SERVICE_COMPLAINT", complaintId).size());
     }
 
+    /*
+     * Thao tác chính đi qua «java.time.OffsetDateTime.now», «java.time.ZoneOffset.ofHours».
+     * Đầu vào gồm «serviceId» (int).
+     * Trả về «Map<String, Object>».
+     * Điểm gọi trong mã gồm «ServiceRegistrationTests.removalBlocksAllPublicAccessAndApprovedUpdatesCannotRepublish», «ServiceRegistrationTests.customerRequestsFollowApprovedListingAndOwnerResponse», «ServiceRegistrationTests.requestsValidateFutureTimeAndCannotAcceptDisabledListing».
+     */
     private Map<String,Object> customerRequest(int serviceId) {
         return Map.of("serviceId", serviceId, "contactName", "Khách thử nghiệm", "contactPhone", "0987654321",
                 "description", "Cần vệ sinh phòng và nhà tắm", "address", "Hòa Lạc",
                 "scheduledAt", java.time.OffsetDateTime.now(java.time.ZoneOffset.ofHours(7)).plusDays(2).toString());
     }
+    /* Thao tác chính đi qua «account», «token», «application», «assertEquals», «review». H10086 · services. T01126 đối chiếu qua assertEquals, assertFalse. */
     @Test void customerRequestsFollowApprovedListingAndOwnerResponse() throws Exception {
         var owner = account(); var customer = account();
         String own = token(owner), guest = token(customer), outsider = token(account()), staff = token(account(UserRole.STAFF));
@@ -917,6 +1136,7 @@ class ServiceRegistrationTests {
         assertFalse(result.path("handledAt").isNull());
         assertEquals(409,api(own,"POST","/api/service-requests/"+id+"/response",Map.of("decision","REJECTED","reason","Đã kín lịch phục vụ","revision",0)).statusCode());
     }
+    /* Thao tác chính đi qua «account», «token», «application», «review», «listings.findByRegistration_RegistrationId». H10087 · services. T01127 đối chiếu qua assertEquals. */
     @Test void requestsValidateFutureTimeAndCannotAcceptDisabledListing() throws Exception {
         var owner=account(); String own=token(owner), customer=token(account()), staff=token(account(UserRole.STAFF));
         int app=application(owner); review(staff,app,"APPROVE","APPROVE","");
@@ -934,6 +1154,11 @@ class ServiceRegistrationTests {
         assertEquals(200,api(own,"POST","/api/service-requests/"+id+"/response",Map.of("decision","REJECTED","reason","Dịch vụ tạm ngừng hoạt động","revision",0)).statusCode());
     }
 
+    /*
+     * Thao tác chính đi qua «account», «token», «application», «review», «listings.findByRegistration_RegistrationId».
+     * Có nhánh phát sinh «RuntimeException».
+     * H10088 · services, user_capabilities. T01128 đối chiếu qua assertEquals.
+     */
     @Test void requestResponsesSerializeAndRevokedCapabilityCannotAccept() throws Exception {
         var owner=account(); String own=token(owner), customer=token(account()), staff=token(account(UserRole.STAFF));
         int app=application(owner); review(staff,app,"APPROVE","APPROVE","");

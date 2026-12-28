@@ -1,3 +1,11 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Mobile Expo.
+ * Màn hình hoặc route cho hợp đồng.
+ * Phụ thuộc nội bộ gồm «inline-error.tsx», «primary-button.tsx», «tokens.ts», «animated-pressable.tsx», «contract-document-viewer.tsx», «contract-sheets.tsx», «signature-pad.tsx».
+ * Điểm đọc đầu tiên gồm «ContractTab», «RoomContractDetailScreen», «RoomContractDetailContent», «loadContracts», «contract», «handleBack», «handleCreateSigningInvite».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * contract.tsx · F00971 · docs/modules/M03.md. Mở qua /host/contract. Kiểm tra layout và phiên theo màn hình.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -49,6 +57,7 @@ import {
   type RentalContractRecord,
 } from '@/services/rental-contracts';
 
+/* Khai báo cấu trúc dữ liệu dùng cho hợp đồng. */
 type ContractTab = 'overview' | 'content' | 'signing';
 
 const TAB_ITEMS: readonly { key: ContractTab; label: string }[] = [
@@ -57,6 +66,11 @@ const TAB_ITEMS: readonly { key: ContractTab; label: string }[] = [
   { key: 'signing', label: 'Ký kết' },
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «params.roomId && /^\d+$/.test(params.roomId)», «params.contractId && /^\d+$/.test(params.contractId)».
+ * Điểm gọi chính gồm «useLocalSearchParams», «useAuth», «test», «Number».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RoomContractDetailScreen() {
   const params = useLocalSearchParams<{ roomId?: string; contractId?: string }>();
   const { user } = useAuth();
@@ -73,6 +87,15 @@ export default function RoomContractDetailScreen() {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «nextState === 'active'», «!host.allowed || roomId == null», «!active».
+ * Nhận «{ roomId, initialContractId, }: { roomId: number | null initialContractId: number | null }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []», «useEffect [host.allowed, roomId, reloadTick]», «useFocusEffect».
+ * Điểm gọi chính gồm «useHost», «useReducedMotionPreference», «useState», «useRef», «AppState.addEventListener», «controller.abort».
+ * Các lời gọi cập nhật gồm «setReloadTick», «setTimeout», «setContracts», «setLoadError», «setSelectedId», «setLoading».
+ * Xử lý lỗi qua «HostError», «err».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomContractDetailContent({
   roomId,
   initialContractId,
@@ -83,45 +106,72 @@ function RoomContractDetailContent({
   const host = useHost();
   const reducedMotion = useReducedMotionPreference();
 
+  /* Trạng thái «tab» được cập nhật qua «setTab». */
   const [tab, setTab] = useState<ContractTab>('overview');
+  /* Trạng thái «contracts» được cập nhật qua «setContracts» trong «RoomContractDetailContent». K03664 · Nơi đặt lại gồm handleCreateSigningInvite, handleConfirmOwnerSign, handleExportPdf. */
   const [contracts, setContracts] = useState<RentalContractRecord[] | null>(null);
+  /* Trạng thái «selectedId» được cập nhật qua «setSelectedId» trong «RoomContractDetailContent». */
   const [selectedId, setSelectedId] = useState<number | null>(initialContractId);
+  /* Trạng thái «loading» được cập nhật qua «setLoading» trong «RoomContractDetailContent». K03666 · Ban đầu true. true là đang chờ dữ liệu, false là đã ra khỏi trạng thái chờ. */
   const [loading, setLoading] = useState(true);
+  /* Trạng thái «refreshing» được cập nhật qua «setRefreshing» trong «RoomContractDetailContent». K03667 · Ban đầu false. true là đang làm mới, false là đã ra khỏi lượt làm mới. */
   const [refreshing, setRefreshing] = useState(false);
+  /* Trạng thái «loadError» được cập nhật qua «setLoadError» trong «RoomContractDetailContent». */
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // Secondary sheets & feedback
+  /* Trạng thái «menuOpen» được cập nhật qua «setMenuOpen». */
   const [menuOpen, setMenuOpen] = useState(false);
+  /* Trạng thái «tocOpen» được cập nhật qua «setTocOpen». */
   const [tocOpen, setTocOpen] = useState(false);
+  /* Trạng thái «tocItems» được cập nhật qua «setTocItems». */
   const [tocItems, setTocItems] = useState<ContractTocItem[]>([]);
+  /* Trạng thái «jumpAnchor» được cập nhật qua «setJumpAnchor». */
   const [jumpAnchor, setJumpAnchor] = useState<string | null>(null);
+  /* Trạng thái «jumpNonce» được cập nhật qua «setJumpNonce». */
   const [jumpNonce, setJumpNonce] = useState(0);
 
   // Invitation state (in-memory only for active session; never persisted or logged)
+  /* Trạng thái «inviteSheetOpen» được cập nhật qua «setInviteSheetOpen». */
   const [inviteSheetOpen, setInviteSheetOpen] = useState(false);
+  /* Trạng thái «invitationByContractId» được cập nhật qua «setInvitationByContractId». K03675 · Nơi đặt lại gồm handleCreateSigningInvite. */
   const [invitationByContractId, setInvitationByContractId] = useState<
     Record<number, ActiveSigningInvitation>
   >({});
+  /* Trạng thái «inviteBusy» được cập nhật qua «setInviteBusy». K03676 · Nơi đặt lại gồm handleCreateSigningInvite. */
   const [inviteBusy, setInviteBusy] = useState(false);
+  /* Trạng thái «inviteError» được cập nhật qua «setInviteError». K03677 · Nơi đặt lại gồm handleCreateSigningInvite. */
   const [inviteError, setInviteError] = useState<string | null>(null);
 
   // Owner sign sheet state
+  /* Trạng thái «ownerSignOpen» được cập nhật qua «setOwnerSignOpen». K03678 · Nơi đặt lại gồm handleConfirmOwnerSign. */
   const [ownerSignOpen, setOwnerSignOpen] = useState(false);
+  /* Trạng thái «ownerSignBusy» được cập nhật qua «setOwnerSignBusy». K03679 · Nơi đặt lại gồm handleConfirmOwnerSign. */
   const [ownerSignBusy, setOwnerSignBusy] = useState(false);
+  /* Trạng thái «ownerSignError» được cập nhật qua «setOwnerSignError». K03680 · Nơi đặt lại gồm handleConfirmOwnerSign. */
   const [ownerSignError, setOwnerSignError] = useState<string | null>(null);
 
   // PDF Export state
+  /* Trạng thái «exportingPdf» được cập nhật qua «setExportingPdf». K03681 · Nơi đặt lại gồm handleExportPdf. */
   const [exportingPdf, setExportingPdf] = useState(false);
+  /* Trạng thái «feedbackBanner» được cập nhật qua «setFeedbackBanner». K03682 · Nơi đặt lại gồm handleCreateSigningInvite, handleConfirmOwnerSign, handleExportPdf. */
   const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
+  /* Trạng thái «actionError» được cập nhật qua «setActionError». K03683 · Nơi đặt lại gồm handleCreateSigningInvite, handleExportPdf. */
   const [actionError, setActionError] = useState<string | null>(null);
 
+  /* Trạng thái «reloadTick» được cập nhật qua «setReloadTick» trong «RoomContractDetailContent». */
   const [reloadTick, setReloadTick] = useState(0);
 
+  /* Giữ «inviteLockRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const inviteLockRef = useRef(false);
+  /* Giữ «ownerSignLockRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const ownerSignLockRef = useRef(false);
+  /* Giữ «exportLockRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const exportLockRef = useRef(false);
+  /* Giữ «mountedRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const mountedRef = useRef(true);
 
+  /* Hiệu ứng liên quan đến «AppState.addEventListener», «setReloadTick», «sub.remove» với danh sách phụ thuộc rỗng. Hàm trả về phụ trách dọn dẹp. K03689 · Có nhánh dọn tài nguyên qua cleanupTemporaryContractExports. */
   useEffect(() => {
     mountedRef.current = true;
     const sub = AppState.addEventListener('change', nextState => {
@@ -136,6 +186,7 @@ function RoomContractDetailContent({
     };
   }, []);
 
+  /* Hiệu ứng liên quan đến «setTimeout», «controller.abort», «tokenStore.get» khi phụ thuộc thay đổi, gồm «host.allowed», «roomId», «reloadTick». Hàm trả về phụ trách dọn dẹp. K03690 · Có nhánh dọn tài nguyên qua controller.abort, clearTimeout. */
   useEffect(() => {
     if (!host.allowed || roomId == null) return;
     let active = true;
@@ -189,6 +240,12 @@ function RoomContractDetailContent({
     }, [])
   );
 
+  /* Giữ tham chiếu hàm «loadContracts» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «isRefresh».
+   * Nhận «isRefresh = false» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setRefreshing», «setLoading», «setLoadError», «setReloadTick».
+   */
   const loadContracts = useCallback((isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
@@ -204,6 +261,11 @@ function RoomContractDetailContent({
 
   const effectiveLoading = Boolean(host.allowed && roomId != null && loading);
 
+  /* Tính lại «contract» khi phụ thuộc thay đổi, gồm «contracts», «selectedId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!contracts || contracts.length === 0», «selectedId != null», «found».
+   * Điểm gọi chính gồm «contracts.find».
+   */
   const contract = useMemo(() => {
     if (!contracts || contracts.length === 0) return null;
     if (selectedId != null) {
@@ -216,6 +278,11 @@ function RoomContractDetailContent({
   const activeInvitation = contract ? invitationByContractId[contract.id] ?? contract.signingInvitation ?? null : null;
   const inviteExpired = isInvitationExpired(activeInvitation);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «router.canGoBack()», «roomId != null».
+   * Điểm gọi chính gồm «router.canGoBack», «router.back», «router.replace», «String».
+   * H04037 nhận thao tác từ E04013, E04017.
+   */
   const handleBack = () => {
     if (router.canGoBack()) {
       router.back();
@@ -227,6 +294,14 @@ function RoomContractDetailContent({
   };
 
   /* ---- Create Tenant Signing Invitation Link ---- */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «inviteLockRef.current || !contract || roomId == null», «!token», «!mountedRef.current».
+   * Nhận «email?: string» từ bên gọi.
+   * Điểm gọi chính gồm «controller.abort», «tokenStore.get», «fetchRoomContractsFull», «latestList.find», «evaluateSignatureProgress», «createContractSigningLink».
+   * Các lời gọi cập nhật gồm «setInviteBusy», «setInviteError», «setActionError», «setTimeout», «setContracts», «setInvitationByContractId».
+   * Xử lý lỗi qua «HostError», «err».
+   * H04038 nhận thao tác từ E04030.
+   */
   const handleCreateSigningInvite = async (email?: string) => {
     if (inviteLockRef.current || !contract || roomId == null) return;
     inviteLockRef.current = true;
@@ -280,6 +355,13 @@ function RoomContractDetailContent({
   };
 
   /* ---- Owner Typed Signing (POST /{id}/signature) ---- */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «ownerSignLockRef.current || !contract || !contract.documentHash», «!token», «!mountedRef.current».
+   * Điểm gọi chính gồm «controller.abort», «tokenStore.get», «signContractAsOwner», «prev.map», «clearTimeout».
+   * Các lời gọi cập nhật gồm «setOwnerSignBusy», «setOwnerSignError», «setTimeout», «setContracts», «setOwnerSignOpen», «setFeedbackBanner».
+   * Xử lý lỗi qua «HostError», «err».
+   * H04039 nhận thao tác từ E04032.
+   */
   const handleConfirmOwnerSign = async () => {
     if (ownerSignLockRef.current || !contract || !contract.documentHash) return;
     ownerSignLockRef.current = true;
@@ -328,6 +410,13 @@ function RoomContractDetailContent({
   };
 
   /* ---- Authenticated PDF / Document Export ---- */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «exportLockRef.current || !contract || roomId == null», «!token», «!mountedRef.current».
+   * Điểm gọi chính gồm «controller.abort», «tokenStore.get», «exportContractDocument», «prev.map», «clearTimeout».
+   * Các lời gọi cập nhật gồm «setExportingPdf», «setActionError», «setFeedbackBanner», «setTimeout», «setContracts».
+   * Xử lý lỗi qua «HostError», «err».
+   * H04040 nhận thao tác từ E04025, E04036.
+   */
   const handleExportPdf = async () => {
     if (exportLockRef.current || !contract || roomId == null) return;
     exportLockRef.current = true;
@@ -387,7 +476,7 @@ function RoomContractDetailContent({
         <AnimatedPressable
           accessibilityLabel="Quay lại chi tiết phòng"
           style={s.iconHeaderBtn}
-          onPress={handleBack}
+          /* xét router.canGoBack(). E04013 → H04037. */ onPress={handleBack}
         >
           <Feather name="arrow-left" size={20} color={c.forestInk} />
         </AnimatedPressable>
@@ -408,7 +497,7 @@ function RoomContractDetailContent({
           <AnimatedPressable
             accessibilityLabel="Mở tùy chọn hợp đồng"
             style={s.iconHeaderBtn}
-            onPress={() => setMenuOpen(true)}
+            /* hiển thị phụ thuộc contract · cập nhật qua setMenuOpen. E04014. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setMenuOpen(true)}
           >
             <Feather name="more-horizontal" size={20} color={c.forestInk} />
           </AnimatedPressable>
@@ -429,7 +518,7 @@ function RoomContractDetailContent({
           <AnimatedPressable
             scaleTo={0.97}
             style={s.retryBtn}
-            onPress={() => {
+            /* hiển thị phụ thuộc nhánh của effectiveLoadError && !contract · xét isRefresh · cập nhật qua setRefreshing, setLoading, setLoadError. E04015 → H04035. */ onPress={() => {
               void loadContracts(false);
             }}
           >
@@ -448,7 +537,7 @@ function RoomContractDetailContent({
             <PrimaryButton
               title="Lập hợp đồng thuê phòng"
               icon="file-plus"
-              onPress={() =>
+              /* «Lập hợp đồng thuê phòng» · hiển thị phụ thuộc roomId != null. E04016. */ onPress={() =>
                 router.replace({
                   pathname: '/host/contract-create',
                   params: { roomId: String(roomId) },
@@ -456,7 +545,7 @@ function RoomContractDetailContent({
               }
             />
           )}
-          <AnimatedPressable scaleTo={0.97} style={s.retryBtn} onPress={handleBack}>
+          <AnimatedPressable scaleTo={0.97} style={s.retryBtn} /* hiển thị phụ thuộc nhánh của !contract || !mgmtMeta || !sigProgress · xét router.canGoBack(). E04017 → H04037. */ onPress={handleBack}>
             <Text style={s.retryBtnText}>Quay lại chi tiết phòng</Text>
           </AnimatedPressable>
         </View>
@@ -554,7 +643,7 @@ function RoomContractDetailContent({
                     accessibilityRole="tab"
                     accessibilityState={{ selected: active }}
                     style={[s.segmentBtn, active && s.segmentBtnActive]}
-                    onPress={() => setTab(item.key)}
+                    /* hiển thị phụ thuộc nhánh của !contract || !mgmtMeta || !sigProgress · cập nhật qua setTab. E04018. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setTab(item.key)}
                   >
                     <Text style={[s.segmentText, active && s.segmentTextActive]}>
                       {item.label}
@@ -572,7 +661,7 @@ function RoomContractDetailContent({
                 <View style={s.feedbackBanner} accessibilityLiveRegion="polite">
                   <Feather name="check-circle" size={15} color={c.primary} />
                   <Text style={s.feedbackText}>{feedbackBanner}</Text>
-                  <AnimatedPressable onPress={() => setFeedbackBanner(null)}>
+                  <AnimatedPressable /* hiển thị phụ thuộc feedbackBanner · cập nhật qua setFeedbackBanner. E04019. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setFeedbackBanner(null)}>
                     <Feather name="x" size={14} color={c.primaryDark} />
                   </AnimatedPressable>
                 </View>
@@ -592,7 +681,7 @@ function RoomContractDetailContent({
               refreshControl={
                 <RefreshControl
                   refreshing={refreshing}
-                  onRefresh={() => {
+                  /* hiển thị phụ thuộc tab === 'overview' · xét isRefresh · cập nhật qua setRefreshing, setLoading, setLoadError. E04020 → H04035. */ onRefresh={() => {
                     void loadContracts(true);
                   }}
                   tintColor={c.primary}
@@ -608,7 +697,7 @@ function RoomContractDetailContent({
                 <View style={s.card}>
                   <View style={s.cardTitleRow}>
                     <Text style={s.cardTitle}>Tình trạng ký hợp đồng</Text>
-                    <AnimatedPressable onPress={() => setTab('signing')}>
+                    <AnimatedPressable /* hiển thị phụ thuộc tab === 'overview' · cập nhật qua setTab. E04021. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setTab('signing')}>
                       <Text style={s.cardActionLink}>Chi tiết ký →</Text>
                     </AnimatedPressable>
                   </View>
@@ -684,7 +773,7 @@ function RoomContractDetailContent({
                     <PrimaryButton
                       title="Gửi email mời ký"
                       icon="send"
-                      onPress={() => {
+                      /* «Gửi email mời ký» · hiển thị phụ thuộc sigProgress.canInviteTenant · cập nhật qua setInviteError, setInviteSheetOpen. E04022. */ onPress={() => {
                         setInviteError(null);
                         setInviteSheetOpen(true);
                       }}
@@ -693,7 +782,7 @@ function RoomContractDetailContent({
                   <AnimatedPressable
                     scaleTo={0.98}
                     style={s.outlineActionBtn}
-                    onPress={() => setTab('content')}
+                    /* hiển thị phụ thuộc tab === 'overview' · cập nhật qua setTab. E04023. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setTab('content')}
                   >
                     <Feather name="file-text" size={16} color={c.primary} />
                     <Text style={s.outlineActionText}>Xem nội dung hợp đồng đầy đủ</Text>
@@ -711,11 +800,11 @@ function RoomContractDetailContent({
               <ContractDocumentViewer
                 contract={contract}
                 exportingPdf={exportingPdf}
-                onOpenToc={items => {
+                /* hiển thị phụ thuộc tab === 'content' · cập nhật qua setTocItems, setTocOpen. E04024. */ onOpenToc={items => {
                   setTocItems(items);
                   setTocOpen(true);
                 }}
-                onExportPdf={() => {
+                /* hiển thị phụ thuộc tab === 'content' · xét exportLockRef.current || !contract || roomId == null · cập nhật qua setExportingPdf, setActionError, setFeedbackBanner. E04025 → H04040. */ onExportPdf={() => {
                   void handleExportPdf();
                 }}
                 jumpAnchor={jumpAnchor}
@@ -735,7 +824,7 @@ function RoomContractDetailContent({
               refreshControl={
                 <RefreshControl
                   refreshing={refreshing}
-                  onRefresh={() => {
+                  /* hiển thị phụ thuộc tab === 'signing' · xét isRefresh · cập nhật qua setRefreshing, setLoading, setLoadError. E04026 → H04035. */ onRefresh={() => {
                     void loadContracts(true);
                   }}
                   tintColor={c.primary}
@@ -795,7 +884,7 @@ function RoomContractDetailContent({
                     <PrimaryButton
                       title="Ký hợp đồng (Họ tên / Vẽ chữ ký)"
                       icon="pen-tool"
-                      onPress={() =>
+                      /* «Ký hợp đồng (Họ tên / Vẽ chữ ký)» · hiển thị phụ thuộc sigProgress.canOwnerSign && roomId != null. E04027. */ onPress={() =>
                         router.push({
                           pathname: '/host/contract-sign',
                           params: {
@@ -886,7 +975,7 @@ function RoomContractDetailContent({
                               : 'Gửi email mời ký'
                           }
                           icon="send"
-                          onPress={() => {
+                          /* hiển thị phụ thuộc sigProgress.canInviteTenant · cập nhật qua setInviteError, setInviteSheetOpen. E04028. */ onPress={() => {
                             setInviteError(null);
                             setInviteSheetOpen(true);
                           }}
@@ -914,13 +1003,13 @@ function RoomContractDetailContent({
             invitation={activeInvitation}
             busy={inviteBusy}
             error={inviteError}
-            onClose={() => {
+            /* hiển thị phụ thuộc nhánh của !contract || !mgmtMeta || !sigProgress · cập nhật qua setInviteSheetOpen, setInviteError. E04029. */ onClose={() => {
               if (!inviteBusy) {
                 setInviteSheetOpen(false);
                 setInviteError(null);
               }
             }}
-            onCreateInvite={email => {
+            /* hiển thị phụ thuộc nhánh của !contract || !mgmtMeta || !sigProgress · xét inviteLockRef.current || !contract || roomId == null · cập nhật qua setInviteBusy, setInviteError, setActionError. E04030 → H04038. */ onCreateInvite={email => {
               void handleCreateSigningInvite(email);
             }}
           />
@@ -930,13 +1019,13 @@ function RoomContractDetailContent({
             contract={contract}
             busy={ownerSignBusy}
             error={ownerSignError}
-            onClose={() => {
+            /* hiển thị phụ thuộc nhánh của !contract || !mgmtMeta || !sigProgress · cập nhật qua setOwnerSignOpen, setOwnerSignError. E04031. */ onClose={() => {
               if (!ownerSignBusy) {
                 setOwnerSignOpen(false);
                 setOwnerSignError(null);
               }
             }}
-            onConfirmSign={() => {
+            /* hiển thị phụ thuộc nhánh của !contract || !mgmtMeta || !sigProgress · xét ownerSignLockRef.current || !contract || !contract.documentHash · cập nhật qua setOwnerSignBusy, setOwnerSignError, setTimeout. E04032 → H04039. */ onConfirmSign={() => {
               void handleConfirmOwnerSign();
             }}
           />
@@ -944,8 +1033,8 @@ function RoomContractDetailContent({
           <ContractTocSheet
             visible={tocOpen}
             items={tocItems}
-            onClose={() => setTocOpen(false)}
-            onSelect={anchorId => {
+            /* hiển thị phụ thuộc nhánh của !contract || !mgmtMeta || !sigProgress · cập nhật qua setTocOpen. E04033. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setTocOpen(false)}
+            /* hiển thị phụ thuộc nhánh của !contract || !mgmtMeta || !sigProgress · cập nhật qua setJumpAnchor, setJumpNonce. E04034. */ onSelect={anchorId => {
               setJumpAnchor(anchorId);
               setJumpNonce(n => n + 1);
             }}
@@ -956,14 +1045,14 @@ function RoomContractDetailContent({
             contracts={contracts || []}
             selectedId={contract.id}
             exportingPdf={exportingPdf}
-            onClose={() => setMenuOpen(false)}
-            onExportPdf={() => {
+            /* hiển thị phụ thuộc nhánh của !contract || !mgmtMeta || !sigProgress · cập nhật qua setMenuOpen. E04035. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setMenuOpen(false)}
+            /* hiển thị phụ thuộc nhánh của !contract || !mgmtMeta || !sigProgress · xét exportLockRef.current || !contract || roomId == null · cập nhật qua setExportingPdf, setActionError, setFeedbackBanner. E04036 → H04040. */ onExportPdf={() => {
               void handleExportPdf();
             }}
-            onRefresh={() => {
+            /* hiển thị phụ thuộc nhánh của !contract || !mgmtMeta || !sigProgress · xét isRefresh · cập nhật qua setRefreshing, setLoading, setLoadError. E04037 → H04035. */ onRefresh={() => {
               void loadContracts(true);
             }}
-            onSelectContract={nextId => {
+            /* hiển thị phụ thuộc nhánh của !contract || !mgmtMeta || !sigProgress · cập nhật qua setSelectedId, setFeedbackBanner, setActionError. E04038. */ onSelectContract={nextId => {
               setSelectedId(nextId);
               setFeedbackBanner(null);
               setActionError(null);
@@ -975,6 +1064,10 @@ function RoomContractDetailContent({
   );
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ role, name, signed, last, }: { role: string name?: string signed: boolean last?: boolean }» từ bên gọi.
+ */
 function PartyMiniRow({
   role,
   name,
@@ -999,6 +1092,11 @@ function PartyMiniRow({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «signed».
+ * Nhận «{ signed }: { signed: boolean }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function SignStatusPill({ signed }: { signed: boolean }) {
   return (
     <View style={[s.signPill, signed ? s.signPillDone : s.signPillPending]}>
@@ -1014,6 +1112,10 @@ function SignStatusPill({ signed }: { signed: boolean }) {
   );
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ */
 function OverviewRow({
   label,
   value,

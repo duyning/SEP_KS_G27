@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho tìm phòng · dịch vụ.
+ * Phụ thuộc nội bộ gồm «AccommodationSummary.java», «Service.java», «AccommodationService.java», «GeminiAccommodationClient.java».
+ * Được tham chiếu từ «AccommodationController.java», «SimpleAccommodationQuery.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «AccommodationRecommendationService», «Criteria», «hasBudget», «hasLocation», «hasRoomType», «Match», «Item».
+ * AccommodationRecommendationService.java · F01722 · docs/modules/M05.md.
+ */
 package org.hlrcs.service;
 
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
@@ -11,6 +19,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
+/* Cung cấp «AccommodationRecommendationService» trong phạm vi tìm phòng · dịch vụ. */
 @Service
 @RequiredArgsConstructor
 public class AccommodationRecommendationService {
@@ -54,16 +63,42 @@ public class AccommodationRecommendationService {
     private final GeminiAccommodationClient gemini;
     private final AccommodationService accommodations;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Criteria». */
     public record Criteria(BigDecimal minBudget, BigDecimal maxBudget, String location, String roomType,
                            Integer minCapacity, BigDecimal minAreaSqm, List<String> amenities) {
+        /*
+         * Kiểm tra điều kiện «hasBudget» trong phạm vi «Criteria».
+         * Trả về «boolean».
+         * Điểm gọi trong mã gồm «AccommodationRecommendationService.recommend».
+         */
         boolean hasBudget() { return minBudget != null || maxBudget != null; }
+        /*
+         * Kiểm tra điều kiện «hasLocation» trong phạm vi vị trí.
+         * Trả về «boolean».
+         * Điểm gọi trong mã gồm «AccommodationRecommendationService.recommend».
+         */
         boolean hasLocation() { return !"all".equals(location); }
+        /*
+         * Kiểm tra điều kiện «hasRoomType» trong phạm vi phòng · loại.
+         * Trả về «boolean».
+         * Điểm gọi trong mã gồm «AccommodationRecommendationService.recommend».
+         */
         boolean hasRoomType() { return !"all".equals(roomType); }
     }
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Match». */
     public record Match(BigDecimal score, List<String> matchedCriteria, List<String> unmatchedCriteria) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Item». */
     public record Item(@JsonUnwrapped AccommodationSummary room, Match match) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Result». */
     public record Result(String status, String question, Criteria criteria, List<Item> items) {}
 
+    /*
+     * Thao tác chính đi qua «clarification.isBlank», «SimpleAccommodationQuery.parse», «simpleCriteria.isPresent», «search», «simpleCriteria.get».
+     * Đầu vào gồm «description» · mô tả (String), «clarification» (String).
+     * Trả về «Result».
+     * Điểm dừng trong thân hàm gồm «(simpleCriteria.isPresent()) → trả về sớm», «(!question.isTextual() || question.asText().length() > 400) → dừng bằng ngoại lệ», «(!question.asText().isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «AccommodationController.recommend».
+     */
     public Result recommend(String description, String clarification) {
         if (clarification == null || clarification.isBlank()) {
             var simpleCriteria = SimpleAccommodationQuery.parse(description);
@@ -88,11 +123,24 @@ public class AccommodationRecommendationService {
         return search(criteria);
     }
 
+    /*
+     * Thao tác chính đi qua «accommodations.recommendationMatches», «items.isEmpty».
+     * Đầu vào gồm «criteria» (Criteria).
+     * Trả về «Result».
+     * Điểm gọi trong mã gồm «AccommodationRecommendationService.recommend».
+     */
     private Result search(Criteria criteria) {
         var items = accommodations.recommendationMatches(criteria);
         return new Result(items.isEmpty() ? "EMPTY" : "RESULTS", null, criteria, items);
     }
 
+    /*
+     * Thao tác chính đi qua «extracted.path», «LOCATIONS.contains», «ROOM_TYPES.contains», «amenities.isArray», «amenities.size».
+     * Đầu vào gồm «extracted» (JsonNode).
+     * Trả về «Criteria».
+     * Điểm dừng trong thân hàm gồm «(!key.isTextual() || !AMENITIES.contains(key.asText())) → dừng bằng ngoại lệ», «(!area.isNull() && (!area.isNumber() || area.asDouble() < 1 || area.asDouble() > 10000)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «AccommodationRecommendationService.recommend».
+     */
     private static Criteria criteria(JsonNode extracted) {
         var location = extracted.path("location").asText();
         var roomType = extracted.path("roomType").asText();
@@ -116,6 +164,13 @@ public class AccommodationRecommendationService {
                 capacity.isNull() ? null : capacity.asInt(), area.isNull() ? null : area.decimalValue(), List.copyOf(keys));
     }
 
+    /*
+     * Thao tác chính đi qua «value.isNull», «value.isIntegralNumber», «value.canConvertToInt», «value.asInt», «GeminiAccommodationClient.unavailable».
+     * Đầu vào gồm «value» (JsonNode).
+     * Trả về «BigDecimal» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(value.isNull()) → trả về sớm», «(!value.isIntegralNumber() || !value.canConvertToInt() || value.asInt() < 0 || value.asInt() > 1000000000) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «AccommodationRecommendationService.criteria».
+     */
     private static BigDecimal budget(JsonNode value) {
         if (value.isNull()) return null;
         if (!value.isIntegralNumber() || !value.canConvertToInt() || value.asInt() < 0 || value.asInt() > 1_000_000_000) {
@@ -124,6 +179,12 @@ public class AccommodationRecommendationService {
         return BigDecimal.valueOf(value.asInt());
     }
 
+    /*
+     * Xử lý «clarify» trong phạm vi tìm phòng · dịch vụ.
+     * Đầu vào gồm «question» (String).
+     * Trả về «Result».
+     * Điểm gọi trong mã gồm «AccommodationRecommendationService.recommend».
+     */
     private static Result clarify(String question) {
         return new Result("CLARIFY", question, null, List.of());
     }

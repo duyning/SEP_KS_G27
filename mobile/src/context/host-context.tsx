@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp trạng thái và thao tác dùng chung cho chủ trọ.
+ * Phụ thuộc nội bộ gồm «auth-context.tsx», «use-realtime-resource.ts», «auth.ts», «host.ts».
+ * Được tham chiếu từ «_layout.tsx», «bill-detail.tsx», «billing.tsx», «contract-create.tsx», «contract-sign.tsx», «contract.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «Snapshot», «HostStore», «mergeViewingRead», «constructor», «set», «handleUnauthorized», «HostProvider».
+ * host-context.tsx · F01124 · docs/modules/M04.md.
+ */
 import { createContext, useContext, useEffect, useMemo, type PropsWithChildren } from 'react';
 import { useAuth } from './auth-context';
 import { tokenStore } from '@/services/auth';
@@ -6,7 +14,9 @@ import { useSyncExternalStore } from 'react';
 import {usePathname} from 'expo-router';
 import {useRealtimeResource} from '@/hooks/use-realtime-resource';
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 type Snapshot = { data: Partial<HostData>; errors: Partial<Record<HostResource,string>>; loading: boolean; busy: boolean; mutationError: string | null; imageToken: string | null };
+/* Tổ chức phương thức và trạng thái cho chủ trọ. */
 export class HostStore {
   private refreshPromise:Promise<void>|null=null;
   private resources:HostResource[]=['dashboard','properties','rooms','viewings','inbox','roomTypes'];
@@ -20,6 +30,11 @@ export class HostStore {
     if(this.refreshPromise){this.signalRefreshRequested=true;return;}
     void this.refresh();
   };
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «change.revision>revision».
+   * Nhận «value:HostData['viewings']», «revision:number» từ bên gọi.
+   * Điểm gọi chính gồm «value.viewings.map», «this.viewingChanges.values», «rows.set», «rows.values».
+   */
   private mergeViewingRead(value:HostData['viewings'],revision:number){
     const rows=new Map(value.viewings.map(row=>[row.bookingId,row]));
     for(const change of this.viewingChanges.values())if(change.revision>revision)rows.set(change.row.bookingId,change.row);
@@ -32,11 +47,24 @@ export class HostStore {
   };
   private snapshot: Snapshot = {data:{},errors:{},loading:false,busy:false,mutationError:null,imageToken:null};
   private listeners = new Set<()=>void>(); private initialized=false; private notificationPage = 0; private active = true; private generation = 0; private controllers = new Set<AbortController>();
+  /*
+   * Xử lý «constructor» trong phạm vi chủ trọ.
+   * Nhận «private enabled:boolean», «private unauthorized:()=>void», «readonly accountKey?:number» từ bên gọi.
+   */
   constructor(private enabled:boolean, private unauthorized:()=>void, readonly accountKey?:number) {}
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn);};}; getSnapshot=()=>this.snapshot;
+  /*
+   * Điểm gọi chính gồm «this.listeners.forEach», «fn».
+   * Nhận «value:Partial<Snapshot>» từ bên gọi.
+   */
   private set(value:Partial<Snapshot>){this.snapshot={...this.snapshot,...value};this.listeners.forEach(fn=>fn());}
   start=()=>{this.active=true;}; stop=()=>{this.active=false;this.initialized=false;this.generation++;this.controllers.forEach(c=>c.abort());this.controllers.clear();this.viewingChanges.clear();this.viewingRequests.clear();this.snapshot={data:{},errors:{},loading:false,busy:false,mutationError:null,imageToken:null};};
   ensure=()=>{if(!this.initialized)void this.refresh();};
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «error instanceof HostError&&[401,403].includes(error.status)».
+   * Nhận «error:unknown» từ bên gọi.
+   * Điểm gọi chính gồm «includes», «this.controllers.forEach», «c.abort», «this.set», «this.unauthorized».
+   */
   private handleUnauthorized(error:unknown){if(error instanceof HostError&&[401,403].includes(error.status)){this.generation++;this.controllers.forEach(c=>c.abort());this.set({data:{},imageToken:null,loading:false,busy:false});this.unauthorized();}}
   refresh=()=>{if(this.refreshPromise)return this.refreshPromise;const pending=this.refreshInternal();this.refreshPromise=pending;void pending.finally(()=>{if(this.refreshPromise===pending)this.refreshPromise=null;if(this.signalRefreshRequested){this.signalRefreshRequested=false;if(this.active)queueMicrotask(()=>{void this.refresh();});}});return pending;};
   private refreshInternal=async()=>{
@@ -116,7 +144,20 @@ export class HostStore {
   };
 }
 const Context=createContext<HostStore|null>(null);
-export function HostProvider({children}:PropsWithChildren){const {user,retry}=useAuth(); const key=user?.userId; const allowed=user?.role==='ROOM_HOST';const store=useMemo(()=>new HostStore(allowed,()=>{void retry();},key),[key,allowed,retry]);useEffect(()=>{store.start();return store.stop;},[store]);return <Context.Provider value={store}>{children}</Context.Provider>;}
+/*
+ * Điểm gọi chính gồm «useAuth», «store.start».
+ * Nhận «{children}:PropsWithChildren» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [key,allowed,retry]», «useEffect [store]».
+ * Trả về cây giao diện cho React render.
+ */
+export function HostProvider({children}:PropsWithChildren){const {user,retry}=useAuth(); const key=user?.userId; const allowed=user?.role==='ROOM_HOST';/* Xử lý «store» trong phạm vi chủ trọ. */ const store=useMemo(()=>new HostStore(allowed,()=>{void retry();},key),[key,allowed,retry]);useEffect(()=>{store.start();return store.stop;},[store]);return <Context.Provider value={store}>{children}</Context.Provider>;}
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «path.endsWith('/host/viewing')», «path.endsWith('/host/viewings')», «path.endsWith('/host/notifications')».
+ * Nhận «path:string» từ bên gọi.
+ * Điểm gọi chính gồm «path.endsWith», «test».
+ * Điểm gọi trong mã gồm «useHost».
+ * H04984 được tham chiếu từ useHost.
+ */
 function screenResources(path:string):HostResource[]{
   if(path.endsWith('/host/viewing'))return ['viewings','properties'];
   if(path.endsWith('/host/viewings'))return ['viewings'];
@@ -126,10 +167,19 @@ function screenResources(path:string):HostResource[]{
   if(/\/host\/(utilities|billing|bill-detail|contract.*)$/.test(path))return ['properties','rooms','roomTypes'];
   return ['dashboard','properties','rooms','viewings','inbox'];
 }
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!store», «allowed», «/\/host\/viewings?$/.test(path)».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [allowed,store,key]».
+ * Điểm gọi chính gồm «useContext», «useSyncExternalStore», «useAuth», «usePathname», «screenResources», «store.select».
+ * Xử lý lỗi qua «Error».
+ * H04985 được tham chiếu từ BillDetailScreen, HostBillingScreen.
+ */
 export function useHost(){
+  /* Nhận «store» từ «Context». */
   const store=useContext(Context);if(!store)throw new Error('HostProvider missing');
   const snapshot=useSyncExternalStore(store.subscribe,store.getSnapshot,store.getSnapshot);
   const {user}=useAuth();const path=usePathname(),key=JSON.stringify(screenResources(path)),allowed=user?.role==='ROOM_HOST';
+  /* Hiệu ứng liên quan đến «store.select», «JSON.parse» khi phụ thuộc thay đổi, gồm «allowed», «store», «key». */
   useEffect(()=>{if(allowed)void store.select(JSON.parse(key));},[allowed,store,key]);
   useRealtimeResource(['room.*','contract.*','property.*','sheet.*','host.*','notification.*','invoice.*','utility.*'],event=>{
     if(/\/host\/viewings?$/.test(path))return; // The screen applies booking pushes to a single item.

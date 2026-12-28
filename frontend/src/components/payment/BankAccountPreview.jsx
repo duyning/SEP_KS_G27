@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý ngân hàng · tài khoản.
+ * Phụ thuộc nội bộ gồm «BankLogo.jsx», «bank-account-helpers.js».
+ * Được tham chiếu từ «BankAccountDialog.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «BankAccountPreview».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * BankAccountPreview.jsx · F00358 · docs/modules/M02.md. Các thao tác có thể đi qua A00123.
+ */
 import { useState } from 'react';
 import {
   AlertCircle,
@@ -18,6 +27,12 @@ import {
   sanitizeAccountNumber,
 } from './bank-account-helpers.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «selectedPropertyIds.length > 0», «defaultAccount», «isComplete».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «sanitizeAccountNumber», «formatAccountNumberPreview», «normalizeAccountHolderForSubmit», «getMissingFormItems», «missingItems.join».
+ * Trả về cây giao diện cho React render.
+ */
 export default function BankAccountPreview({
   setupMethod = 'MANUAL_ACCOUNT',
   selectedBank = null,
@@ -32,6 +47,7 @@ export default function BankAccountPreview({
   qrPreview = null, // { loading, data, error }
   onRequestQrPreview,
 }) {
+  /* Trạng thái «mobileExpanded» được cập nhật qua «setMobileExpanded». */
   const [mobileExpanded, setMobileExpanded] = useState(false);
 
   const isUploadedQr = setupMethod === 'UPLOADED_QR';
@@ -60,7 +76,7 @@ export default function BankAccountPreview({
         type="button"
         className="bad-preview-mobile-toggle"
         aria-expanded={mobileExpanded}
-        onClick={() => setMobileExpanded(prev => !prev)}
+        /* cập nhật qua setMobileExpanded. E01880. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setMobileExpanded(prev => !prev)}
       >
         <span>
           <strong>Xem trước thông tin nhận tiền</strong>
@@ -171,7 +187,7 @@ export default function BankAccountPreview({
                 type="button"
                 className="bad-link-btn"
                 disabled={!canGenerateQr || qrPreview?.loading}
-                onClick={onRequestQrPreview}
+                /* khóa khi !canGenerateQr || qrPreview?.loading · hiển thị phụ thuộc !isUploadedQr && onRequestQrPreview. E01881. Tra nơi truyền E01875. Đích có thể có A00123. */ onClick={onRequestQrPreview}
               >
                 {qrPreview?.loading ? 'Đang tạo…' : qrPreview?.data ? 'Tạo lại QR' : 'Tạo QR xem trước'}
               </button>

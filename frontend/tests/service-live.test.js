@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của dịch vụ qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «useRef», «useEffect», «subscribeRealtime», «setInterval».
+ * service-live.test.js · F00906 · docs/modules/M04.md.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -8,7 +14,7 @@ test('service background updates pause when hidden, coalesce reads and abort on 
   const window = new EventTarget(), document = new EventTarget(); document.visibilityState = 'visible';
   const source = readFileSync(new URL('../src/hooks/useServiceLive.js', import.meta.url), 'utf8').replace(/^import .*;\r?\n/gm, '').replace('export default function', 'function');
   let unsubscribed=false;
-  const context = vm.createContext({ window, document, AbortController, queueMicrotask, SERVICE_UPDATED: 'changed', useRef: () => ({}), useEffect: effect => { cleanup = effect(); }, subscribeRealtime:(_options,callback)=>{tick=callback;return()=>{unsubscribed=true;};},setInterval:()=>assert.fail('Data polling must not be scheduled') });
+  const context = vm.createContext({ window, document, AbortController, queueMicrotask, SERVICE_UPDATED: 'changed', /* Cung cấp hook cho «useRef» trong phạm vi dịch vụ. */ useRef: () => ({}), /* Điểm gọi chính gồm «effect». Nhận «effect» từ bên gọi. */ useEffect: effect => { cleanup = effect(); }, /* Xử lý «subscribeRealtime» trong phạm vi cập nhật thời gian thực. Nhận «_options», «callback» từ bên gọi. */ subscribeRealtime:(_options,callback)=>{tick=callback;return()=>{unsubscribed=true;};},/* Điểm gọi chính gồm «assert.fail». */ setInterval:()=>assert.fail('Data polling must not be scheduled') });
   vm.runInContext(source + '\nthis.hook = useServiceLive;', context);
   context.hook(s => { calls++; signal = s; return new Promise(r => { resolve = r; }); }, () => { applied++; });
   document.visibilityState = 'hidden'; await tick(); assert.equal(calls, 0);

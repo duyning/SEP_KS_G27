@@ -1,3 +1,5 @@
+# Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành. seed-demo-accommodations.ps1 · F01251 · docs/modules/M05.md.
+# Thực thi tác vụ chạy local hoặc kiểm tra tích hợp cho tìm phòng.
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $runtimeRoot = Join-Path $projectRoot '.local'

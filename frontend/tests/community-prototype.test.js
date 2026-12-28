@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «community-prototype.js».
+ * community-prototype.test.js · F00835 · docs/modules/M08.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {communityZone,filterCommunityPosts,paginateCommunityPosts,communityDate} from '../src/services/community-prototype.js';

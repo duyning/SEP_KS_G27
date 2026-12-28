@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-browser.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «waitForBackgroundImages», «main».
+ * check-browser.cjs · F00042 · docs/modules/M04.md.
+ */
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -16,6 +22,14 @@ const actors = [
   { role: 'ADMIN', email: 'admin@hlrcs.com', password: 'admin123', landing: '/admin' },
 ];
 const { pathToFileURL } = require('node:url');
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!url».
+ * Nhận «page» · trang kết quả từ bên gọi.
+ * Điểm gọi chính gồm «page.evaluate», «filter», «document.querySelectorAll», «element.getClientRects», «Promise.all», «elements.map».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * Điểm gọi trong mã gồm «main».
+ * H00071 được tham chiếu từ main.
+ */
 async function waitForBackgroundImages(page) {
   const loaded = await page.evaluate(async () => {
     const elements = [...document.querySelectorAll('.rental-hero,.showcase')].filter(element => element.getClientRects().length);
@@ -28,6 +42,12 @@ async function waitForBackgroundImages(page) {
   });
   assert.ok(loaded.every(Boolean), 'A primary background image did not load');
 }
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «response.status() >= 400», «response.url().startsWith(base)», «actor.email».
+ * Dùng đường dẫn API làm dữ liệu của kịch bản kiểm tra.
+ * Điểm gọi chính gồm «fs.mkdirSync», «pathToFileURL», «path.resolve», «chromium.launch», «browser.newContext», «context.newPage».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function main() {
   fs.mkdirSync(output, { recursive: true });
   const { screens, canAccess } = await import(pathToFileURL(path.resolve(__dirname, '../src/routing/screens.js')));

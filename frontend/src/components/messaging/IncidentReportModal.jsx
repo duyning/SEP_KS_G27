@@ -1,3 +1,12 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Cung cấp thành phần giao diện xử lý sự cố · báo cáo.
+ * Phụ thuộc nội bộ gồm «Modal.jsx», «messaging.js».
+ * Được tham chiếu từ «MessagesPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «IncidentReportModal», «selectedRoom», «handleSelectPhotos», «handleSubmit».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * IncidentReportModal.jsx · F00350 · docs/modules/M13.md. Các thao tác có thể đi qua A00208, A00209.
+ */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -16,6 +25,14 @@ import {
   incidentsApi,
 } from '../../services/messaging.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!isOpen», «eligibleRooms.length > 0», «submitting».
+ * Nhận «{ isOpen, eligibleRooms = [], defaultPropertyId = null, onCreated, onClose, }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [isOpen, eligibleRooms, defaultPropertyId]», «useMemo [eligibleRooms, selectedKey]».
+ * Điểm gọi chính gồm «useState», «useRef», «eligibleRooms.find», «Number», «eligibleRooms.map», «map».
+ * Các lời gọi cập nhật gồm «setError», «setTitle», «setDescription», «setCategory», «setPriority», «setVisibility».
+ * Trả về cây giao diện cho React render.
+ */
 export default function IncidentReportModal({
   isOpen,
   eligibleRooms = [],
@@ -23,17 +40,28 @@ export default function IncidentReportModal({
   onCreated,
   onClose,
 }) {
+  /* Trạng thái «selectedKey» được cập nhật qua «setSelectedKey» trong «IncidentReportModal». */
   const [selectedKey, setSelectedKey] = useState('');
+  /* Trạng thái «category» được cập nhật qua «setCategory» trong «IncidentReportModal». */
   const [category, setCategory] = useState('ELECTRICITY');
+  /* Trạng thái «priority» được cập nhật qua «setPriority» trong «IncidentReportModal». */
   const [priority, setPriority] = useState('MEDIUM');
+  /* Trạng thái «title» · tiêu đề được cập nhật qua «setTitle» trong «IncidentReportModal». */
   const [title, setTitle] = useState('');
+  /* Trạng thái «description» · mô tả được cập nhật qua «setDescription» trong «IncidentReportModal». */
   const [description, setDescription] = useState('');
+  /* Trạng thái «visibility» được cập nhật qua «setVisibility» trong «IncidentReportModal». */
   const [visibility, setVisibility] = useState('PRIVATE_LANDLORD');
+  /* Trạng thái «photos» được cập nhật qua «setPhotos» trong «IncidentReportModal». K01586 · Nơi đặt lại gồm handleSelectPhotos. */
   const [photos, setPhotos] = useState([]);
+  /* Trạng thái «submitting» được cập nhật qua «setSubmitting». K01587 · Ban đầu false. true là đang gửi biểu mẫu, false là biểu mẫu không trong lượt gửi. Nơi đặt lại gồm handleSubmit. */
   const [submitting, setSubmitting] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError» trong «IncidentReportModal». K01588 · Nơi đặt lại gồm handleSelectPhotos, handleSubmit. */
   const [error, setError] = useState('');
+  /* Giữ «fileInputRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const fileInputRef = useRef(null);
 
+  /* Hiệu ứng liên quan đến «setError», «setTitle», «setDescription» khi phụ thuộc thay đổi, gồm «isOpen», «eligibleRooms», «defaultPropertyId». */
   useEffect(() => {
     if (!isOpen) return;
     setError('');
@@ -54,6 +82,8 @@ export default function IncidentReportModal({
     }
   }, [isOpen, eligibleRooms, defaultPropertyId]);
 
+  /* Tính lại «selectedRoom» khi phụ thuộc thay đổi, gồm «eligibleRooms», «selectedKey». */
+  /* Điểm gọi chính gồm «eligibleRooms.find». */
   const selectedRoom = useMemo(
     () => eligibleRooms.find(r => `${r.propertyId}:${r.roomId}` === selectedKey) || null,
     [eligibleRooms, selectedKey]
@@ -61,6 +91,13 @@ export default function IncidentReportModal({
 
   if (!isOpen) return null;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!added.length», «merged.length > 6», «!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «includes».
+   * Các lời gọi cập nhật gồm «setError», «setPhotos».
+   * H01451 nhận thao tác từ E01803.
+   */
   function handleSelectPhotos(event) {
     const added = [...(event.target.files || [])];
     event.target.value = '';
@@ -84,7 +121,16 @@ export default function IncidentReportModal({
     setPhotos(merged);
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «submitting || !selectedRoom», «title.trim().length < 3», «description.trim().length < 5».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «event.preventDefault», «title.trim», «description.trim», «incidentsApi.create», «onCreated», «onClose».
+   * Các lời gọi cập nhật gồm «setError», «setSubmitting».
+   * Xử lý lỗi qua «err».
+   * H01452 nhận thao tác từ E01794.
+   */
   async function handleSubmit(event) {
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     event.preventDefault();
     if (submitting || !selectedRoom) return;
     if (title.trim().length < 3) {
@@ -133,18 +179,18 @@ export default function IncidentReportModal({
       closeDisabled={submitting}
       closeOnBackdrop={!submitting}
       closeOnEscape={!submitting}
-      onClose={() => { if (!submitting) onClose?.(); }}
+      /* «Báo cáo sự cố» · điểm xử lý onClose. E01792. Tra nơi truyền E02570. */ onClose={() => { if (!submitting) onClose?.(); }}
       footer={
         <div className="msg-modal-footer">
           <button
             type="button"
             className="msg-btn"
             disabled={submitting}
-            onClick={onClose}
+            /* «Hủy» · khóa khi submitting. E01793. Tra nơi truyền E02570. */ onClick={onClose}
           >
             Hủy
           </button>
-          <button
+          <button /* Gửi biểu mẫu liên kết qua thuộc tính form qua handleSubmit. Nút bị khóa khi submitting || !selectedRoom. Tra E01794 tại biểu mẫu. */
             type="submit"
             form="incident-report-form"
             className="msg-btn msg-btn-primary"
@@ -162,7 +208,7 @@ export default function IncidentReportModal({
         </div>
       }
     >
-      <form id="incident-report-form" className="msg-form-stack" onSubmit={handleSubmit}>
+      <form id="incident-report-form" className="msg-form-stack" /* xét submitting || !selectedRoom · có thể gọi POST /api/incidents · cập nhật qua setError, setSubmitting. E01794 → H01452. Tra nơi truyền E02569, E02570. Đích có thể có A00208, A00209. */ onSubmit={handleSubmit}>
         {error && (
           <div className="msg-alert is-danger" role="alert">
             <AlertCircle size={16} aria-hidden="true" />
@@ -196,7 +242,7 @@ export default function IncidentReportModal({
                   className="msg-input"
                   value={selectedKey}
                   disabled={submitting}
-                  onChange={e => setSelectedKey(e.target.value)}
+                  /* khóa khi submitting · hiển thị phụ thuộc nhánh của eligibleRooms.length === 1 && selectedRoom · cập nhật qua setSelectedKey. E01795. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setSelectedKey(e.target.value)}
                 >
                   {eligibleRooms.map(r => (
                     <option key={`${r.propertyId}:${r.roomId}`} value={`${r.propertyId}:${r.roomId}`}>
@@ -217,7 +263,7 @@ export default function IncidentReportModal({
                   className="msg-input"
                   value={category}
                   disabled={submitting}
-                  onChange={e => setCategory(e.target.value)}
+                  /* khóa khi submitting · hiển thị phụ thuộc nhánh của eligibleRooms.length === 0 · cập nhật qua setCategory. E01796. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setCategory(e.target.value)}
                 >
                   {Object.entries(INCIDENT_CATEGORY_META).map(([key, meta]) => (
                     <option key={key} value={key}>{meta.label}</option>
@@ -234,7 +280,7 @@ export default function IncidentReportModal({
                   className="msg-input"
                   value={priority}
                   disabled={submitting}
-                  onChange={e => setPriority(e.target.value)}
+                  /* khóa khi submitting · hiển thị phụ thuộc nhánh của eligibleRooms.length === 0 · cập nhật qua setPriority. E01797. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setPriority(e.target.value)}
                 >
                   {Object.entries(INCIDENT_PRIORITY_META).map(([key, meta]) => (
                     <option key={key} value={key}>{meta.label}</option>
@@ -256,7 +302,7 @@ export default function IncidentReportModal({
                 maxLength={180}
                 disabled={submitting}
                 value={title}
-                onChange={e => setTitle(e.target.value)}
+                /* «Ví dụ: Vòi nước nhà vệ sinh bị rò rỉ» · khóa khi submitting · hiển thị phụ thuộc nhánh của eligibleRooms.length === 0 · cập nhật qua setTitle. E01798. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setTitle(e.target.value)}
                 placeholder="Ví dụ: Vòi nước nhà vệ sinh bị rò rỉ"
               />
             </div>
@@ -274,7 +320,7 @@ export default function IncidentReportModal({
                 maxLength={3000}
                 disabled={submitting}
                 value={description}
-                onChange={e => setDescription(e.target.value)}
+                /* «Mô tả rõ tình trạng, vị trí hư hỏng và thời điểm bạn có mặt tại phòng để chủ trọ hỗ trợ sửa chữa...» · khóa khi submitting · hiển thị phụ thuộc nhánh của eligibleRooms.length === 0 · cập nhật qua setDescription. E01799. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setDescription(e.target.value)}
                 placeholder="Mô tả rõ tình trạng, vị trí hư hỏng và thời điểm bạn có mặt tại phòng để chủ trọ hỗ trợ sửa chữa..."
               />
             </div>
@@ -289,7 +335,7 @@ export default function IncidentReportModal({
                   aria-checked={visibility === 'PRIVATE_LANDLORD'}
                   disabled={submitting}
                   className={`msg-radio-card ${visibility === 'PRIVATE_LANDLORD' ? 'is-selected' : ''}`}
-                  onClick={() => setVisibility('PRIVATE_LANDLORD')}
+                  /* khóa khi submitting · hiển thị phụ thuộc nhánh của eligibleRooms.length === 0 · cập nhật qua setVisibility. E01800. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setVisibility('PRIVATE_LANDLORD')}
                 >
                   <Lock size={16} aria-hidden="true" />
                   <div>
@@ -303,7 +349,7 @@ export default function IncidentReportModal({
                   aria-checked={visibility === 'SHARED_GROUP'}
                   disabled={submitting}
                   className={`msg-radio-card ${visibility === 'SHARED_GROUP' ? 'is-selected' : ''}`}
-                  onClick={() => setVisibility('SHARED_GROUP')}
+                  /* khóa khi submitting · hiển thị phụ thuộc nhánh của eligibleRooms.length === 0 · cập nhật qua setVisibility. E01801. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setVisibility('SHARED_GROUP')}
                 >
                   <Users size={16} aria-hidden="true" />
                   <div>
@@ -322,7 +368,7 @@ export default function IncidentReportModal({
                   type="button"
                   className="msg-btn msg-btn-sm"
                   disabled={submitting || photos.length >= 6}
-                  onClick={() => fileInputRef.current?.click()}
+                  /* khóa khi submitting || photos.length >= 6 · hiển thị phụ thuộc nhánh của eligibleRooms.length === 0. E01802. */ onClick={() => fileInputRef.current?.click()}
                 >
                   <Camera size={14} aria-hidden="true" />
                   <span>Chọn ảnh</span>
@@ -334,7 +380,7 @@ export default function IncidentReportModal({
                 hidden
                 multiple
                 accept="image/jpeg,image/png,image/webp"
-                onChange={handleSelectPhotos}
+                /* hiển thị phụ thuộc nhánh của eligibleRooms.length === 0 · xét !added.length · cập nhật qua setError, setPhotos. E01803 → H01451. */ onChange={handleSelectPhotos}
               />
               {photos.length > 0 && (
                 <div className="msg-photo-chips">
@@ -344,7 +390,7 @@ export default function IncidentReportModal({
                       <button
                         type="button"
                         aria-label={`Bỏ ảnh ${file.name}`}
-                        onClick={() => setPhotos(prev => prev.filter((_, i) => i !== idx))}
+                        /* hiển thị phụ thuộc photos.length > 0 · cập nhật qua setPhotos. E01804. */ onClick={() => setPhotos(prev => prev.filter((_, i) => i !== idx))}
                       >
                         <X size={12} />
                       </button>

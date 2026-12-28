@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của hóa đơn qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «room-billing.js».
+ * Điểm đọc đầu tiên gồm «readSrc».
+ * invoice-detail-drawer.test.js · F00857 · docs/modules/M02.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -5,6 +12,10 @@ import path from 'node:path';
 import { billPaidPercent, vndValue } from '../src/services/room-billing.js';
 
 const root = path.resolve(import.meta.dirname, '..');
+/*
+ * Điểm gọi chính gồm «fs.readFileSync», «path.join».
+ * Nhận «rel» từ bên gọi.
+ */
 const readSrc = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
 test('Host Invoice Detail Drawer satisfies layout, 3-tab, overflow menu, and sticky footer contracts', () => {

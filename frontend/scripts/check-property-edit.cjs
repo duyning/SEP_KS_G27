@@ -1,5 +1,18 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-property-edit.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «main».
+ * check-property-edit.cjs · F00087 · docs/modules/M05.md.
+ */
 const assert=require('node:assert/strict');const os=require('node:os');const path=require('node:path');const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jz2kAAAAASUVORK5CYII=','base64');
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «url.pathname==='/api/auth/me'», «url.pathname.endsWith('/eligibility')», «url.pathname==='/api/host/property/photos/1'».
+ * Điểm gọi chính gồm «chromium.launch», «browser.newPage», «page.setDefaultTimeout», «page.on», «errors.push», «page.addInitScript».
+ * Các lời gọi cập nhật gồm «setInputFiles».
+ * Xử lý lỗi qua «Error».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function main(){const browser=await chromium.launch({channel:'msedge',headless:true});try{
  const page=await browser.newPage({viewport:{width:1536,height:1000}});page.setDefaultTimeout(12000);const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(()=>sessionStorage.setItem('hlrcs_access_token','test-only'));
  const details={name:'Nhà trọ đối chiếu thực tế',propertyType:'Chung cư mini',description:'Mô tả đầy đủ nhà trọ và các tiện ích để gửi lại theo yêu cầu staff.',managerName:'Chủ trọ kiểm thử',contactPhone:'0912345678',zaloPhone:'',addressDetail:'Số 12, thôn 2, Tân Xã',commune:'Tân Xã',nearby:'',latitude:'21.0188',longitude:'105.5215',amenities:['wifi'],selectedRules:['quietHours'],rules:'',termsAccepted:true};

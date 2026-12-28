@@ -1,3 +1,8 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Web React.
+ * Định nghĩa kiểu hiển thị cho vận hành · cộng đồng · kiểm duyệt với nhóm bộ chọn như «.staff-main-container», «.verif-filter-group», «.verif-toolbar», «.verif-search-box».
+ * staff-community-moderation.css · F00791 · docs/modules/M08.md.
+ */
 .staff-main-container { min-width: 0; }
 .verif-filter-group { display: flex; flex-wrap: wrap; align-items: center; gap:var(--space-2); }
 .verif-toolbar { gap:var(--space-4); }

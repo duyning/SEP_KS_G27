@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho đăng ký · OTP · dịch vụ.
+ * Phụ thuộc nội bộ gồm «RegistrationOtp.java», «Service.java», «AppException.java», «FieldValidationException.java», «RegistrationOtpRepository.java», «UserRepository.java», «PhoneOtpProvider.java».
+ * Được tham chiếu từ «AuthController.java», «StaffAccountService.java», «AuthServiceImpl.java», «RegistrationOtpTestSupport.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RegistrationOtpService», «Sent», «Verification», «send», «verify», «consume», «requireAvailable».
+ * RegistrationOtpService.java · F01832 · docs/modules/M04.md. Bảng liên quan gồm registration_otps, users. Điểm kích hoạt ngoài HTTP gồm RegistrationOtpService.deleteExpired.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -25,6 +33,7 @@ import java.util.HexFormat;
 import java.util.Locale;
 import java.util.UUID;
 
+/* Cung cấp «RegistrationOtpService» trong phạm vi đăng ký · OTP · dịch vụ. */
 @Service
 @RequiredArgsConstructor
 public class RegistrationOtpService {
@@ -40,9 +49,20 @@ public class RegistrationOtpService {
     private final PhoneOtpProvider phoneSender;
     private final PasswordEncoder encoder;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Sent». */
     public record Sent(int resendAfterSeconds, int expiresInSeconds) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý xác minh. */
     public record Verification(String verificationToken, int expiresInSeconds) {}
 
+    /*
+     * Thao tác chính đi qua «RegistrationContact.parse», «requireAvailable», «key», «repository.findLocked», «Instant.now».
+     * Đầu vào gồm «identifier» (String).
+     * Trả về «Sent».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(challenge.getSentAt() != null && now.isBefore(challenge.getSentAt().plus(RESEND_DELAY))) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «AuthController.sendRegistrationOtp», «RegistrationOtpTestSupport.verifyContact».
+     * H08560 · registration_otps.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Sent send(String identifier) {
         RegistrationContact contact = RegistrationContact.parse(identifier);
@@ -83,6 +103,16 @@ public class RegistrationOtpService {
         return new Sent((int) RESEND_DELAY.toSeconds(), (int) CODE_LIFETIME.toSeconds());
     }
 
+    /*
+     * Thao tác chính đi qua «RegistrationContact.parse», «repository.findLocked», «key», «hasLiveSecret», «challenge.isVerified».
+     * Đầu vào gồm «identifier» (String), «code» · mã (String).
+     * Trả về «Verification».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «FieldValidationException».
+     * Điểm dừng trong thân hàm gồm «(!hasLiveSecret(challenge) || challenge.isVerified() || challenge.getFailedAttempts() >= MAX_ATTEMPTS) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «AuthController.verifyRegistrationOtp», «RegistrationOtpTestSupport.verifyContact».
+     * H08561 · registration_otps.
+     */
     @Transactional(noRollbackFor = FieldValidationException.class)
     public Verification verify(String identifier, String code) {
         RegistrationContact contact = RegistrationContact.parse(identifier);
@@ -108,6 +138,15 @@ public class RegistrationOtpService {
         return new Verification(token, (int) VERIFICATION_LIFETIME.toSeconds());
     }
 
+    /*
+     * Thao tác chính đi qua «repository.findLocked», «key», «hasLiveSecret», «challenge.isVerified», «encoder.matches».
+     * Đầu vào gồm «contact» (RegistrationContact), «token» (String).
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «FieldValidationException».
+     * Điểm dừng trong thân hàm gồm «(!hasLiveSecret(challenge) || !challenge.isVerified() || !encoder.matches(token, challenge.getSecretHash())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «AuthServiceImpl.register».
+     * H08562 · registration_otps.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public void consume(RegistrationContact contact, String token) {
         RegistrationOtp challenge = repository.findLocked(key(contact)).orElse(null);
@@ -120,6 +159,14 @@ public class RegistrationOtpService {
         challenge.setProviderReference(null);
     }
 
+    /*
+     * Thao tác chính đi qua «users.existsByEmailIgnoreCase», «contact.accountEmail», «contact.phone», «contact.internationalPhone», «users.existsByPhoneNumberIn».
+     * Đầu vào gồm «contact» (RegistrationContact).
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(taken) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RegistrationOtpService.send», «RegistrationOtpService.consume», «StaffAccountService.create».
+     * H08563 · users.
+     */
     void requireAvailable(RegistrationContact contact) {
         boolean taken = users.existsByEmailIgnoreCase(contact.accountEmail());
         if (contact.phone()) {
@@ -134,12 +181,25 @@ public class RegistrationOtpService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «repository.deleteExpiredBefore», «Instant.now», «Duration.ofDays».
+     * Thực thi trong transaction do Spring quản lý.
+     * Spring gọi định kỳ theo cấu hình trong @Scheduled.
+     * H08564 · registration_otps.
+     */
     @Scheduled(fixedDelayString = "PT1H", initialDelayString = "PT1H")
     @Transactional
     public void deleteExpired() {
         repository.deleteExpiredBefore(Instant.now().minus(Duration.ofDays(1)));
     }
 
+    /*
+     * Thao tác chính đi qua «MessageDigest.getInstance», «contact.identifier», «HexFormat.of».
+     * Đầu vào gồm «contact» (RegistrationContact).
+     * Trả về «String».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm gọi trong mã gồm «RegistrationOtpService.send», «RegistrationOtpService.verify», «RegistrationOtpService.consume».
+     */
     private static String key(RegistrationContact contact) {
         try {
             byte[] hash = MessageDigest.getInstance("SHA-256")
@@ -150,11 +210,22 @@ public class RegistrationOtpService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «challenge.getSecretHash», «challenge.getProviderReference», «challenge.getExpiresAt», «Instant.now».
+     * Đầu vào gồm «challenge» (RegistrationOtp).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «RegistrationOtpService.verify», «RegistrationOtpService.consume».
+     */
     private static boolean hasLiveSecret(RegistrationOtp challenge) {
         return challenge != null && (challenge.getSecretHash() != null || challenge.getProviderReference() != null)
                 && challenge.getExpiresAt().isAfter(Instant.now());
     }
 
+    /*
+     * Xử lý «resendTooSoon» trong phạm vi đăng ký · OTP · dịch vụ.
+     * Trả về «AppException».
+     * Điểm gọi trong mã gồm «RegistrationOtpService.send».
+     */
     private static AppException resendTooSoon() {
         return new AppException("Vui lòng chờ 60 giây giữa hai lần gửi mã.", HttpStatus.TOO_MANY_REQUESTS);
     }

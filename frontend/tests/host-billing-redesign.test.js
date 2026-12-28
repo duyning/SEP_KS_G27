@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của chủ trọ · hóa đơn và công nợ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «host-billing-helpers.js».
+ * Điểm đọc đầu tiên gồm «readSrc».
+ * host-billing-redesign.test.js · F00847 · docs/modules/M02.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -15,6 +22,10 @@ import {
 } from '../src/components/billing/host-billing-helpers.js';
 
 const root = path.resolve(import.meta.dirname, '..');
+/*
+ * Điểm gọi chính gồm «fs.readFileSync», «path.join».
+ * Nhận «rel» từ bên gọi.
+ */
 const readSrc = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
 test('shiftBillingMonth, formatCycleShort, and buildMonthCoverageTimeline handle multi-month cycles cleanly', () => {

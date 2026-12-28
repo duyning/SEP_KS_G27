@@ -1,3 +1,11 @@
+/*
+ * Module Thông báo và realtime · Mobile Expo.
+ * Cung cấp các thao tác thông báo đẩy · thông báo cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «tenant-billing.ts».
+ * Được tham chiếu từ «_layout.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «handleNotification», «getRegisteredPushToken», «syncDevicePushToken», «clearDevicePushToken», «extractBillIdFromNotificationData», «subscribeBillNotificationTap».
+ * push-notifications.ts · F01179 · docs/modules/M10.md.
+ */
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
@@ -5,6 +13,10 @@ import { Platform } from 'react-native';
 import { registerPushToken, unregisterPushToken } from './tenant-billing';
 
 Notifications.setNotificationHandler({
+  /*
+   * Xử lý thao tác «handleNotification» trong phạm vi thông báo.
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   */
   handleNotification: async () => ({
     shouldShowBanner: true,
     shouldShowList: true,
@@ -16,10 +28,18 @@ Notifications.setNotificationHandler({
 let registeredToken: string | null = null;
 let registeredUserId: number | null = null;
 
+/* Đọc hoặc tra cứu «getRegisteredPushToken» trong phạm vi thông báo đẩy · token. */
 export function getRegisteredPushToken(): string | null {
   return registeredToken;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Platform.OS === 'web'», «Platform.OS === 'android'», «!Device.isDevice».
+ * Nhận «userId: number», «authToken: string», «signal: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «Notifications.setNotificationChannelAsync», «Notifications.getPermissionsAsync», «Notifications.requestPermissionsAsync», «Notifications.getExpoPushTokenAsync», «tokenData.data.trim», «registerPushToken».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05495 được tham chiếu từ AppBootstrapShell.
+ */
 export async function syncDevicePushToken(
   userId: number,
   authToken: string,
@@ -80,6 +100,13 @@ export async function syncDevicePushToken(
   return pushToken;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!tokenToClear || !authToken».
+ * Nhận «authToken: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «unregisterPushToken».
+ * Xử lý lỗi qua «catch».
+ * H05496 được tham chiếu từ AppBootstrapShell.
+ */
 export async function clearDevicePushToken(authToken: string | null): Promise<void> {
   const tokenToClear = registeredToken;
   registeredToken = null;
@@ -93,6 +120,13 @@ export async function clearDevicePushToken(authToken: string | null): Promise<vo
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!data || typeof data !== 'object'», «typeof raw === 'number'», «Number.isSafeInteger(parsed) && parsed > 0».
+ * Nhận «data: unknown» từ bên gọi.
+ * Điểm gọi chính gồm «Number».
+ * Điểm gọi trong mã gồm «subscribeBillNotificationTap».
+ * H05497 được tham chiếu từ subscribeBillNotificationTap.
+ */
 export function extractBillIdFromNotificationData(data: unknown): number | null {
   if (!data || typeof data !== 'object') return null;
   const raw = (data as Record<string, unknown>).billId;
@@ -100,6 +134,12 @@ export function extractBillIdFromNotificationData(data: unknown): number | null 
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Platform.OS === 'web'», «billId».
+ * Nhận «onOpenBill: (billId: number) => void» từ bên gọi.
+ * Điểm gọi chính gồm «catch», «then», «Notifications.getLastNotificationResponseAsync», «extractBillIdFromNotificationData», «onOpenBill», «Notifications.addNotificationResponseReceivedListener».
+ * H05498 được tham chiếu từ AppBootstrapShell.
+ */
 export function subscribeBillNotificationTap(onOpenBill: (billId: number) => void): () => void {
   if (Platform.OS === 'web') return () => {};
 

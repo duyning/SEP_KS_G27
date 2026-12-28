@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho «logout-confirm» với nhóm bộ chọn như «.portal-modal», «.logout-confirm-icon», «.logout-confirm», «.logout-confirm-actions».
+ * Được tham chiếu từ «AuthContext.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * logout-confirm.css · F00729 · docs/modules/M04.md.
+ */
 .portal-modal.logout-confirm {max-width:420px;border-radius:16px;padding:24px;}
 .logout-confirm-icon {display:grid;place-items:center;width:48px;height:48px;margin-top:20px;border-radius:12px;background:#f0fdfa;color:#0f766e;}
 .logout-confirm.portal-modal > p {font-size:15px;color:#475569;}

@@ -1,3 +1,11 @@
+/*
+ * Module Gói chủ trọ và quản trị · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho chủ trọ · gói sử dụng · dịch vụ.
+ * Phụ thuộc nội bộ gồm «Service.java», «UserStatus.java», «AppException.java», «AuthService.java», «ContractVisionGateway.java», «HostPlanService.java».
+ * Được tham chiếu từ «HostPlanController.java», «HostPlanDescriptionServiceTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HostPlanDescriptionService», «Facts», «Suggestion», «generate», «reserveRequest», «unavailable», «invalidDescription».
+ * HostPlanDescriptionService.java · F01777 · docs/modules/M07.md.
+ */
 package org.hlrcs.service;
 
 import jakarta.validation.constraints.Digits;
@@ -24,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/* Cung cấp «HostPlanDescriptionService» trong phạm vi chủ trọ · gói sử dụng · dịch vụ. */
 @Service
 @RequiredArgsConstructor
 public class HostPlanDescriptionService {
@@ -51,16 +60,32 @@ public class HostPlanDescriptionService {
     private final AuthService auth;
     private final Map<Integer, Long> recent = new HashMap<>();
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Facts». */
     public record Facts(@NotBlank @Size(max = 100) String name,
+                        /* Trường «price» · đơn giá có ràng buộc «@NotNull», «@Positive», «@Digits» khi được kiểm tra bằng Bean Validation. */
                         @NotNull @Positive @Digits(integer = 14, fraction = 0) BigDecimal price,
+                        /* Trường «durationDays» có ràng buộc «@NotNull», «@Min», «@Max» khi được kiểm tra bằng Bean Validation. */
                         @NotNull @Min(1) @Max(3650) Integer durationDays,
+                        /* Trường «features» có ràng buộc «@NotNull», «@Size» khi được kiểm tra bằng Bean Validation. */
                         @NotNull @Size(max = 4) Set<@NotNull Feature> features,
+                        /* Trường «maxProperties» có ràng buộc «@Min», «@Max» khi được kiểm tra bằng Bean Validation. */
                         @Min(1) @Max(1000000) Integer maxProperties,
+                        /* Trường «maxRooms» có ràng buộc «@Min», «@Max» khi được kiểm tra bằng Bean Validation. */
                         @Min(1) @Max(1000000) Integer maxRooms,
+                        /* Trường «maxImages» có ràng buộc «@Min», «@Max» khi được kiểm tra bằng Bean Validation. */
                         @Min(1) @Max(10) Integer maxImages) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Suggestion». */
     public record Suggestion(String description) {}
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «user.getStatus», «gateway.enabled», «reserveRequest», «user.getUserId».
+     * Đầu vào gồm «facts» (Facts).
+     * Trả về «Suggestion».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(user.getStatus() != UserStatus.ACTIVE) → dừng bằng ngoại lệ», «(!gateway.enabled()) → dừng bằng ngoại lệ», «(response.statusCode() == 429) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostPlanController.describe», «HostPlanDescriptionServiceTests.usesHhTechWithOnlyPlanFactsAndLimitsRepeatCalls», «HostPlanDescriptionServiceTests.rejectsDescriptionsThatCannotBeSaved».
+     */
     public Suggestion generate(Facts facts) {
         var user = auth.getCurrentUser();
         if (user.getStatus() != UserStatus.ACTIVE) {
@@ -100,6 +125,13 @@ public class HostPlanDescriptionService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «System.currentTimeMillis», «recent.values», «recent.putIfAbsent».
+     * Đầu vào gồm «userId» · tài khoản (Integer).
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(recent.putIfAbsent(userId, now) != null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostPlanDescriptionService.generate».
+     */
     private synchronized void reserveRequest(Integer userId) {
         var now = System.currentTimeMillis();
         recent.values().removeIf(last -> now - last >= REQUEST_INTERVAL_MS);
@@ -108,10 +140,20 @@ public class HostPlanDescriptionService {
         }
     }
 
+    /*
+     * Xử lý «unavailable» trong phạm vi chủ trọ · gói sử dụng · dịch vụ.
+     * Trả về «AppException».
+     * Điểm gọi trong mã gồm «HostPlanDescriptionService.generate».
+     */
     private static AppException unavailable() {
         return new AppException("Chưa thể nhận mô tả từ HH Tech. Vui lòng thử lại sau.", HttpStatus.BAD_GATEWAY);
     }
 
+    /*
+     * Xử lý «invalidDescription» trong phạm vi chủ trọ · gói sử dụng · dịch vụ.
+     * Trả về «AppException».
+     * Điểm gọi trong mã gồm «HostPlanDescriptionService.generate».
+     */
     private static AppException invalidDescription() {
         return new AppException("AI trả mô tả chưa hợp lệ. Vui lòng thử lại.", HttpStatus.BAD_GATEWAY);
     }

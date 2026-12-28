@@ -1,4 +1,6 @@
-﻿<#
+﻿# Module Thanh toán, hóa đơn và đặt cọc · Cấu hình và vận hành. billing-test-data.ps1 · F01245 · docs/modules/M02.md.
+# Thực thi tác vụ chạy local hoặc kiểm tra tích hợp cho hóa đơn và công nợ.
+<#
 .SYNOPSIS
   NestHub Safe Local/Development Billing Business Data Reset & Comprehensive Seeding CLI.
 

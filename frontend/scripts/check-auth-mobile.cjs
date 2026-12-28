@@ -1,6 +1,18 @@
+/*
+ * Module Tài khoản và phân quyền · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-auth-mobile.cjs» cho tài khoản và phân quyền.
+ * Điểm đọc đầu tiên gồm «checkAuthLayout», «mockAPI».
+ * check-auth-mobile.cjs · F00038 · docs/modules/M06.md.
+ */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.env.AUTH_TEST_URL||'http://127.0.0.1:5173';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «screen === 'login'», «action».
+ * Nhận «page» · trang kết quả, «screen» từ bên gọi.
+ * Điểm gọi chính gồm «assert.equal», «count», «page.locator», «assert.ok», «isVisible», «first».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function checkAuthLayout(page, screen) {
   assert.equal(await page.locator('.navbar-wrapper.site-header').count(), 0);
   assert.ok(await page.getByRole('link', { name: 'Trang chủ HL_RCS', exact: true }).first().isVisible());
@@ -21,6 +33,11 @@ async function checkAuthLayout(page, screen) {
   }
 }
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});try{const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});const errors=[],writes=[];page.on('pageerror',e=>errors.push(e.message));const output=path.resolve(__dirname,'../../target/auth-mobile');fs.mkdirSync(output,{recursive:true});await page.route('https://images.unsplash.com/**',r=>r.fulfill({status:204,body:''}));
+ /*
+  * Các điều kiện ảnh hưởng đến kết quả gồm «request.method() === 'POST'», «action.endsWith('/otp/send')», «action.endsWith('/otp/verify')».
+  * Nhận «route» từ bên gọi.
+  * Điểm gọi chính gồm «route.request», «request.postDataJSON», «request.url», «request.method», «writes.push», «action.endsWith».
+  */
  const mockAPI = route => {
    const request = route.request();
    const body = request.postDataJSON();

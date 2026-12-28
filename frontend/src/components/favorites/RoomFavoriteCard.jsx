@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp thành phần giao diện xử lý phòng · yêu thích.
+ * Phụ thuộc nội bộ gồm «DetailPrototypeParts.jsx», «availability.js», «detail-prototype.js», «map-location.js», «room-comparison.js», «room-types.js», «search-origin.js».
+ * Được tham chiếu từ «FavoritesPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomFavoriteCard».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * RoomFavoriteCard.jsx · F00326 · docs/modules/M05.md.
+ */
 import { Link } from 'react-router-dom';
 import {
   ArrowLeftRight,
@@ -25,6 +34,12 @@ import { formatWaterPrice } from '../../services/room-comparison.js';
 
 const AMENITY_LABEL_MAP = new Map(ROOM_AMENITIES);
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «availability.state === 'CURRENT'», «availability.state === 'STALE'», «reduceMotion».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useShouldReduceMotion», «useMotionTokens», «withSearchOrigin», «accommodationDetailUrl», «availabilityPresentation», «map».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RoomFavoriteCard({
   favorite,
   origin,
@@ -64,7 +79,7 @@ export default function RoomFavoriteCard({
       {/* Photo area — uniform 16:10 */}
       <div className="nh-fav-media">
         <Link
-          to={detailUrl}
+          /* Đích theo to. E01585. */ to={detailUrl}
           className="nh-fav-media-link"
           aria-label={`Xem chi tiết ${item.roomTypeName} tại ${item.propertyName}`}
         >
@@ -91,7 +106,7 @@ export default function RoomFavoriteCard({
           title="Bỏ khỏi phòng yêu thích"
           disabled={removeBusy}
           aria-busy={removeBusy}
-          onClick={() => onRemoveFavorite(favorite)}
+          /* khóa khi removeBusy. E01586. Tra nơi truyền E03263. */ onClick={() => onRemoveFavorite(favorite)}
         >
           <Heart size={17} fill="currentColor" aria-hidden="true" />
         </button>
@@ -105,7 +120,7 @@ export default function RoomFavoriteCard({
       <div className="nh-fav-body">
         <div className="nh-fav-heading">
           <h2 className="nh-fav-room-title">
-            <Link to={detailUrl}>{item.roomTypeName}</Link>
+            <Link /* Đích theo to. E01587. */ to={detailUrl}>{item.roomTypeName}</Link>
           </h2>
           <p className="nh-fav-property-name" title={item.propertyName}>
             {item.propertyName}
@@ -174,7 +189,7 @@ export default function RoomFavoriteCard({
 
         {/* Actions */}
         <div className="nh-fav-actions">
-          <Link to={detailUrl} className="nh-fav-detail-btn">
+          <Link /* «Xem chi tiết» · Đích theo to. E01588. */ to={detailUrl} className="nh-fav-detail-btn">
             Xem chi tiết
           </Link>
           <button
@@ -188,7 +203,7 @@ export default function RoomFavoriteCard({
                 ? `Bỏ chọn so sánh ${item.roomTypeName} tại ${item.propertyName}`
                 : `Chọn so sánh ${item.roomTypeName} tại ${item.propertyName}`
             }
-            onClick={() => onToggleCompare(favorite)}
+            /* onClick của button chuyển tới onToggleCompare. E01589. Tra nơi truyền E03264. */ onClick={() => onToggleCompare(favorite)}
           >
             {compareSelected ? (
               <>

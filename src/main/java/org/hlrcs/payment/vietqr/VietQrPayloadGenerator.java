@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho mã QR.
+ * Được tham chiếu từ «DefaultVietQrGenerator.java», «BankAccountService.java», «VietQrService.java», «DynamicVietQrAndEmailRedesignTests.java», «InvoiceAndDebtRedesignE2ETests.java», «ManualPaymentConfirmationE2ETests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «VietQrPayloadGenerator», «buildPayload», «normalizeBin», «normalizeAccountNumber», «sanitizeTransferContent», «tlv», «crc16Ccitt».
+ * VietQrPayloadGenerator.java · F01619 · docs/modules/M02.md.
+ */
 package org.hlrcs.payment.vietqr;
 
 import org.springframework.stereotype.Component;
@@ -6,6 +13,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 
+/* Cung cấp «VietQrPayloadGenerator» trong phạm vi mã QR. */
 /**
  * Pure offline EMVCo / NAPAS 247 VietQR (QRIBFTTA) payload builder.
  * Does NOT call the deprecated POST https://api.vietqr.io/v2/generate API.
@@ -22,6 +30,14 @@ public class VietQrPayloadGenerator {
     public static final String COUNTRY_VN = "VN";
     public static final int MAX_TRANSFER_CONTENT_LENGTH = 50;
 
+    /*
+     * Thao tác chính đi qua «normalizeBin», «normalizeAccountNumber», «cleanBin.matches», «cleanAcc.matches», «amount.signum».
+     * Đầu vào gồm «bankBin» (String), «accountNumber» (String), «amount» · số tiền (BigDecimal), «transferContent» (String).
+     * Trả về «String».
+     * Có nhánh phát sinh «IllegalArgumentException».
+     * Điểm dừng trong thân hàm gồm «(!cleanBin.matches(…)) → dừng bằng ngoại lệ», «(!cleanAcc.matches(…)) → dừng bằng ngoại lệ», «(amount != null && amount.signum() < 0) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «DefaultVietQrGenerator.generate», «VietQrService.buildVietQrPayload», «DynamicVietQrAndEmailRedesignTests.uploadedVietQrRebuildsDynamicQrStrippingFixedAmountAndDetectsConflicts».
+     */
     public String buildPayload(String bankBin, String accountNumber, BigDecimal amount, String transferContent) {
         String cleanBin = normalizeBin(bankBin);
         String cleanAcc = normalizeAccountNumber(accountNumber);
@@ -68,10 +84,22 @@ public class VietQrPayloadGenerator {
         return sb.toString();
     }
 
+    /*
+     * Thao tác chính đi qua «raw.replaceAll».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «VietQrPayloadGenerator.buildPayload», «BankAccountService.createAccount», «BankAccountService.updateAccount».
+     */
     public static String normalizeBin(String raw) {
         return raw == null ? "" : raw.replaceAll("[^0-9]", "");
     }
 
+    /*
+     * Thao tác chính đi qua «raw.replaceAll».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «VietQrPayloadGenerator.buildPayload», «BankAccountService.validateAccountNumber».
+     */
     /**
      * Preserves leading zeros (String) while stripping whitespace.
      */
@@ -79,6 +107,13 @@ public class VietQrPayloadGenerator {
         return raw == null ? "" : raw.replaceAll("\\s+", "");
     }
 
+    /*
+     * Thao tác chính đi qua «raw.isBlank», «Normalizer.normalize», «normalized.length», «normalized.substring».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(raw == null || raw.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «VietQrPayloadGenerator.buildPayload», «VietQrService.sanitizeTransferContent».
+     */
     public static String sanitizeTransferContent(String raw) {
         if (raw == null || raw.isBlank()) return "";
         String normalized = Normalizer.normalize(raw, Normalizer.Form.NFD)
@@ -93,6 +128,14 @@ public class VietQrPayloadGenerator {
                 : normalized;
     }
 
+    /*
+     * Thao tác chính đi qua «v.getBytes».
+     * Đầu vào gồm «id» · định danh (String), «value» (String).
+     * Trả về «String».
+     * Có nhánh phát sinh «IllegalArgumentException».
+     * Điểm dừng trong thân hàm gồm «(bytes.length > 99) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «VietQrPayloadGenerator.buildPayload», «ManualPaymentConfirmationE2ETests.fullManualPaymentConfirmationUploadedQrSnapshotsConcurrencyAndSecurityE2E».
+     */
     public static String tlv(String id, String value) {
         String v = value == null ? "" : value;
         byte[] bytes = v.getBytes(StandardCharsets.UTF_8);
@@ -102,6 +145,12 @@ public class VietQrPayloadGenerator {
         return id + String.format("%02d", bytes.length) + v;
     }
 
+    /*
+     * Thao tác chính đi qua «input.getBytes».
+     * Đầu vào gồm «input» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «VietQrPayloadGenerator.buildPayload», «VietQrService.crc16Ccitt», «ManualPaymentConfirmationE2ETests.fullManualPaymentConfirmationUploadedQrSnapshotsConcurrencyAndSecurityE2E».
+     */
     /**
      * EMVCo CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF, no reflect, xorOut 0x0000).
      */

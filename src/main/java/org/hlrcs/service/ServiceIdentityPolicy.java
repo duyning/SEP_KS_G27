@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho dịch vụ · định danh.
+ * Phụ thuộc nội bộ gồm «ServiceDocument.java», «BadRequestException.java».
+ * Điểm đọc đầu tiên gồm «ServiceIdentityPolicy», «isIdentity», «requireBoth», «validate».
+ * ServiceIdentityPolicy.java · F01854 · docs/modules/M04.md.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.entity.ServiceDocument;
@@ -9,16 +16,29 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Set;
 
+/* Cung cấp «ServiceIdentityPolicy» trong phạm vi dịch vụ · định danh. */
 /** Private identity evidence; presence alone is not a claim of verified identity. */
 public final class ServiceIdentityPolicy {
     public static final String FRONT = "ID_CARD_FRONT";
     public static final String BACK = "ID_CARD_BACK";
+    /* Khởi tạo «ServiceIdentityPolicy» và nhận cấu hình hoặc phụ thuộc qua tham số. */
     private ServiceIdentityPolicy() {}
 
+    /*
+     * Thao tác chính đi qua «FRONT.equals», «doc.getDocumentType», «BACK.equals».
+     * Đầu vào gồm «doc» (ServiceDocument).
+     * Trả về «boolean».
+     */
     public static boolean isIdentity(ServiceDocument doc) {
         return FRONT.equals(doc.getDocumentType()) || BACK.equals(doc.getDocumentType());
     }
 
+    /*
+     * Thao tác chính đi qua «files.stream», «type.equals», «f.getDocumentType», «f.getFileContent», «java.util.Objects.toString».
+     * Đầu vào gồm «files» · các tệp (List<ServiceDocument>).
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(count != 1) → dừng bằng ngoại lệ».
+     */
     public static void requireBoth(List<ServiceDocument> files) {
         for (String type : List.of(FRONT, BACK)) {
             long count = files.stream().filter(f -> type.equals(f.getDocumentType())
@@ -28,6 +48,13 @@ public final class ServiceIdentityPolicy {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «FRONT.equals», «file.isEmpty», «file.getSize», «file.getContentType», «java.util.Objects.toString».
+     * Đầu vào gồm «file» · tệp (MultipartFile), «type» · loại (String).
+     * Trả về «ServiceDocument».
+     * Có nhánh phát sinh «BadRequestException», «IOException».
+     * Điểm dừng trong thân hàm gồm «(file.isEmpty() || file.getSize() > 5L * 1024 * 1024) → dừng bằng ngoại lệ», «(!Set.of(…, …).contains(java.util.Objects.toString(mime, …))) → dừng bằng ngoại lệ», «(!readers.hasNext()) → dừng bằng ngoại lệ».
+     */
     public static ServiceDocument validate(MultipartFile file, String type) throws IOException {
         String side = FRONT.equals(type) ? "mặt trước" : "mặt sau";
         if (file.isEmpty() || file.getSize() > 5L * 1024 * 1024)

@@ -1,3 +1,10 @@
+/*
+ * Module Gói chủ trọ và quản trị · Kiểm thử.
+ * Bao phủ các hành vi của quản trị qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «ModerationLogRepository.java», «PropertyRegistrationRepository.java», «UserRepository.java», «JwtTokenProvider.java», «EsmsSmsClient.java».
+ * Điểm đọc đầu tiên gồm «AdminOverviewTests», «fixtures», «account», «get», «adminReadEndpointsRejectGuestsOtherRolesAndInactiveAccounts», «overviewUsesDatabaseCountsAndNeverExposesPasswordsOrRawRegistrationDetails», «accountsSearchRoleAndPaginationReturnOnlySafeDtoFields».
+ * AdminOverviewTests.java · F01885 · docs/modules/M07.md. Bảng liên quan gồm users, property_registrations, moderation_logs, properties.
+ */
 package org.hlrcs;
 
 import io.jsonwebtoken.Jwts;
@@ -27,6 +34,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
+/* Kiểm thử các trường hợp của quản trị. */
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT, properties={
  "app.registration.mail-from=nesthub@test.local",
  "app.staff-invitation.sms-template=NestHub: TK {username}. MK tam {password}. Doi mat khau lan dau."
@@ -45,7 +53,15 @@ class AdminOverviewTests {
  private final HttpClient client=HttpClient.newHttpClient();
  private User admin,staff,host,member;
  private String prefix;
+ /* Thao tác chính đi qua «UUID.randomUUID», «account». */
  @BeforeEach void fixtures(){prefix="admin-read-"+UUID.randomUUID();admin=account(UserRole.ADMIN);staff=account(UserRole.STAFF);host=account(UserRole.ROOM_HOST);member=account(UserRole.USER);}
+ /*
+  * Thao tác chính đi qua «users.saveAndFlush», «User.builder», «UUID.randomUUID».
+  * Đầu vào gồm «role» (UserRole).
+  * Trả về «User».
+  * Điểm gọi trong mã gồm «AdminOverviewTests.fixtures», «AdminOverviewTests.onlyAnActiveAdminCanChangeAnotherAccountsStatus».
+  * H09291 · users.
+  */
  private User account(UserRole role) {
   return users.saveAndFlush(User.builder()
     .fullName(prefix + " " + role)
@@ -55,17 +71,25 @@ class AdminOverviewTests {
     .status(UserStatus.ACTIVE)
     .build());
  }
+ /*
+  * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «environment.getProperty», «request.header», «tokens.generateTokenFromUser».
+  * Đầu vào gồm «actor» (User), «path» (String).
+  * Trả về «HttpResponse<String>».
+  * Điểm gọi trong mã gồm «AdminOverviewTests.adminReadEndpointsRejectGuestsOtherRolesAndInactiveAccounts», «AdminOverviewTests.overviewUsesDatabaseCountsAndNeverExposesPasswordsOrRawRegistrationDetails», «AdminOverviewTests.accountsSearchRoleAndPaginationReturnOnlySafeDtoFields».
+  */
  private HttpResponse<String> get(User actor,String path) throws Exception {
   var request=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+environment.getProperty("local.server.port")+"/api/admin/"+path));
   if(actor!=null)request.header("Authorization","Bearer "+tokens.generateTokenFromUser(actor));
   return client.send(request.GET().build(),HttpResponse.BodyHandlers.ofString());
  }
+ /* Thao tác chính đi qua «assertEquals», «get», «admin.setStatus», «users.saveAndFlush». H09293 · users. T00729 đối chiếu qua assertEquals. */
  @Test void adminReadEndpointsRejectGuestsOtherRolesAndInactiveAccounts() throws Exception {
   for(var path:List.of("dashboard","accounts","assignments","activity")){
    assertEquals(401,get(null,path).statusCode());for(var actor:List.of(staff,host,member))assertEquals(403,get(actor,path).statusCode());assertEquals(200,get(admin,path).statusCode());
   }
   admin.setStatus(UserStatus.INACTIVE);users.saveAndFlush(admin);assertEquals(401,get(admin,"dashboard").statusCode());
  }
+ /* Thao tác chính đi qua «registrations.saveAndFlush», «PropertyRegistration.builder», «logs.count», «get», «assertEquals». H09294 · property_registrations, moderation_logs, users. T00730 đối chiếu qua assertEquals, assertFalse. */
  @Test void overviewUsesDatabaseCountsAndNeverExposesPasswordsOrRawRegistrationDetails() throws Exception {
   var registration=registrations.saveAndFlush(PropertyRegistration.builder().user(host).name(prefix).registrationDetails("private-structured-submission").status(RegistrationStatus.PENDING).build());
   var before=logs.count();var response=get(admin,"dashboard");assertEquals(200,response.statusCode(),response.body());var data=json.readTree(response.body()).path("data");
@@ -73,11 +97,13 @@ class AdminOverviewTests {
   assertEquals(registrations.countByStatus(RegistrationStatus.PENDING),data.path("pendingVerifications").asLong());assertEquals(registrations.countByAssignedStaffIsNullAndStatus(RegistrationStatus.PENDING),data.path("unassignedVerifications").asLong());
   assertFalse(response.body().contains("private-password-hash"));assertFalse(response.body().contains("passwordHash"));assertFalse(response.body().contains("private-structured-submission"));assertFalse(data.path("fetchedAt").isNull());assertEquals(before,logs.count());
  }
+ /* Thao tác chính đi qua «get», «assertEquals», «result.statusCode», «result.body», «json.readTree». T00731 đối chiếu qua assertEquals, assertFalse. */
  @Test void accountsSearchRoleAndPaginationReturnOnlySafeDtoFields() throws Exception {
   var result=get(admin,"accounts?q="+prefix+"&role=STAFF&size=1");assertEquals(200,result.statusCode(),result.body());var data=json.readTree(result.body()).path("data");assertEquals(1,data.path("totalElements").asInt());assertEquals(1,data.path("content").size());assertEquals(staff.getUserId(),data.path("content").get(0).path("userId").asInt());assertFalse(result.body().contains("password"));
   assertEquals(400,get(admin,"accounts?role=UNKNOWN").statusCode());assertEquals(400,get(admin,"accounts?page=-1").statusCode());assertEquals(400,get(admin,"accounts?size=101").statusCode());
   var page=get(admin,"accounts?q="+prefix+"&size=2&page=1");assertEquals(2,json.readTree(page.body()).path("data").path("content").size());
  }
+ /* Thao tác chính đi qua «member.getUserId», «assertEquals», «changeStatus», «admin.getUserId», «users.findById». H09296 · users. T00732 đối chiếu qua assertEquals. */
  @Test void onlyAnActiveAdminCanChangeAnotherAccountsStatus() throws Exception {
   int target = member.getUserId();
   String inactive = "{\"status\":\"INACTIVE\"}";
@@ -97,6 +123,7 @@ class AdminOverviewTests {
   assertEquals(401, changeStatus(otherAdmin, target, inactive).statusCode());
  }
 
+ /* Thao tác chính đi qua «tokens.generateTokenFromUser», «member.setStatus», «users.saveAndFlush», «assertEquals», «changeStatus». H09297 · users. T00733 đối chiếu qua assertEquals. */
  @Test void activatingAnExistingInactiveAccountDoesNotRestoreItsOldSession() throws Exception {
   String oldToken = tokens.generateTokenFromUser(member);
   member.setStatus(UserStatus.INACTIVE);
@@ -105,6 +132,7 @@ class AdminOverviewTests {
   assertEquals(401, profile(oldToken).statusCode());
  }
 
+ /* Thao tác chính đi qua «member.setPasswordHash», «passwords.encode», «users.saveAndFlush», «login», «assertEquals». H09298 · users, moderation_logs. T00734 đối chiếu qua assertEquals, assertFalse, assertTrue. */
  @Test void deactivationRevokesSessionsAndReactivationRequiresANewLogin() throws Exception {
   String password = "Test-only-password";
   member.setPasswordHash(passwords.encode(password));
@@ -151,6 +179,12 @@ class AdminOverviewTests {
     .noneMatch(entry -> "USER_ACCOUNT".equals(entry.getTargetType())));
  }
 
+ /*
+  * Thao tác chính đi qua «request», «request.header», «tokens.generateTokenFromUser», «client.send», «HttpRequest.BodyPublishers.ofString».
+  * Đầu vào gồm «actor» (User), «userId» · tài khoản (int), «body» · nội dung gửi (String).
+  * Trả về «HttpResponse<String>».
+  * Điểm gọi trong mã gồm «AdminOverviewTests.onlyAnActiveAdminCanChangeAnotherAccountsStatus», «AdminOverviewTests.activatingAnExistingInactiveAccountDoesNotRestoreItsOldSession», «AdminOverviewTests.deactivationRevokesSessionsAndReactivationRequiresANewLogin».
+  */
  private HttpResponse<String> changeStatus(User actor, int userId, String body) throws Exception {
   var request = request("/api/admin/accounts/" + userId + "/status");
   if (actor != null) request.header("Authorization", "Bearer " + tokens.generateTokenFromUser(actor));
@@ -158,21 +192,40 @@ class AdminOverviewTests {
     .method("PATCH", HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
  }
 
+ /*
+  * Thao tác chính đi qua «json.writeValueAsString», «user.getEmail», «client.send», «request», «HttpRequest.BodyPublishers.ofString».
+  * Đầu vào gồm «user» (User), «password» (String).
+  * Trả về «HttpResponse<String>».
+  * Điểm gọi trong mã gồm «AdminOverviewTests.deactivationRevokesSessionsAndReactivationRequiresANewLogin», «AdminOverviewTests.adminProvisionsEmailStaffAndTemporarySessionOnlyPermitsPasswordChange».
+  */
  private HttpResponse<String> login(User user, String password) throws Exception {
   String body = json.writeValueAsString(Map.of("email", user.getEmail(), "password", password));
   return client.send(request("/api/auth/login").header("Content-Type", "application/json")
     .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
  }
 
+ /*
+  * Thao tác chính đi qua «client.send», «request», «HttpResponse.BodyHandlers.ofString».
+  * Đầu vào gồm «token» (String).
+  * Trả về «HttpResponse<String>».
+  * Điểm gọi trong mã gồm «AdminOverviewTests.activatingAnExistingInactiveAccountDoesNotRestoreItsOldSession», «AdminOverviewTests.deactivationRevokesSessionsAndReactivationRequiresANewLogin», «AdminOverviewTests.adminProvisionsEmailStaffAndTemporarySessionOnlyPermitsPasswordChange».
+  */
  private HttpResponse<String> profile(String token) throws Exception {
   return client.send(request("/api/auth/me").header("Authorization", "Bearer " + token)
     .GET().build(), HttpResponse.BodyHandlers.ofString());
  }
 
+ /*
+  * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «environment.getProperty».
+  * Đầu vào gồm «path» (String).
+  * Trả về «HttpRequest.Builder».
+  * Điểm gọi trong mã gồm «AdminOverviewTests.changeStatus», «AdminOverviewTests.login», «AdminOverviewTests.profile».
+  */
  private HttpRequest.Builder request(String path) {
   return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + environment.getProperty("local.server.port") + path));
  }
 
+ /* Thao tác chính đi qua «registrations.saveAndFlush», «PropertyRegistration.builder», «get», «assertEquals», «response.statusCode». H09303 · property_registrations. T00735 đối chiếu qua assertEquals. */
  @Test void assignmentOverviewIsReadOnlyAndUnassignedFilterMatchesPendingOnly() throws Exception {
   registrations.saveAndFlush(PropertyRegistration.builder().user(host).name(prefix+" pending").status(RegistrationStatus.PENDING).build());
   registrations.saveAndFlush(PropertyRegistration.builder().user(host).name(prefix+" approved").status(RegistrationStatus.APPROVED).build());
@@ -181,6 +234,7 @@ class AdminOverviewTests {
   assertEquals(2,json.readTree(get(admin,"assignments?q="+prefix).body()).path("data").path("totalElements").asInt());
  }
 
+ /* Thao tác chính đi qua «email.toUpperCase», «assertEquals», «createStaff», «verifyNoInteractions», «response.statusCode». H09304 · users, moderation_logs. T00736 đối chiếu qua assertEquals, verifyNoInteractions, assertFalse. Thiết lập phụ thuộc qua org.mockito.ArgumentCaptor.forClass. */
  @Test void adminProvisionsEmailStaffAndTemporarySessionOnlyPermitsPasswordChange() throws Exception {
   String email = prefix + "@test.local";
   var payload = Map.of("identifier", email.toUpperCase(Locale.ROOT), "fullName", "New Staff", "role", "ADMIN");
@@ -244,6 +298,7 @@ class AdminOverviewTests {
   assertEquals(200, send("GET", "/api/test/staff", newSession.path("accessToken").asString(), null).statusCode());
  }
 
+ /* Thao tác chính đi qua «when», «sms.send», «eq», «any», «createStaff». H09305 · moderation_logs, users. T00737 đối chiếu qua assertEquals, verify, assertTrue. Thiết lập phụ thuộc qua when, org.mockito.ArgumentCaptor.forClass. */
  @Test void phoneStaffUsesSmsAndEmailDeliveryFailureRollsBackAccountAndAudit() throws Exception {
   String phone = "0354278196";
   when(sms.send(eq(phone), any())).thenReturn("accepted-test-sms");
@@ -268,10 +323,22 @@ class AdminOverviewTests {
   assertEquals(auditCount, logs.count());
  }
 
+ /*
+  * Thao tác chính đi qua «send», «tokens.generateTokenFromUser».
+  * Đầu vào gồm «actor» (User), «payload» (Map<String, String>).
+  * Trả về «HttpResponse<String>».
+  * Điểm gọi trong mã gồm «AdminOverviewTests.adminProvisionsEmailStaffAndTemporarySessionOnlyPermitsPasswordChange», «AdminOverviewTests.phoneStaffUsesSmsAndEmailDeliveryFailureRollsBackAccountAndAudit».
+  */
  private HttpResponse<String> createStaff(User actor, Map<String, String> payload) throws Exception {
   return send("POST", "/api/admin/accounts/staff", actor == null ? null : tokens.generateTokenFromUser(actor), payload);
  }
 
+ /*
+  * Thao tác chính đi qua «request», «builder.header», «HttpRequest.BodyPublishers.noBody», «HttpRequest.BodyPublishers.ofString», «json.writeValueAsString».
+  * Đầu vào gồm «method» (String), «path» (String), «token» (String), «body» · nội dung gửi (Map<String, String>).
+  * Trả về «HttpResponse<String>».
+  * Điểm gọi trong mã gồm «AdminOverviewTests.adminProvisionsEmailStaffAndTemporarySessionOnlyPermitsPasswordChange», «AdminOverviewTests.phoneStaffUsesSmsAndEmailDeliveryFailureRollsBackAccountAndAudit», «AdminOverviewTests.createStaff».
+  */
  private HttpResponse<String> send(String method, String path, String token, Map<String, String> body) throws Exception {
   var builder = request(path);
   if (token != null) builder.header("Authorization", "Bearer " + token);

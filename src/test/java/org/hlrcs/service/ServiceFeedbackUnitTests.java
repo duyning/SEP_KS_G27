@@ -1,3 +1,10 @@
+/*
+ * Module Dịch vụ và xét duyệt · Kiểm thử.
+ * Bao phủ các hành vi của dịch vụ · đánh giá qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «Service.java», «ServiceComplaint.java», «ServiceImage.java», «ServiceRating.java», «User.java», «AppException.java», «ModerationLogRepository.java».
+ * Điểm đọc đầu tiên gồm «ServiceFeedbackUnitTests», «prepareFixtures», «submitsRatingAtStarBoundary», «rejectsRating», «propagatesRatingImageReadFailure», «savesOwnersReply», «rejectsReply».
+ * ServiceFeedbackUnitTests.java · F01986 · docs/modules/M12.md. Bảng liên quan gồm services, users, service_ratings, service_complaints.
+ */
 package org.hlrcs.service;
 
 import jakarta.persistence.EntityManager;
@@ -29,6 +36,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+/* Kiểm thử các trường hợp của dịch vụ · đánh giá. */
 class ServiceFeedbackUnitTests {
     private static final int SERVICE_ID = 20;
     private static final int FEEDBACK_ID = 30;
@@ -59,6 +67,7 @@ class ServiceFeedbackUnitTests {
     private final List<MultipartFile> files = List.of(mock(MultipartFile.class));
     private final ServiceImage image = new ServiceImage(new byte[]{1}, "image/png");
 
+    /* Thao tác chính đi qua «when», «auth.getCurrentUser», «services.findById», «Optional.of», «users.findForRegistrationUpdate». H10357 · services, users, service_ratings. */
     @BeforeEach
     void prepareFixtures() {
         when(auth.getCurrentUser()).thenReturn(customer);
@@ -78,6 +87,11 @@ class ServiceFeedbackUnitTests {
         });
     }
 
+    /*
+     * Thao tác chính đi qua «mockStatic», «images.when», «ServiceFeedbackImages.text», «ServiceFeedbackImages.read», «ratingService.submit».
+     * Đầu vào gồm «id» · định danh (String), «stars» (int), «withImage» (boolean).
+     * T01255 đối chiếu qua verify, assertEquals. Thiết lập phụ thuộc qua mockStatic, images.when.
+     */
     @ParameterizedTest(name = "UTCID{0}")
     @CsvSource({"01, 0, false", "02, 5, true"})
     void submitsRatingAtStarBoundary(String id, int stars, boolean withImage) throws IOException {
@@ -97,6 +111,11 @@ class ServiceFeedbackUnitTests {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «prepareSubmissionScenario», «scenario.equals», «when», «ratings.existsByService_ServiceIdAndAuthor_UserId», «assertThrows».
+     * Đầu vào gồm «id» · định danh (String), «scenario» (String), «stars» (int), «status» · trạng thái (HttpStatus).
+     * H10359 · service_ratings. T01256 đối chiếu qua assertThrows, verify, assertFailure. Thiết lập phụ thuộc qua when.
+     */
     @ParameterizedTest(name = "UTCID{0}")
     @CsvSource({
             "03, missing, 3, NOT_FOUND", "04, missing-provider, 3, NOT_FOUND", "05, private, 3, NOT_FOUND",
@@ -119,6 +138,11 @@ class ServiceFeedbackUnitTests {
         assertFailure(id, status, expected, failure);
     }
 
+    /*
+     * Thao tác chính đi qua «mockStatic», «images.when», «ServiceFeedbackImages.text», «ServiceFeedbackImages.read», «assertSame».
+     * Đầu vào gồm «id» · định danh (String).
+     * T01257 đối chiếu qua assertSame, assertThrows, verify. Thiết lập phụ thuộc qua mockStatic, images.when.
+     */
     @ParameterizedTest(name = "UTCID{0}")
     @ValueSource(strings = "10")
     void propagatesRatingImageReadFailure(String id) {
@@ -132,6 +156,11 @@ class ServiceFeedbackUnitTests {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «when», «auth.getCurrentUser», «mockStatic», «images.when», «ServiceFeedbackImages.text».
+     * Đầu vào gồm «id» · định danh (String).
+     * T01258 đối chiếu qua verify, assertEquals, assertNotNull. Thiết lập phụ thuộc qua when, mockStatic.
+     */
     @ParameterizedTest(name = "UTCID{0}")
     @ValueSource(strings = "11")
     void savesOwnersReply(String id) {
@@ -147,6 +176,12 @@ class ServiceFeedbackUnitTests {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «when», «ratings.findForReply», «Optional.empty», «auth.getCurrentUser», «existingRating.setReply».
+     * Đầu vào gồm «id» · định danh (String), «scenario» (String), «status» · trạng thái (HttpStatus).
+     * Có nhánh phát sinh «AssertionError».
+     * H10362 · service_ratings. T01259 đối chiếu qua assertThrows, assertEquals, verify. Thiết lập phụ thuộc qua when.
+     */
     @ParameterizedTest(name = "UTCID{0}")
     @CsvSource({"12, missing, NOT_FOUND", "13, other-user, FORBIDDEN", "14, already-replied, CONFLICT"})
     void rejectsReply(String id, String scenario, HttpStatus status) throws IOException {
@@ -170,6 +205,11 @@ class ServiceFeedbackUnitTests {
         assertFailure(id, status, expected, failure);
     }
 
+    /*
+     * Thao tác chính đi qua «when», «complaints.saveAndFlush», «any», «call.getArgument», «saved.setComplaintId».
+     * Đầu vào gồm «id» · định danh (String).
+     * H10363 · service_complaints. T01260 đối chiếu qua assertSame, verify. Thiết lập phụ thuộc qua when, mock.
+     */
     @ParameterizedTest(name = "UTCID{0}")
     @ValueSource(strings = "15")
     void submitsComplaint(String id) throws IOException {
@@ -192,6 +232,11 @@ class ServiceFeedbackUnitTests {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «prepareSubmissionScenario», «scenario.equals», «when», «complaints.existsByService_ServiceIdAndReporter_UserIdAndStatusIn», «assertThrows».
+     * Đầu vào gồm «id» · định danh (String), «scenario» (String), «status» · trạng thái (HttpStatus).
+     * H10364 · service_complaints. T01261 đối chiếu qua assertThrows, verify, assertFailure. Thiết lập phụ thuộc qua when.
+     */
     @ParameterizedTest(name = "UTCID{0}")
     @CsvSource({
             "16, missing, NOT_FOUND", "17, missing-provider, NOT_FOUND", "18, private, CONFLICT",
@@ -214,6 +259,11 @@ class ServiceFeedbackUnitTests {
         assertFailure(id, status, expected, failure);
     }
 
+    /*
+     * Thao tác chính đi qua «mockStatic», «images.when», «ServiceFeedbackImages.text», «ServiceFeedbackImages.read», «assertSame».
+     * Đầu vào gồm «id» · định danh (String).
+     * T01262 đối chiếu qua assertSame, assertThrows, verify. Thiết lập phụ thuộc qua mockStatic, images.when.
+     */
     @ParameterizedTest(name = "UTCID{0}")
     @ValueSource(strings = "21")
     void propagatesComplaintImageReadFailure(String id) {
@@ -227,6 +277,12 @@ class ServiceFeedbackUnitTests {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «when», «services.findById», «Optional.empty», «users.findForRegistrationUpdate», «publication.isPublic».
+     * Đầu vào gồm «scenario» (String).
+     * Điểm gọi trong mã gồm «ServiceFeedbackUnitTests.rejectsRating», «ServiceFeedbackUnitTests.rejectsComplaint».
+     * H10366 · services, users.
+     */
     private void prepareSubmissionScenario(String scenario) {
         switch (scenario) {
             case "missing" -> when(services.findById(SERVICE_ID)).thenReturn(Optional.empty());
@@ -237,6 +293,11 @@ class ServiceFeedbackUnitTests {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «assertEquals», «failure.getStatus», «failure.getMessage», «System.getProperty», «Files.createDirectories».
+     * Đầu vào gồm «id» · định danh (String), «status» · trạng thái (HttpStatus), «expected» (String), «failure» (AppException).
+     * Điểm gọi trong mã gồm «ServiceFeedbackUnitTests.rejectsRating», «ServiceFeedbackUnitTests.rejectsReply», «ServiceFeedbackUnitTests.rejectsComplaint».
+     */
     private static void assertFailure(String id, HttpStatus status, String expected, AppException failure)
             throws IOException {
         assertEquals(status, failure.getStatus());

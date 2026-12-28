@@ -1,3 +1,10 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của phòng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «room-comparison.js».
+ * Điểm đọc đầu tiên gồm «getItem», «ok», «row», «findRow».
+ * room-comparison.test.js · F00887 · docs/modules/M05.md.
+ */
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,11 +20,15 @@ import {
 } from '../src/services/room-comparison.js';
 const original=globalThis.fetch;
 after(()=>{globalThis.fetch=original;});
-globalThis.sessionStorage={getItem:()=> 'comparison-test-token'};
-globalThis.localStorage={getItem:()=>null};
+globalThis.sessionStorage={/* Đọc hoặc tra cứu «getItem» trong phạm vi phòng. */ getItem:()=> 'comparison-test-token'};
+globalThis.localStorage={/* Đọc hoặc tra cứu «getItem» trong phạm vi phòng. */ getItem:()=>null};
 const summary={propertyId:12,roomTypeId:34,propertyName:'Công khai',roomTypeName:'Studio',address:'Tân Xã',price:2000000,areaSqm:25,verificationStatus:'APPROVED',availableRooms:1,imageUrl:null};
 const favorite={favoriteId:8,roomTypeId:34,createdAt:'2026-11-05T10:00:00',available:true,accommodation:summary};
 const detail={summary,gallery:[],amenities:[],propertyAmenities:[],selectedRules:[],similar:[],reviews:{totalReviews:0,averageRating:null,ratingCounts:[0,0,0,0,0],latest:[]},publicContact:null};
+/*
+ * Xử lý «ok» trong phạm vi phòng.
+ * Nhận «data» từ bên gọi.
+ */
 const ok=data=>new Response(JSON.stringify({success:true,data}));
 
 test('comparison accepts at most four unique positive safe IDs and rejects crafted oversized selections',()=>{
@@ -48,6 +59,10 @@ test('API errors are retryable errors; abort stays an abort',async()=>{
 test('cost comparison preserves missing fees and a zero deposit, highlights only actual comparable numbers',()=>{
  const columns=[{status:'ready',data:{...summary,deposit:0,capacity:null,amenities:['balcony'],propertyAmenities:[],selectedRules:[]}},
   {status:'ready',data:{...summary,price:2500000,areaSqm:30,deposit:null,capacity:2,amenities:[],propertyAmenities:[],selectedRules:[]}}];
+ /*
+  * Điểm gọi chính gồm «rows.find».
+  * Nhận «key» từ bên gọi.
+  */
  const rows=comparisonRows(columns),row=key=>rows.find(row=>row.key===key);
  assert.equal(row('price').cells[0].best,true);assert.equal(row('areaSqm').cells[1].best,true);
  assert.equal(row('deposit').cells[0].text,'0 đ');assert.equal(row('deposit').cells[1].text,'Chưa cập nhật');
@@ -119,6 +134,10 @@ test('grouped comparison enforces 6 groups, never compares mismatched water bill
   assert.equal(groups[1].defaultOpen, true);
   assert.equal(groups[2].defaultOpen, false);
 
+  /*
+   * Điểm gọi chính gồm «find», «groups.flatMap».
+   * Nhận «key» từ bên gọi.
+   */
   const findRow = key => groups.flatMap(g => g.rows).find(r => r.key === key);
   assert.equal(findRow('price').cells[0].best, true);
   assert.equal(findRow('deposit').cells[1].best, true);

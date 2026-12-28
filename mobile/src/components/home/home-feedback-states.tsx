@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý đánh giá.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «motion.ts».
+ * Được tham chiếu từ «[roomTypeId].tsx», «[serviceId].tsx», «[bookingId].tsx», «book.tsx», «tenant-home.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HomeSkeleton», «HomeEmptyStateProps», «HomeEmptyState», «HomeErrorStateProps», «HomeErrorState».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * home-feedback-states.tsx · F01034 · docs/modules/M04.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -12,10 +21,17 @@ import { authColors, authRadius, authSpacing } from '@/components/auth/tokens';
 import { useReducedMotionPreference } from '@/constants/motion';
 import { AnimatedPressable } from './animated-pressable';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduceMotion».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [opacity, reduceMotion]».
+ * Điểm gọi chính gồm «useSharedValue», «useReducedMotionPreference», «withRepeat», «withSequence», «withTiming», «useAnimatedStyle».
+ * Trả về cây giao diện cho React render.
+ */
 export function HomeSkeleton() {
   const opacity = useSharedValue(0.5);
   const reduceMotion = useReducedMotionPreference();
 
+  /* Hiệu ứng liên quan đến «withRepeat», «withSequence», «withTiming» khi phụ thuộc thay đổi, gồm «opacity», «reduceMotion». */
   useEffect(() => {
     if (reduceMotion) return;
     opacity.value = withRepeat(
@@ -76,11 +92,16 @@ export function HomeSkeleton() {
   );
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 interface HomeEmptyStateProps {
   onReset: () => void;
   message?: string;
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ onReset, message = 'Chưa có phòng nào phù hợp với bộ lọc hiện tại.', }: HomeEmptyStateProps» từ bên gọi.
+ */
 export function HomeEmptyState({
   onReset,
   message = 'Chưa có phòng nào phù hợp với bộ lọc hiện tại.',
@@ -92,18 +113,23 @@ export function HomeEmptyState({
       </View>
       <Text style={styles.emptyTitle}>Chưa có phòng phù hợp</Text>
       <Text style={styles.emptySub}>{message}</Text>
-      <AnimatedPressable onPress={onReset} style={styles.emptyBtn}>
+      <AnimatedPressable /* onPress của AnimatedPressable chuyển tới onReset. E04741. Tra nơi truyền E04787. */ onPress={onReset} style={styles.emptyBtn}>
         <Text style={styles.emptyBtnText}>Đặt lại bộ lọc</Text>
       </AnimatedPressable>
     </View>
   );
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 interface HomeErrorStateProps {
   onRetry: () => void;
   errorMessage?: string;
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ onRetry, errorMessage = 'Chưa thể tải dữ liệu phòng trọ từ máy chủ.', }: HomeErrorStateProps» từ bên gọi.
+ */
 export function HomeErrorState({
   onRetry,
   errorMessage = 'Chưa thể tải dữ liệu phòng trọ từ máy chủ.',
@@ -115,7 +141,7 @@ export function HomeErrorState({
       </View>
       <Text style={styles.errorTitle}>Đã xảy ra sự cố</Text>
       <Text style={styles.errorSub}>{errorMessage}</Text>
-      <AnimatedPressable onPress={onRetry} style={styles.retryBtn} accessibilityLabel="Thử lại">
+      <AnimatedPressable /* onPress của AnimatedPressable chuyển tới onRetry. E04742. Tra nơi truyền E04435, E04461. */ onPress={onRetry} style={styles.retryBtn} accessibilityLabel="Thử lại">
         <Feather name="refresh-cw" size={15} color="#FFFFFF" />
         <Text style={styles.retryBtnText}>Thử lại</Text>
       </AnimatedPressable>

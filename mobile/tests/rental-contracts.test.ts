@@ -1,3 +1,9 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Kiểm thử.
+ * Bao phủ các hành vi của thuê phòng qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «compile», «getApiBase», «requestJson», «require».
+ * rental-contracts.test.ts · F01227 · docs/modules/M03.md.
+ */
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,6 +13,10 @@ import { runInNewContext } from 'node:vm';
 
 const ts = createRequire(import.meta.url)('typescript');
 
+/*
+ * Điểm gọi chính gồm «runInNewContext», «ts.transpileModule», «readFileSync».
+ * Nhận «file: string», «bindings: Record<string, unknown>» từ bên gọi.
+ */
 function compile(file: string, bindings: Record<string, unknown>) {
   const module = { exports: {} };
   runInNewContext(
@@ -23,15 +33,28 @@ function compile(file: string, bindings: Record<string, unknown>) {
 }
 
 const accommodationsStub = {
+  /* Đọc hoặc tra cứu «getApiBase» trong phạm vi thuê phòng. */
   getApiBase: () => 'https://api.hlrcs.example',
+  /*
+   * Xử lý «requestJson» trong phạm vi thuê phòng.
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   */
   requestJson: async () => ({ response: { ok: false, status: 500 }, result: null }),
 };
 
 const hostModels = compile('../src/services/host.ts', {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «name === './accommodations'».
+   * Nhận «name: string» từ bên gọi.
+   */
   require: (name: string) => (name === './accommodations' ? accommodationsStub : {}),
 }) as typeof import('../src/services/host');
 
 const contracts = compile('../src/services/rental-contracts.ts', {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «name === './accommodations'», «name === './host'».
+   * Nhận «name: string» từ bên gọi.
+   */
   require: (name: string) => {
     if (name === './accommodations') return accommodationsStub;
     if (name === './host') return hostModels;

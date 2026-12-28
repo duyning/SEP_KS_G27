@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Web React.
+ * Định nghĩa kiểu hiển thị cho vận hành · cộng đồng với nhóm bộ chọn như «.staff-content», «.staff-community-detail-layout», «.staff-community-detail-sidebar», «.staff-community-detail-nav».
+ * Được tham chiếu từ «StaffCommunityModerationDetailPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * staff-community-detail.css · F00789 · docs/modules/M08.md.
+ */
 .staff-content.staff-community-detail { display: flex; flex-direction: column; gap: 18px; width: 100%; max-width: 1440px; min-width: 0; margin: 0 auto; box-sizing: border-box; container-type: inline-size; }
 .staff-community-detail-layout { display: grid; grid-template-columns: minmax(0, 7fr) minmax(300px, 3fr); gap: 24px; align-items: start; }
 .staff-community-detail-sidebar { display: grid; gap: 16px; min-width: 0; position: sticky; top: calc(var(--p-topbar-height, 72px) + 24px); }

@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý chủ trọ · hóa đơn và công nợ.
+ * Phụ thuộc nội bộ gồm «room-billing.js».
+ * Được tham chiếu từ «RoomBillingPage.jsx», «BillingFilterBar.jsx», «BillingPeriodBanner.jsx», «BillingSeparatedTable.jsx», «MissingUtilityDrawer.jsx», «RentCycleDetailDrawer.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «shiftBillingMonth», «formatCycleShort», «buildMonthCoverageTimeline», «resolveUtilityMissingDetail», «computeUtilityCompletion», «getRoomPriorDebt», «hasMultipleActionableObligations».
+ * host-billing-helpers.js · F00306 · docs/modules/M02.md.
+ */
 import {
   formatBillCode,
   formatBillingMonth,
@@ -5,6 +13,12 @@ import {
   vndValue,
 } from '../../services/room-billing.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!/^\d{4}-\d{2}$/.test(ym || '')».
+ * Nhận «ym», «delta» từ bên gọi.
+ * Điểm gọi chính gồm «test», «map», «ym.split», «Date.UTC», «d.getUTCFullYear», «padStart».
+ * H01316 nhận thao tác từ E01421, E01423.
+ */
 export function shiftBillingMonth(ym, delta) {
   if (!/^\d{4}-\d{2}$/.test(ym || '')) return ym || '';
   const [y, m] = ym.split('-').map(Number);
@@ -12,6 +26,12 @@ export function shiftBillingMonth(ym, delta) {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Number.isInteger(n) && n > 0», «n === 1», «!fallback».
+ * Nhận «cycleMonths», «fallback = ''» từ bên gọi.
+ * Điểm gọi chính gồm «Number», «match», «String».
+ * H01317 được tham chiếu từ BillingSeparatedTable, RentCycleDetailDrawer.
+ */
 export function formatCycleShort(cycleMonths, fallback = '') {
   const n = Number(cycleMonths);
   if (Number.isInteger(n) && n > 0) {
@@ -27,6 +47,12 @@ export function formatCycleShort(cycleMonths, fallback = '') {
   return fallback;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!rentFrom || !rentThrough», «startParts.length !== 2 || endParts.length !== 2», «m > 12».
+ * Nhận «rentFrom», «rentThrough», «currentMonth = ''» từ bên gọi.
+ * Điểm gọi chính gồm «map», «split», «slice», «String», «padStart», «result.push».
+ * H01318 được tham chiếu từ RentCycleDetailDrawer.
+ */
 export function buildMonthCoverageTimeline(rentFrom, rentThrough, currentMonth = '') {
   if (!rentFrom || !rentThrough) return [];
   const startParts = String(rentFrom).slice(0, 7).split('-').map(Number);
@@ -57,6 +83,13 @@ export function buildMonthCoverageTimeline(rentFrom, rentThrough, currentMonth =
   return result;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «bill || !c», «Array.isArray(row.missingReasons)», «!elecMissing».
+ * Nhận «row», «propertyId» · nhà trọ, «month» · kỳ tháng từ bên gọi.
+ * Điểm gọi chính gồm «backendReasons.some», «test», «encodeURIComponent», «items.push».
+ * Điểm gọi trong mã gồm «resolveRowPrimaryAction».
+ * H01319 được tham chiếu từ resolveRowStatusDisplay, BillingSeparatedTable.
+ */
 export function resolveUtilityMissingDetail(row, propertyId, month) {
   const c = row?.candidate;
   const bill = row?.bill;
@@ -137,6 +170,10 @@ export function resolveUtilityMissingDetail(row, propertyId, month) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!row», «row.bill && row.bill.status !== 'CANCELLED'», «!c».
+ * Nhận «utilityRows = []» từ bên gọi.
+ */
 /**
  * Computes utility completion progress strictly for rooms that actually have
  * a utility obligation in the selected billing period (excludes NOT_APPLICABLE / FUTURE_LEASE).
@@ -176,11 +213,25 @@ export function computeUtilityCompletion(utilityRows = []) {
   return { totalRequired, completedCount, missingCount, percent };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!row || !Array.isArray(earlierDebt) || earlierDebt.length === 0».
+ * Nhận «row», «earlierDebt = []» từ bên gọi.
+ * Điểm gọi chính gồm «earlierDebt.filter», «vndValue».
+ * Điểm gọi trong mã gồm «hasMultipleActionableObligations», «rowMatchesQuickFilter», «rowPriorityRank».
+ * H01321 được tham chiếu từ RoomBillingPage, BillingSeparatedTable.
+ */
 export function getRoomPriorDebt(row, earlierDebt = []) {
   if (!row || !Array.isArray(earlierDebt) || earlierDebt.length === 0) return [];
   return earlierDebt.filter(b => b.roomId === row.roomId && vndValue(b.outstanding) > 0n);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!row», «mode === 'RENT_AND_SERVICE'», «hasNewDue && (priorForRoom.length > 0 || hasCoveringDebt)».
+ * Nhận «row», «mode», «earlierDebt = []» từ bên gọi.
+ * Điểm gọi chính gồm «getRoomPriorDebt», «Boolean», «vndValue».
+ * Điểm gọi trong mã gồm «resolveRowPrimaryAction».
+ * H01322 được tham chiếu từ BillingSeparatedTable, resolveRowPrimaryAction.
+ */
 export function hasMultipleActionableObligations(row, mode, earlierDebt = []) {
   if (!row) return false;
   const priorForRoom = getRoomPriorDebt(row, earlierDebt);
@@ -197,6 +248,11 @@ export function hasMultipleActionableObligations(row, mode, earlierDebt = []) {
   return false;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isRent», «hasMultipleActionableObligations(row, mode, earlierDebt)», «bill».
+ * Nhận «row», «mode», «propertyId» · nhà trọ, «month» · kỳ tháng, «earlierDebt = []» từ bên gọi.
+ * Điểm gọi chính gồm «hasMultipleActionableObligations», «vndValue», «Number», «Boolean», «resolveUtilityMissingDetail».
+ */
 /**
  * Resolves the single most-important task-first primary action for a row (Section 18).
  */
@@ -273,6 +329,13 @@ export function resolveRowPrimaryAction(row, mode, propertyId, month, earlierDeb
   return { key: 'VIEW_PERIOD', label: 'Xem kỳ thu', tone: 'ghost' };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!filterKey || filterKey === 'ALL'», «mode === 'RENT_AND_SERVICE'», «bill && bill.status !== 'DRAFT' && bill.status !== 'CANCELLED'».
+ * Nhận «row», «filterKey», «mode», «earlierDebt = []» từ bên gọi.
+ * Điểm gọi chính gồm «vndValue», «getRoomPriorDebt», «Boolean», «priorDebt.some», «Number».
+ * Điểm gọi trong mã gồm «computeQuickFilterCounts», «filterHostBillingRows».
+ * H01324 được tham chiếu từ computeQuickFilterCounts, filterHostBillingRows.
+ */
 export function rowMatchesQuickFilter(row, filterKey, mode, earlierDebt = []) {
   if (!filterKey || filterKey === 'ALL') return true;
   const bill = row.bill;
@@ -326,6 +389,12 @@ export function rowMatchesQuickFilter(row, filterKey, mode, earlierDebt = []) {
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «mode === 'UTILITIES'».
+ * Nhận «rows = []», «mode = 'RENT_AND_SERVICE'», «earlierDebt = []» từ bên gọi.
+ * Điểm gọi chính gồm «filter», «rowMatchesQuickFilter».
+ * H01325 được tham chiếu từ RoomBillingPage.
+ */
 export function computeQuickFilterCounts(rows = [], mode = 'RENT_AND_SERVICE', earlierDebt = []) {
   const keys =
     mode === 'UTILITIES'
@@ -339,6 +408,11 @@ export function computeQuickFilterCounts(rows = [], mode = 'RENT_AND_SERVICE', e
   return counts;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «floorFilter», «roomFilter», «cycleFilter».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * H01326 được tham chiếu từ RoomBillingPage, BillingFilterBar.
+ */
 export function countActiveAdvancedFilters({
   floorFilter = '',
   roomFilter = '',
@@ -357,6 +431,13 @@ export function countActiveAdvancedFilters({
   return count;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «mode === 'RENT_AND_SERVICE'», «bill && bill.status !== 'DRAFT' && bill.status !== 'CANCELLED'», «cov».
+ * Nhận «row», «mode», «earlierDebt» từ bên gọi.
+ * Điểm gọi chính gồm «getRoomPriorDebt», «vndValue», «prior.some».
+ * Điểm gọi trong mã gồm «filterHostBillingRows».
+ * H01327 được tham chiếu từ filterHostBillingRows.
+ */
 function rowPriorityRank(row, mode, earlierDebt) {
   const bill = row.bill;
   const cov = mode === 'RENT_AND_SERVICE' ? row.coveringBill || null : null;
@@ -379,6 +460,12 @@ function rowPriorityRank(row, mode, earlierDebt) {
   return 8;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!rowMatchesQuickFilter(row, quickFilter, mode, earlierDebt)», «floorFilter && String(row.floor ?? '') !== String(floorFilter)», «roomFilter && String(row.roomId) !== String(roomFilter)».
+ * Nhận «rows = []», «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «toLowerCase», «trim», «String», «filter», «rowMatchesQuickFilter», «formatBillCode».
+ * H01328 được tham chiếu từ RoomBillingPage.
+ */
 export function filterHostBillingRows(
   rows = [],
   {

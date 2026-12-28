@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp các thao tác chủ trọ · đăng ký mới cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «property-registration.ts».
+ * Được tham chiếu từ «account.tsx», «become-host.tsx», «login-view.tsx», «home-hero-banner.tsx», «tenant-home.tsx», «onboarding-stage1-form.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HostApplicationView», «OnboardingRegistrationView», «HostOnboardingCurrent», «OnboardingAttachment», «OnboardingEditSnapshot», «OnboardingIdentitySide», «OnboardingIdentityAsset».
+ * host-onboarding.ts · F01158 · docs/modules/M04.md.
+ */
 import {
   AMENITIES,
   PROPERTY_AREAS,
@@ -38,6 +46,7 @@ export const ONBOARDING_FIELD_LABELS: Record<string, string> = {
   fireSafety: 'Chứng nhận an toàn PCCC',
 };
 
+/* Khai báo cấu trúc dữ liệu dùng cho chủ trọ. */
 export interface HostApplicationView {
   applicationId: number;
   status: string;
@@ -53,6 +62,7 @@ export interface HostApplicationView {
   updatedAt?: string | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký mới · đăng ký. */
 export interface OnboardingRegistrationView {
   registrationId: number;
   propertyId?: number | null;
@@ -68,11 +78,13 @@ export interface OnboardingRegistrationView {
   hostOnboarding?: boolean;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho chủ trọ · đăng ký mới. */
 export interface HostOnboardingCurrent {
   account: HostApplicationView | null;
   registration: OnboardingRegistrationView | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký mới. */
 export interface OnboardingAttachment {
   documentId: number;
   documentType: string;
@@ -80,6 +92,7 @@ export interface OnboardingAttachment {
   verificationStatus?: string | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký mới. */
 export interface OnboardingEditSnapshot {
   registrationId: number;
   propertyId: number | null;
@@ -98,8 +111,10 @@ export interface OnboardingEditSnapshot {
   reverificationReasons: string[];
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký mới · định danh. */
 export type OnboardingIdentitySide = 'front' | 'back';
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký mới · định danh · tệp. */
 export interface OnboardingIdentityAsset {
   uri: string;
   fileName?: string | null;
@@ -108,13 +123,16 @@ export interface OnboardingIdentityAsset {
   dataUri: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký mới · tài khoản. */
 export interface OnboardingAccountDraft {
   introduction: string;
   agreementAccepted: boolean;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký mới. */
 export type OnboardingStage = 1 | 2 | 3;
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký mới. */
 export type OnboardingStage1Field =
   | 'fullName'
   | 'phoneNumber'
@@ -124,8 +142,10 @@ export type OnboardingStage1Field =
   | 'identityBack'
   | 'introduction';
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký mới. */
 export type OnboardingStage1Errors = Partial<Record<OnboardingStage1Field, string>>;
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký mới. */
 export interface OnboardingHadLocalMedia {
   identityFront: boolean;
   identityBack: boolean;
@@ -134,6 +154,7 @@ export interface OnboardingHadLocalMedia {
   fireSafety: boolean;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký mới. */
 export interface OnboardingPersistedDraft {
   version: 1;
   savedAt: string;
@@ -144,6 +165,7 @@ export interface OnboardingPersistedDraft {
   hadLocalMedia: OnboardingHadLocalMedia;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký mới. */
 export interface OnboardingBannerPresentation {
   visible: boolean;
   state:
@@ -170,8 +192,10 @@ export interface OnboardingBannerPresentation {
   href: string | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 export type TimelineStepState = 'done' | 'active' | 'warning' | 'error' | 'upcoming';
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký mới. */
 export interface OnboardingTimelineItem {
   key: string;
   title: string;
@@ -179,6 +203,7 @@ export interface OnboardingTimelineItem {
   state: TimelineStepState;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký mới. */
 export interface OnboardingStatusPresentation {
   tone: 'pending' | 'warning' | 'approved' | 'rejected';
   badge: string;
@@ -197,12 +222,26 @@ export const emptyAccountDraft: OnboardingAccountDraft = {
   agreementAccepted: false,
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!value».
+ * Nhận «value?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «replace», «value.trim», «test».
+ * Điểm gọi trong mã gồm «validateOnboardingStage1».
+ * H05260 được tham chiếu từ validateOnboardingStage1.
+ */
 export function isValidVietnamPhone(value?: string | null): boolean {
   if (!value) return false;
   const cleaned = value.trim().replace(/[\s.-]/g, '');
   return /^(?:0|\+84)[35789]\d{8}$/.test(cleaned);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!asset.mimeType || !(IDENTITY_ALLOWED_TYPES as readonly string[]).includes(asset.mimeType)», «asset.fileSize != null && (asset.fileSize <= 0 || asset.fileSize > IDENTITY_MAX_BYTES)».
+ * Nhận «asset: { mimeType?: string | null fileSize?: number }» từ bên gọi.
+ * Điểm gọi chính gồm «includes».
+ * Điểm gọi trong mã gồm «validateOnboardingStage1».
+ * H05261 được tham chiếu từ prepareIdentityImage, validateOnboardingStage1.
+ */
 export function identityAssetError(asset: {
   mimeType?: string | null;
   fileSize?: number;
@@ -216,6 +255,12 @@ export function identityAssetError(asset: {
   return null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!fullName», «!isValidVietnamPhone(phoneNumber)», «!input.user?.phoneVerifiedAt».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «input.user.fullName.trim», «input.user.phoneNumber.trim», «isValidVietnamPhone», «Boolean», «identityAssetError».
+ * H05262 được tham chiếu từ handleContinueStage1, handleFinalSubmit.
+ */
 export function validateOnboardingStage1(input: {
   user: {
     fullName?: string | null;
@@ -267,6 +312,12 @@ export function validateOnboardingStage1(input: {
   return errors;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «role === 'STAFF' || role === 'ADMIN'», «role === 'ROOM_HOST'», «!input.user».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «input.current.registration.status.toUpperCase».
+ * H05263 được tham chiếu từ ProfileScreen, HomeScreen.
+ */
 export function resolveOnboardingBannerState(input: {
   user: { role: string } | null;
   current: HostOnboardingCurrent | null;
@@ -386,6 +437,12 @@ export function resolveOnboardingBannerState(input: {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «input.stage === 2».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «toISOString», «input.account.introduction.slice», «Boolean», «input.property.name.slice», «input.property.propertyType.slice», «input.property.description.slice».
+ * H05264 được tham chiếu từ handleSaveDraft.
+ */
 export function serializeOnboardingDraft(input: {
   stage: 1 | 2;
   propertyStep: number;
@@ -432,6 +489,13 @@ export function serializeOnboardingDraft(input: {
   return JSON.stringify(payload);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «data?.version !== 1 || typeof data.property !== 'object' || !data.property», «typeof data.account === 'object' && data.account», «typeof rawAccount.introduction === 'string'».
+ * Nhận «raw: string», «defaults: RegistrationValues» từ bên gọi.
+ * Điểm gọi chính gồm «rawAccount.introduction.slice», «slice», «PROPERTY_AREAS.includes», «map», «AMENITIES.filter», «rawAmenities.includes».
+ * Xử lý lỗi qua «Error».
+ * H05265 được tham chiếu từ bootstrap.
+ */
 export function parseOnboardingDraft(
   raw: string,
   defaults: RegistrationValues
@@ -528,6 +592,12 @@ export function parseOnboardingDraft(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «status === 'APPROVED'», «isHostNow», «status === 'NEEDS_SUPPLEMENT'».
+ * Nhận «registration: OnboardingRegistrationView», «userRole?: string» từ bên gọi.
+ * Điểm gọi chính gồm «toUpperCase».
+ * H05266 được tham chiếu từ OnboardingStatusView.
+ */
 export function onboardingStatusMeta(
   registration: OnboardingRegistrationView,
   userRole?: string
@@ -720,6 +790,12 @@ const SAFE_DYNAMIC_REDIRECT_PATTERNS = [
   /^\/services\/[1-9]\d*$/,
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(raw)», «!candidate || typeof candidate !== 'string'», «!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('://')».
+ * Nhận «raw?: string | string[] | null» từ bên gọi.
+ * Điểm gọi chính gồm «candidate.trim», «trimmed.startsWith», «trimmed.includes», «SAFE_REDIRECT_ROUTES.has», «SAFE_DYNAMIC_REDIRECT_PATTERNS.some», «pattern.test».
+ * H05267 được tham chiếu từ LoginView.
+ */
 export function resolveSafeRedirect(raw?: string | string[] | null): string {
   const candidate = Array.isArray(raw) ? raw[0] : raw;
   if (!candidate || typeof candidate !== 'string') return '/home';
@@ -732,14 +808,31 @@ export function resolveSafeRedirect(raw?: string | string[] | null): string {
   return '/home';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!iso», «Number.isNaN(date.getTime())».
+ * Nhận «iso?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «date.getTime», «pad», «date.getDate», «date.getMonth», «date.getFullYear», «date.getHours».
+ * H05268 được tham chiếu từ OnboardingStatusView.
+ */
 export function formatOnboardingDate(iso?: string | null): string {
   if (!iso) return 'Chưa cập nhật';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return 'Chưa cập nhật';
+  /*
+   * Điểm gọi chính gồm «padStart», «String».
+   * Nhận «n: number» từ bên gọi.
+   * Điểm gọi trong mã gồm «formatOnboardingDate».
+   * H05269 được tham chiếu từ formatOnboardingDate.
+   */
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} · ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+/*
+ * Xử lý «fieldLabelVi» trong phạm vi chủ trọ · đăng ký mới.
+ * Nhận «field: string» từ bên gọi.
+ * H05270 được tham chiếu từ OnboardingStatusView.
+ */
 export function fieldLabelVi(field: string): string {
   return ONBOARDING_FIELD_LABELS[field] || field;
 }

@@ -1,10 +1,34 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp các thao tác chủ trọ cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «auth.js».
+ * Được tham chiếu từ «HostIdentityImage.jsx», «BecomeHostPage.jsx», «StaffHostDetailTemplate.jsx», «staff-host-applications.test.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «current», «identityImage», «submit», «applicationFieldLabel».
+ * host-applications.js · F00568 · docs/modules/M04.md.
+ */
 import { request } from './auth.js';
 
 const basePath = '/api/host-applications';
 
 export const hostApplicationApi = {
+  /*
+   * Đường dẫn gửi yêu cầu gồm «GET /api/host-applications/current → HostApplicationController.current».
+   * Nhận «signal» · tín hiệu hủy từ bên gọi.
+   * H02797 · A00100.
+   */
   current: (signal) => request('/current', { basePath, signal }),
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «side==='back'».
+   * Nhận «id» · định danh, «signal» · tín hiệu hủy, «side='front'» từ bên gọi.
+   * Gọi GET /api/host-applications/{id}/identity-image → HostApplicationController.identity.
+   * H02798 được tham chiếu từ IdentitySide · A00101.
+   */
   identityImage: (id,signal,side='front') => request(`/${id}/identity-image${side==='back'?'?side=back':''}`, { basePath, signal, responseType:'blob' }),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host-applications → HostApplicationController.submit».
+   * Nhận «body» · nội dung gửi từ bên gọi.
+   * H02799 được tham chiếu từ submit · A00102.
+   */
   submit: (body) => request('', { basePath, method: 'POST', body })
 };
 
@@ -32,5 +56,9 @@ export const hostApplicationFieldLabels = {
   accEmail: 'Email tài khoản'
 };
 
+/*
+ * Điểm gọi chính gồm «options.find».
+ * Nhận «options», «value» từ bên gọi.
+ */
 export const applicationFieldLabel = (options, value) =>
   options.find(([key]) => key === value)?.[1] || 'Chưa cung cấp';

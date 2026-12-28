@@ -1,3 +1,9 @@
+/*
+ * Module Xem phòng và lịch hẹn · Web React.
+ * Định nghĩa kiểu hiển thị cho «profile-appointments» với nhóm bộ chọn như «.prototype-profile».
+ * Được tham chiếu từ «ProfileUpcomingViewings.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * profile-appointments.css · F00741 · docs/modules/M11.md.
+ */
 .prototype-profile .profile-appointments-header .profile-card-title-group { flex: 1 1 300px; min-width:0; }
 .prototype-profile .profile-appointment-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; margin-left:auto; }
 .prototype-profile .profile-appointment-actions > a,

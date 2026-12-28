@@ -1,3 +1,12 @@
+/*
+ * Module Tài khoản và phân quyền · Web React.
+ * Màn hình hoặc route cho tài khoản và xác thực.
+ * Phụ thuộc nội bộ gồm «GoogleSignIn.jsx», «PasswordRecoveryDialog.jsx», «PortalUI.jsx», «index.js», «Field.jsx», «MotionUI.jsx», «AuthContext.jsx».
+ * Được tham chiếu từ «App.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «identifierError», «AuthPage», «goToRegister», «goToLogin», «handleLoginSubmit», «handleGoogleCredential», «sendRegistrationOtp».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * AuthPage.jsx · F00460 · docs/modules/M06.md. Mở qua /login, /register. Công khai. Các thao tác có thể đi qua A00019, A00020, A00018, A00016.
+ */
 import UIField from '../components/common/Field.jsx';
 import { MotionButton } from '../components/motion/MotionUI.jsx';
 import { useEffect, useRef, useState } from 'react';
@@ -38,12 +47,27 @@ const registerEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const registerPhone = /^(?:0|\+84)[35789][0-9]{8}$/;
 const registerPassword = /^(?=.*\p{Lu})(?=.*\p{Ll})(?=.*\p{Nd}).{8,}$/su;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!value», «!registerEmail.test(value) && !registerPhone.test(value)».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «registerEmail.test», «registerPhone.test».
+ * Điểm gọi trong mã gồm «sendRegistrationOtp», «handleRegisterSubmit».
+ * H01967 được tham chiếu từ sendRegistrationOtp, handleRegisterSubmit.
+ */
 function identifierError(value) {
   if (!value) return 'Vui lòng nhập email hoặc số điện thoại.';
   if (!registerEmail.test(value) && !registerPhone.test(value)) return 'Email hoặc số điện thoại không đúng định dạng.';
   return undefined;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «location.state?.passwordChanged», «isFlipped», «!resendAt».
+ * Nhận «{ registerMode = false }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [isFlipped]», «useEffect [resendAt]», «useEffect [verification]».
+ * Điểm gọi chính gồm «useAuth», «useToast», «useLocation», «useNavigate», «Boolean», «useState».
+ * Các lời gọi cập nhật gồm «setTimeout», «setResendAt», «setVerification», «setOtpSent», «setRegErrors».
+ * Trả về cây giao diện cho React render.
+ */
 export default function AuthPage({ registerMode = false }) {
   const { login, loginWithGoogle, register, user, passwordChanged } = useAuth();
   const notify = useToast();
@@ -54,35 +78,62 @@ export default function AuthPage({ registerMode = false }) {
   const isFlipped = Boolean(registerMode || location.pathname === '/register');
 
   // Login Form States
+  /* Trạng thái «loginIdentifier» được cập nhật qua «setLoginIdentifier». */
   const [loginIdentifier, setLoginIdentifier] = useState('');
+  /* Trạng thái «loginPassword» được cập nhật qua «setLoginPassword». */
   const [loginPassword, setLoginPassword] = useState('');
+  /* Trạng thái «loginRemember» được cập nhật qua «setLoginRemember». */
   const [loginRemember, setLoginRemember] = useState(false);
+  /* Trạng thái «showLoginPassword» được cập nhật qua «setShowLoginPassword». */
   const [showLoginPassword, setShowLoginPassword] = useState(false);
+  /* Trạng thái «loginErrors» được cập nhật qua «setLoginErrors». K02204 · Nơi đặt lại gồm handleLoginSubmit, handleGoogleCredential. */
   const [loginErrors, setLoginErrors] = useState({});
+  /* Trạng thái «loginAlert» được cập nhật qua «setLoginAlert». K02205 · Nơi đặt lại gồm goToRegister, goToLogin, handleLoginSubmit. */
   const [loginAlert, setLoginAlert] = useState('');
+  /* Trạng thái «loginBusy» được cập nhật qua «setLoginBusy». K02206 · Nơi đặt lại gồm handleLoginSubmit, handleGoogleCredential. */
   const [loginBusy, setLoginBusy] = useState(false);
+  /* Trạng thái «forgotPassword» được cập nhật qua «setForgotPassword». */
   const [forgotPassword, setForgotPassword] = useState(false);
+  /* Trạng thái «passwordNotice» được cập nhật qua «setPasswordNotice». */
   const [passwordNotice, setPasswordNotice] = useState(location.state?.passwordChanged ? 'Đã đổi mật khẩu thành công. Vui lòng đăng nhập lại.' : '');
 
   // Register Form States
+  /* Trạng thái «regFullName» được cập nhật qua «setRegFullName». */
   const [regFullName, setRegFullName] = useState('');
+  /* Trạng thái «regIdentifier» được cập nhật qua «setRegIdentifier». */
   const [regIdentifier, setRegIdentifier] = useState('');
+  /* Trạng thái «regPassword» được cập nhật qua «setRegPassword». */
   const [regPassword, setRegPassword] = useState('');
+  /* Trạng thái «regConfirmPassword» được cập nhật qua «setRegConfirmPassword». */
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
+  /* Trạng thái «regAgree» được cập nhật qua «setRegAgree». */
   const [regAgree, setRegAgree] = useState(false);
+  /* Trạng thái «showRegPassword» được cập nhật qua «setShowRegPassword». */
   const [showRegPassword, setShowRegPassword] = useState(false);
+  /* Trạng thái «showRegConfirmPassword» được cập nhật qua «setShowRegConfirmPassword». */
   const [showRegConfirmPassword, setShowRegConfirmPassword] = useState(false);
+  /* Trạng thái «regErrors» được cập nhật qua «setRegErrors» trong «AuthPage». K02216 · Nơi đặt lại gồm sendRegistrationOtp, verifyRegistrationOtp, handleRegisterSubmit. */
   const [regErrors, setRegErrors] = useState({});
+  /* Trạng thái «regAlert» được cập nhật qua «setRegAlert». K02217 · Nơi đặt lại gồm goToRegister, goToLogin, sendRegistrationOtp. */
   const [regAlert, setRegAlert] = useState('');
+  /* Trạng thái «regBusy» được cập nhật qua «setRegBusy». K02218 · Nơi đặt lại gồm handleRegisterSubmit. */
   const [regBusy, setRegBusy] = useState(false);
+  /* Trạng thái «otpCode» được cập nhật qua «setOtpCode». K02219 · Nơi đặt lại gồm sendRegistrationOtp, verifyRegistrationOtp. */
   const [otpCode, setOtpCode] = useState('');
+  /* Trạng thái «otpSent» được cập nhật qua «setOtpSent» trong «AuthPage». K02220 · Nơi đặt lại gồm sendRegistrationOtp, verifyRegistrationOtp. */
   const [otpSent, setOtpSent] = useState(false);
+  /* Trạng thái «otpAction» được cập nhật qua «setOtpAction». K02221 · Nơi đặt lại gồm sendRegistrationOtp, verifyRegistrationOtp. */
   const [otpAction, setOtpAction] = useState('');
+  /* Trạng thái «resendAt» được cập nhật qua «setResendAt» trong «AuthPage». K02222 · Nơi đặt lại gồm sendRegistrationOtp. */
   const [resendAt, setResendAt] = useState(0);
+  /* Trạng thái «verification» được cập nhật qua «setVerification» trong «AuthPage». K02223 · Nơi đặt lại gồm verifyRegistrationOtp, handleRegisterSubmit. */
   const [verification, setVerification] = useState(null);
+  /* Giữ «otpInput» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const otpInput = useRef(null);
+  /* Giữ «regPasswordInput» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const regPasswordInput = useRef(null);
 
+  /* Hiệu ứng liên quan đến «window.scrollTo» khi phụ thuộc thay đổi, gồm «isFlipped». */
   useEffect(() => {
     document.title = isFlipped
       ? `${BRAND.name} | Tạo tài khoản mới`
@@ -90,12 +141,14 @@ export default function AuthPage({ registerMode = false }) {
     window.scrollTo(0, 0);
   }, [isFlipped]);
 
+  /* Hiệu ứng liên quan đến «setTimeout», «setResendAt», «Math.max» khi phụ thuộc thay đổi, gồm «resendAt». Hàm trả về phụ trách dọn dẹp. K02227 · Có nhánh dọn tài nguyên qua clearTimeout. */
   useEffect(() => {
     if (!resendAt) return;
     const timeout = setTimeout(() => setResendAt(0), Math.max(0, resendAt - Date.now()));
     return () => clearTimeout(timeout);
   }, [resendAt]);
 
+  /* Hiệu ứng liên quan đến «setTimeout», «setVerification», «setOtpSent» khi phụ thuộc thay đổi, gồm «verification». Hàm trả về phụ trách dọn dẹp. K02228 · Có nhánh dọn tài nguyên qua clearTimeout. */
   useEffect(() => {
     if (!verification) return;
     const timeout = setTimeout(() => {
@@ -113,16 +166,26 @@ export default function AuthPage({ registerMode = false }) {
   // Already logged in redirect
   if (user) {
     const destination = sessionDestination(user, location.state?.from);
-    return <Navigate to={destination} replace />;
+    return <Navigate /* Đích theo to. E02373. */ to={destination} replace />;
   }
 
   // Navigation flip actions
+  /*
+   * Điểm gọi chính gồm «navigate».
+   * Các lời gọi cập nhật gồm «setLoginAlert», «setRegAlert».
+   * H01969 nhận thao tác từ E02383.
+   */
   const goToRegister = () => {
     setLoginAlert('');
     setRegAlert('');
     navigate('/register');
   };
 
+  /*
+   * Điểm gọi chính gồm «navigate».
+   * Các lời gọi cập nhật gồm «setLoginAlert», «setRegAlert».
+   * H01970 nhận thao tác từ E02400.
+   */
   const goToLogin = () => {
     setLoginAlert('');
     setRegAlert('');
@@ -130,7 +193,16 @@ export default function AuthPage({ registerMode = false }) {
   };
 
   // Login Handler
+  /*
+   * Kiểm tra trường đăng nhập rồi chuyển thông tin cùng lựa chọn ghi nhớ cho AuthContext. Khóa form trong lúc chờ để không gửi hai lần. Các điều kiện ảnh hưởng đến kết quả gồm «loginBusy», «!id», «!loginPassword».
+   * Nhận «e» từ bên gọi.
+   * Điểm gọi chính gồm «e.preventDefault», «loginIdentifier.trim», «login».
+   * Các lời gọi cập nhật gồm «setLoginErrors», «setLoginBusy», «setLoginAlert».
+   * Xử lý lỗi qua «err».
+   * H01971 nhận thao tác từ E02376.
+   */
   async function handleLoginSubmit(e) {
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     e.preventDefault();
     if (loginBusy) return;
 
@@ -158,6 +230,14 @@ export default function AuthPage({ registerMode = false }) {
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «loginBusy || isFlipped», «!credential».
+   * Nhận «credential» từ bên gọi.
+   * Điểm gọi chính gồm «loginWithGoogle».
+   * Các lời gọi cập nhật gồm «setLoginErrors», «setLoginAlert», «setLoginBusy».
+   * Xử lý lỗi qua «err».
+   * H01972 nhận thao tác từ E02382.
+   */
   async function handleGoogleCredential(credential) {
     if (loginBusy || isFlipped) return;
     setLoginErrors({});
@@ -177,6 +257,13 @@ export default function AuthPage({ registerMode = false }) {
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «otpAction || resendAt || verification || regBusy», «error».
+   * Điểm gọi chính gồm «regIdentifier.trim», «identifierError», «authApi.sendRegistrationOtp», «Date.now».
+   * Các lời gọi cập nhật gồm «setRegErrors», «setRegAlert», «setOtpAction», «setOtpCode», «setOtpSent», «setResendAt».
+   * Xử lý lỗi qua «err».
+   * H01973 nhận thao tác từ E02389.
+   */
   async function sendRegistrationOtp() {
     if (otpAction || resendAt || verification || regBusy) return;
     const identifier = regIdentifier.trim();
@@ -198,6 +285,13 @@ export default function AuthPage({ registerMode = false }) {
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «otpAction || !otpSent || regBusy», «!/^[0-9]{6}$/.test(otpCode)».
+   * Điểm gọi chính gồm «test», «authApi.verifyRegistrationOtp», «regIdentifier.trim», «Date.now», «regPasswordInput.current.focus».
+   * Các lời gọi cập nhật gồm «setRegErrors», «setOtpAction», «setRegAlert», «setVerification», «setOtpCode», «setOtpSent».
+   * Xử lý lỗi qua «err».
+   * H01974 nhận thao tác từ E02391, E02392.
+   */
   async function verifyRegistrationOtp() {
     if (otpAction || !otpSent || regBusy) return;
     if (!/^[0-9]{6}$/.test(otpCode)) {
@@ -222,7 +316,16 @@ export default function AuthPage({ registerMode = false }) {
   }
 
   // Register Handler
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «regBusy || otpAction», «!fullName», «fullName.length < 2».
+   * Nhận «e» từ bên gọi.
+   * Điểm gọi chính gồm «e.preventDefault», «regFullName.trim», «regIdentifier.trim», «identifierError», «Date.now», «registerPassword.test».
+   * Các lời gọi cập nhật gồm «setRegErrors», «setRegBusy», «setRegAlert», «setVerification».
+   * Xử lý lỗi qua «err».
+   * H01975 nhận thao tác từ E02386.
+   */
   async function handleRegisterSubmit(e) {
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     e.preventDefault();
     if (regBusy || otpAction) return;
 
@@ -297,7 +400,7 @@ export default function AuthPage({ registerMode = false }) {
               <div className="page-content">
                 {/* Header Showcase */}
                 <header className="showcase-header">
-                  <Link to="/" className="brand-badge" aria-label={`Trang chủ ${BRAND.name}`}>
+                  <Link /* Đích «/». E02374. */ to="/" className="brand-badge" aria-label={`Trang chủ ${BRAND.name}`}>
                     <div className="brand-icon">
                       <BrandIcon size={24} variant="white" />
                     </div>
@@ -373,7 +476,7 @@ export default function AuthPage({ registerMode = false }) {
               <div className="auth-card">
                 {/* Mobile Brand */}
                 <div className="mobile-brand">
-                  <Link to="/" className="auth-mobile-home" aria-label={`Trang chủ ${BRAND.name}`}><span className="brand-icon"><BrandIcon size={24} variant="white" /></span><span className="auth-mobile-brand-copy"><strong className="mobile-brand-name">{BRAND.name}</strong><small>Kết nối nơi ở, khởi đầu mới</small></span></Link>
+                  <Link /* Đích «/». E02375. */ to="/" className="auth-mobile-home" aria-label={`Trang chủ ${BRAND.name}`}><span className="brand-icon"><BrandIcon size={24} variant="white" /></span><span className="auth-mobile-brand-copy"><strong className="mobile-brand-name">{BRAND.name}</strong><small>Kết nối nơi ở, khởi đầu mới</small></span></Link>
                   <span className="auth-mobile-campus"><span />Hòa Lạc</span>
                 </div>
 
@@ -393,7 +496,7 @@ export default function AuthPage({ registerMode = false }) {
                 )}
 
                 {/* Form đăng nhập */}
-                <form id="loginForm" onSubmit={handleLoginSubmit} noValidate aria-busy={loginBusy}>
+                <form id="loginForm" /* xét loginBusy · cập nhật qua setLoginErrors, setLoginBusy, setLoginAlert. E02376 → H01971. Đích có thể có A00019. */ onSubmit={handleLoginSubmit} noValidate aria-busy={loginBusy}>
                   {/* Email hoặc SĐT */}
                   <div className="form-group">
                     <UIField htmlFor="loginIdentifier" className="field-label">
@@ -415,7 +518,7 @@ export default function AuthPage({ registerMode = false }) {
                         placeholder="Nhập email hoặc số điện thoại"
                         spellCheck="false"
                         value={loginIdentifier}
-                        onChange={(e) => {
+                        /* «Nhập email hoặc số điện thoại» · cập nhật qua setLoginIdentifier, setLoginErrors, setLoginAlert. E02377. */ onChange={(e) => {
                           setLoginIdentifier(e.target.value);
                           setLoginErrors((prev) => ({ ...prev, identifier: undefined }));
                           setLoginAlert('');
@@ -444,7 +547,7 @@ export default function AuthPage({ registerMode = false }) {
                         autoComplete="current-password"
                         placeholder="Nhập mật khẩu"
                         value={loginPassword}
-                        onChange={(e) => {
+                        /* «Nhập mật khẩu» · cập nhật qua setLoginPassword, setLoginErrors, setLoginAlert. E02378. */ onChange={(e) => {
                           setLoginPassword(e.target.value);
                           setLoginErrors((prev) => ({ ...prev, password: undefined }));
                           setLoginAlert('');
@@ -453,7 +556,7 @@ export default function AuthPage({ registerMode = false }) {
                       <MotionButton
                         type="button"
                         className="password-toggle-btn"
-                        onClick={() => setShowLoginPassword(!showLoginPassword)}
+                        /* «showLoginPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'» · cập nhật qua setShowLoginPassword. E02379. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setShowLoginPassword(!showLoginPassword)}
                         aria-label={showLoginPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                         title={showLoginPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                       >
@@ -471,14 +574,14 @@ export default function AuthPage({ registerMode = false }) {
                         name="remember"
                         type="checkbox"
                         checked={loginRemember}
-                        onChange={(e) => setLoginRemember(e.target.checked)}
+                        /* «remember» · cập nhật qua setLoginRemember. E02380. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={(e) => setLoginRemember(e.target.checked)}
                       />
                       <span>Ghi nhớ đăng nhập</span>
                     </UIField>
                     <MotionButton
                       type="button"
                       className="forgot-link"
-                      onClick={() => setForgotPassword(true)}
+                      /* «Quên mật khẩu?» · cập nhật qua setForgotPassword. E02381. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setForgotPassword(true)}
                     >
                       Quên mật khẩu?
                     </MotionButton>
@@ -502,7 +605,7 @@ export default function AuthPage({ registerMode = false }) {
 
                 {!isFlipped && (
                     <div style={{ width: '100%', margin: '1.5rem 0' }}>
-                      <GoogleSignIn onCredential={handleGoogleCredential} disabled={loginBusy} />
+                      <GoogleSignIn /* khóa khi loginBusy · hiển thị phụ thuộc !isFlipped · xét loginBusy || isFlipped · cập nhật qua setLoginErrors, setLoginAlert, setLoginBusy. E02382 → H01972. Đích có thể có A00020. */ onCredential={handleGoogleCredential} disabled={loginBusy} />
                     </div>
                 )}
 
@@ -513,7 +616,7 @@ export default function AuthPage({ registerMode = false }) {
                     type="button"
                     className="flip-trigger-btn"
                     id="btnGoToRegisterUser"
-                    onClick={goToRegister}
+                    /* «Đăng ký người thuê» · cập nhật qua setLoginAlert, setRegAlert. E02383 → H01969. */ onClick={goToRegister}
                   >
                     Đăng ký người thuê
                   </MotionButton>
@@ -534,7 +637,7 @@ export default function AuthPage({ registerMode = false }) {
                         key={email}
                         type="button"
                         disabled={loginBusy}
-                        onClick={() => {
+                        /* khóa khi loginBusy · cập nhật qua setLoginIdentifier, setLoginPassword, setLoginErrors. E02384. */ onClick={() => {
                           setLoginIdentifier(email);
                           setLoginPassword(password);
                           setLoginErrors({});
@@ -562,7 +665,7 @@ export default function AuthPage({ registerMode = false }) {
               <div className="auth-card">
                 {/* Mobile Brand */}
                 <div className="mobile-brand">
-                  <Link to="/" className="auth-mobile-home" aria-label={`Trang chủ ${BRAND.name}`}><span className="brand-icon"><BrandIcon size={24} variant="white" /></span><span className="auth-mobile-brand-copy"><strong className="mobile-brand-name">{BRAND.name}</strong><small>Kết nối nơi ở, khởi đầu mới</small></span></Link>
+                  <Link /* Đích «/». E02385. */ to="/" className="auth-mobile-home" aria-label={`Trang chủ ${BRAND.name}`}><span className="brand-icon"><BrandIcon size={24} variant="white" /></span><span className="auth-mobile-brand-copy"><strong className="mobile-brand-name">{BRAND.name}</strong><small>Kết nối nơi ở, khởi đầu mới</small></span></Link>
                   <span className="auth-mobile-campus"><span />Hòa Lạc</span>
                 </div>
 
@@ -580,7 +683,7 @@ export default function AuthPage({ registerMode = false }) {
                 )}
 
                 {/* Form Đăng ký */}
-                <form id="registerForm" onSubmit={handleRegisterSubmit} noValidate aria-busy={regBusy}>
+                <form id="registerForm" /* xét regBusy || otpAction · cập nhật qua setRegErrors, setRegBusy, setRegAlert. E02386 → H01975. Đích có thể có A00018. */ onSubmit={handleRegisterSubmit} noValidate aria-busy={regBusy}>
                   {/* Họ và tên */}
                   <div className="form-group">
                     <UIField htmlFor="regFullName" className="field-label">
@@ -602,7 +705,7 @@ export default function AuthPage({ registerMode = false }) {
                         spellCheck="false"
                         value={regFullName}
                         maxLength={100}
-                        onChange={(e) => {
+                        /* «Ví dụ: Nguyễn Văn An» · cập nhật qua setRegFullName, setRegErrors, setRegAlert. E02387. */ onChange={(e) => {
                           setRegFullName(e.target.value);
                           setRegErrors((prev) => ({ ...prev, fullName: undefined }));
                           setRegAlert('');
@@ -635,7 +738,7 @@ export default function AuthPage({ registerMode = false }) {
                           maxLength={254}
                           value={regIdentifier}
                           readOnly={Boolean(otpAction || regBusy)}
-                          onChange={(e) => {
+                          /* «Email hoặc số điện thoại» · khóa khi Boolean(otpAction || regBusy) · cập nhật qua setRegIdentifier, setVerification, setOtpSent. E02388. */ onChange={(e) => {
                             setRegIdentifier(e.target.value);
                             setVerification(null);
                             setOtpSent(false);
@@ -649,7 +752,7 @@ export default function AuthPage({ registerMode = false }) {
                       {verification ? (
                         <span id="regIdentifier-verified" className="register-verified" role="status"><ShieldCheck size={16} /> Đã xác minh</span>
                       ) : (
-                        <MotionButton type="button" className="register-otp-button" onClick={sendRegistrationOtp}
+                        <MotionButton type="button" className="register-otp-button" /* khóa khi Boolean(otpAction || resendAt || regBusy) · hiển thị phụ thuộc nhánh của verification · xét otpAction || resendAt || verification || regBusy · có thể gọi POST /api/auth/register/otp/send · cập nhật qua setRegErrors, setRegAlert, setOtpAction. E02389 → H01973. Đích có thể có A00016. */ onClick={sendRegistrationOtp}
                           disabled={Boolean(otpAction || resendAt || regBusy)}>
                           {otpAction === 'send' ? 'Đang gửi…' : otpSent ? 'Gửi lại mã' : 'Xác minh'}
                         </MotionButton>
@@ -678,18 +781,19 @@ export default function AuthPage({ registerMode = false }) {
                           readOnly={Boolean(otpAction || regBusy)}
                           aria-invalid={Boolean(regErrors.code)}
                           aria-describedby={regErrors.code ? 'registerOtp-error' : 'registerOtp-status'}
-                          onChange={(event) => {
+                          /* khóa khi Boolean(otpAction || regBusy) · hiển thị phụ thuộc otpSent · cập nhật qua setOtpCode, setRegErrors. E02390. */ onChange={(event) => {
                             setOtpCode(event.target.value.replace(/[^0-9]/g, ''));
                             setRegErrors((previous) => ({ ...previous, code: undefined }));
                           }}
-                          onKeyDown={(event) => {
+                          /* khóa khi Boolean(otpAction || regBusy) · hiển thị phụ thuộc otpSent · xét otpAction || !otpSent || regBusy · có thể gọi POST /api/auth/register/otp/verify · cập nhật qua setRegErrors, setOtpAction, setRegAlert. E02391 → H01974. Đích có thể có A00017. */ onKeyDown={(event) => {
                             if (event.key === 'Enter') {
+                              /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
                               event.preventDefault();
                               verifyRegistrationOtp();
                             }
                           }}
                         />
-                        <MotionButton type="button" className="register-otp-button" onClick={verifyRegistrationOtp}
+                        <MotionButton type="button" className="register-otp-button" /* khóa khi Boolean(otpAction || regBusy) · hiển thị phụ thuộc otpSent · xét otpAction || !otpSent || regBusy · có thể gọi POST /api/auth/register/otp/verify · cập nhật qua setRegErrors, setOtpAction, setRegAlert. E02392 → H01974. Đích có thể có A00017. */ onClick={verifyRegistrationOtp}
                           disabled={Boolean(otpAction || regBusy)}>
                           {otpAction === 'verify' ? 'Đang kiểm tra…' : 'Xác nhận mã'}
                         </MotionButton>
@@ -721,7 +825,7 @@ export default function AuthPage({ registerMode = false }) {
                         className={`form-input has-action ${regErrors.password ? 'invalid' : ''}`}
                         autoComplete="new-password"
                         value={regPassword}
-                        onChange={(e) => {
+                        /* «regPassword» · cập nhật qua setRegPassword, setRegErrors, setRegAlert. E02393. */ onChange={(e) => {
                           setRegPassword(e.target.value);
                           setRegErrors((prev) => ({ ...prev, password: undefined }));
                           setRegAlert('');
@@ -730,7 +834,7 @@ export default function AuthPage({ registerMode = false }) {
                       <MotionButton
                         type="button"
                         className="password-toggle-btn"
-                        onClick={() => setShowRegPassword(!showRegPassword)}
+                        /* «showRegPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'» · cập nhật qua setShowRegPassword. E02394. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setShowRegPassword(!showRegPassword)}
                         aria-label={showRegPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                         title={showRegPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                       >
@@ -763,7 +867,7 @@ export default function AuthPage({ registerMode = false }) {
                         autoComplete="new-password"
                         placeholder="Nhập lại mật khẩu phía trên"
                         value={regConfirmPassword}
-                        onChange={(e) => {
+                        /* «Nhập lại mật khẩu phía trên» · cập nhật qua setRegConfirmPassword, setRegErrors, setRegAlert. E02395. */ onChange={(e) => {
                           setRegConfirmPassword(e.target.value);
                           setRegErrors((prev) => ({ ...prev, confirmPassword: undefined }));
                           setRegAlert('');
@@ -772,7 +876,7 @@ export default function AuthPage({ registerMode = false }) {
                       <MotionButton
                         type="button"
                         className="password-toggle-btn"
-                        onClick={() => setShowRegConfirmPassword(!showRegConfirmPassword)}
+                        /* cập nhật qua setShowRegConfirmPassword. E02396. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setShowRegConfirmPassword(!showRegConfirmPassword)}
                         aria-label={showRegConfirmPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                         title={showRegConfirmPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                       >
@@ -793,18 +897,18 @@ export default function AuthPage({ registerMode = false }) {
                         disabled={regBusy}
                         aria-invalid={Boolean(regErrors.agree)}
                         aria-describedby={regErrors.agree ? 'regAgree-error' : undefined}
-                        onChange={(e) => {
+                        /* «regAgree» · khóa khi regBusy · cập nhật qua setRegAgree, setRegErrors. E02397. */ onChange={(e) => {
                           setRegAgree(e.target.checked);
                           setRegErrors((prev) => ({ ...prev, agree: undefined }));
                         }}
                       />
                       <UIField htmlFor="regAgree" className="terms-text">
                         Tôi đồng ý với{' '}
-                        <Link to="/terms" target="_blank" rel="noopener noreferrer" aria-label="Điều khoản dịch vụ (mở tab mới)">
+                        <Link /* «Điều khoản dịch vụ (mở tab mới)» · Đích «/terms». E02398. */ to="/terms" target="_blank" rel="noopener noreferrer" aria-label="Điều khoản dịch vụ (mở tab mới)">
                           Điều khoản dịch vụ
                         </Link>{' '}
                         và{' '}
-                        <Link to="/privacy" target="_blank" rel="noopener noreferrer" aria-label="Chính sách bảo mật (mở tab mới)">
+                        <Link /* «Chính sách bảo mật (mở tab mới)» · Đích «/privacy». E02399. */ to="/privacy" target="_blank" rel="noopener noreferrer" aria-label="Chính sách bảo mật (mở tab mới)">
                           Chính sách bảo mật
                         </Link>{' '}
                         của {BRAND.name}.
@@ -835,7 +939,7 @@ export default function AuthPage({ registerMode = false }) {
                     type="button"
                     className="flip-trigger-btn"
                     id="toLoginBtn"
-                    onClick={goToLogin}
+                    /* cập nhật qua setLoginAlert, setRegAlert. E02400 → H01970. */ onClick={goToLogin}
                   >
                     <ChevronLeft size={14} />
                     <span>Đăng nhập ngay</span>
@@ -856,7 +960,7 @@ export default function AuthPage({ registerMode = false }) {
               <div className="page-content">
                 {/* Header Showcase */}
                 <header className="showcase-header">
-                  <Link to="/" className="brand-badge" aria-label={`Trang chủ ${BRAND.name}`}>
+                  <Link /* Đích «/». E02401. */ to="/" className="brand-badge" aria-label={`Trang chủ ${BRAND.name}`}>
                     <div className="brand-icon">
                       <BrandIcon size={24} variant="white" />
                     </div>
@@ -929,7 +1033,7 @@ export default function AuthPage({ registerMode = false }) {
         </div>
       </div>
     </div>
-    {forgotPassword && <PasswordRecoveryDialog initialIdentifier={loginIdentifier} onClose={() => setForgotPassword(false)} onComplete={identifier => { setForgotPassword(false); setLoginIdentifier(identifier); setLoginPassword(''); setPasswordNotice('Đã đặt lại mật khẩu. Vui lòng đăng nhập bằng mật khẩu mới.'); setLoginAlert(''); }} />}
+    {forgotPassword && <PasswordRecoveryDialog initialIdentifier={loginIdentifier} /* hiển thị phụ thuộc forgotPassword · cập nhật qua setForgotPassword. E02402. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setForgotPassword(false)} /* hiển thị phụ thuộc forgotPassword · cập nhật qua setForgotPassword, setLoginIdentifier, setLoginPassword. E02403. */ onComplete={identifier => { setForgotPassword(false); setLoginIdentifier(identifier); setLoginPassword(''); setPasswordNotice('Đã đặt lại mật khẩu. Vui lòng đăng nhập bằng mật khẩu mới.'); setLoginAlert(''); }} />}
     </>
   );
 }

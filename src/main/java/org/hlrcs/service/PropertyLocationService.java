@@ -1,3 +1,11 @@
+/*
+ * Module Bản đồ và địa chỉ · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho nhà trọ · vị trí · dịch vụ.
+ * Phụ thuộc nội bộ gồm «Service.java», «AppException.java», «BadRequestException.java», «VietmapLocationService.java».
+ * Được tham chiếu từ «AccommodationController.java», «HostOnboardingController.java», «PropertyRegistrationController.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PropertyLocationService», «setVietmap», «Place», «Nearby», «Location», «SearchSuggestion», «ResolvedPlace».
+ * PropertyLocationService.java · F01813 · docs/modules/M09.md.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.exception.BadRequestException;
@@ -16,11 +24,16 @@ import java.text.Normalizer;
 import java.util.*;
 import java.util.regex.Pattern;
 
+/* Cung cấp «PropertyLocationService» trong phạm vi nhà trọ · vị trí · dịch vụ. */
 /** Read-only provider adapter. Never persists a suggestion or bypasses registration review. */
 @Service
 public class PropertyLocationService {
     private final ObjectMapper json;
     private VietmapLocationService vietmap;
+    /*
+     * Đồng bộ hoặc cập nhật «setVietmap» trong phạm vi VietMap.
+     * Đầu vào gồm «vietmap» (VietmapLocationService).
+     */
     @org.springframework.beans.factory.annotation.Autowired
     public void setVietmap(VietmapLocationService vietmap){this.vietmap=vietmap;}
     private final String reverseUrl, nearbyUrl, userAgent, provider;
@@ -30,17 +43,30 @@ public class PropertyLocationService {
     private static final Set<String> HOSTS = Set.of("maps.app.goo.gl", "goo.gl", "google.com", "www.google.com", "maps.google.com");
     private static final Pattern POINT = Pattern.compile("!3d([+-]?[\\d.]+)!4d([+-]?[\\d.]+)");
     private static final Pattern PAIR = Pattern.compile("^([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\s*,\\s*([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+))$");
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Place». */
     public record Place(String id, String name, String category, double latitude, double longitude, long distanceMeters) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Nearby». */
     public record Nearby(List<Place> places, String attribution) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý vị trí. */
     public record Location(double latitude, double longitude, String addressDetail, String commune, String nearby,
                            List<Place> places, List<String> warnings, String attribution) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý tìm kiếm. */
     public record SearchSuggestion(String id, String refId, String display, Double latitude, Double longitude,
                                    String commune, String provider) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ResolvedPlace». */
     public record ResolvedPlace(double latitude, double longitude, String display, String commune, String attribution) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «MobileLookup». */
     public record MobileLookup(Location location, String addressQuery) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý bản đồ. */
     private record MapTarget(double[] point, String addressQuery) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Cached». */
     private record Cached(long at, Object value) {}
 
+    /*
+     * Khởi tạo «PropertyLocationService» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «json» (ObjectMapper), «reverseUrl» (String @Value(…)), «nearbyUrl» (String @Value(…)), «userAgent» (String @Value(…)), «provider» (String @Value(…)).
+     * Thao tác chính đi qua «this», «HttpClient.newBuilder», «Duration.ofSeconds».
+     */
     @org.springframework.beans.factory.annotation.Autowired
     public PropertyLocationService(ObjectMapper json,
             @Value("${app.maps.reverse-url:}") String reverseUrl,
@@ -52,15 +78,33 @@ public class PropertyLocationService {
                         .followRedirects(HttpClient.Redirect.NEVER).build());
     }
 
+    /*
+     * Khởi tạo «PropertyLocationService» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «json» (ObjectMapper), «reverseUrl» (String), «nearbyUrl» (String), «userAgent» (String), «provider» (String), «http» (HttpClient).
+     */
     PropertyLocationService(ObjectMapper json, String reverseUrl, String nearbyUrl, String userAgent,
                             String provider, HttpClient http) {
         this.json=json; this.reverseUrl=reverseUrl; this.nearbyUrl=nearbyUrl; this.userAgent=userAgent; this.provider=provider;
         this.http=http;
     }
+    /*
+     * Thao tác chính đi qua «Double.isFinite».
+     * Đầu vào gồm «lat» (double), «lng» (double).
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(!Double.isFinite(lat) || !Double.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «PropertyLocationService.parseCoordinates», «PropertyLocationService.nearby», «PropertyLocationService.searchPublic».
+     */
     static void validate(double lat, double lng) {
         if (!Double.isFinite(lat)||!Double.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)
             throw new BadRequestException("Vị trí bản đồ không hợp lệ.");
     }
+    /*
+     * Thao tác chính đi qua «URI.create», «uri.getScheme», «uri.getHost», «HOSTS.contains», «uri.getUserInfo».
+     * Đầu vào gồm «value» (String).
+     * Trả về «URI» với các giá trị trực tiếp như «uri».
+     * Có nhánh phát sinh «IllegalArgumentException», «BadRequestException».
+     * Điểm gọi trong mã gồm «PropertyLocationService.parseCoordinates», «PropertyLocationService.resolve».
+     */
     private static URI googleUri(String value) {
         try {
             URI uri=URI.create(value);
@@ -69,9 +113,22 @@ public class PropertyLocationService {
             return uri;
         } catch (IllegalArgumentException e) { throw new BadRequestException("Chỉ nhận liên kết Google Maps HTTPS hợp lệ."); }
     }
+    /*
+     * Thao tác chính đi qua «parseCoordinates».
+     * Đầu vào gồm «value» (String).
+     * Trả về «double[]».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm gọi trong mã gồm «PropertyLocationService.resolve».
+     */
     static double[] coordinates(String value) {
         try{return parseCoordinates(value);}catch(IllegalArgumentException e){throw new BadRequestException("Liên kết hoặc tọa độ không hợp lệ.");}
     }
+    /*
+     * Thao tác chính đi qua «PAIR.matcher», «value.trim», «pair.matches», «Double.parseDouble», «pair.group».
+     * Đầu vào gồm «value» (String).
+     * Trả về «double[]» với các giá trị trực tiếp như «null».
+     * Điểm gọi trong mã gồm «PropertyLocationService.coordinates».
+     */
     private static double[] parseCoordinates(String value) {
         var pair=PAIR.matcher(value.trim());
         if(pair.matches()){double lat=Double.parseDouble(pair.group(1)),lng=Double.parseDouble(pair.group(2));validate(lat,lng);return new double[]{lat,lng};}
@@ -88,6 +145,13 @@ public class PropertyLocationService {
         }
         return null; // An @lat,lng viewport is not an exact property location.
     }
+    /*
+     * Thao tác chính đi qua «uri.getPath», «uri.getHost», «path.startsWith», «uri.getRawQuery», «parameter.split».
+     * Đầu vào gồm «uri» (URI).
+     * Trả về «String» với các giá trị trực tiếp như «null», «query».
+     * Điểm dừng trong thân hàm gồm «(!….equals(host) && (!Set.of(…, …).contains(host) || !(….equals(path) || path.startsWith(…)))) → trả về sớm», «(entry.length != 2 || !Set.of(…, …).contains(entry[0])) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «PropertyLocationService.resolve».
+     */
     private static String mapAddressQuery(URI uri) {
         String path = uri.getPath();
         String host = uri.getHost();
@@ -108,6 +172,14 @@ public class PropertyLocationService {
         return null;
     }
 
+    /*
+     * Thao tác chính đi qua «input.trim», «input.length», «coordinates», «googleUri», «mapAddressQuery».
+     * Đầu vào gồm «input» (String), «allowAddressQuery» (boolean).
+     * Trả về «MapTarget».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(input == null || input.trim().length() < 3 || input.length() > 1500) → dừng bằng ngoại lệ», «(point != null) → trả về sớm», «(query != null) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyLocationService.lookupMobile», «PropertyLocationService.lookup».
+     */
     private MapTarget resolve(String input, boolean allowAddressQuery) throws IOException, InterruptedException {
         if(input==null||input.trim().length()<3||input.length()>1500)throw new BadRequestException("Dán liên kết bản đồ hoặc tọa độ hợp lệ (tối đa 1500 ký tự).");
         var point=coordinates(input);if(point!=null)return new MapTarget(point, null);
@@ -134,6 +206,14 @@ public class PropertyLocationService {
         throw new BadRequestException("Chưa đọc được vị trí từ link này. Hãy dùng link đầy đủ có tọa độ hoặc chọn ghim trên bản đồ.");
     }
 
+    /*
+     * Thao tác chính đi qua «resolve», «target.addressQuery», «target.point», «lookup», «Thread.currentThread».
+     * Đầu vào gồm «input» (String).
+     * Trả về «MobileLookup».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(target.addressQuery() != null) → trả về sớm», «(Thread.currentThread().isInterrupted()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostOnboardingController.resolveMobileLocation», «PropertyRegistrationController.resolveMobileLocation».
+     */
     public MobileLookup lookupMobile(String input) {
         try {
             MapTarget target = resolve(input, true);
@@ -153,6 +233,14 @@ public class PropertyLocationService {
             throw new AppException("Không mở được liên kết bản đồ. Thử lại hoặc dùng link đầy đủ.", HttpStatus.BAD_GATEWAY);
         }
     }
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «Duration.ofSeconds», «builder.GET», «builder.header», «HttpRequest.BodyPublishers.ofString».
+     * Đầu vào gồm «uri» (URI), «body» · nội dung gửi (String).
+     * Trả về «JsonNode».
+     * Có nhánh phát sinh «IOException».
+     * Điểm dừng trong thân hàm gồm «(response.statusCode() != 200) → dừng bằng ngoại lệ», «(bytes.length > 1000000) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «PropertyLocationService.lookup», «PropertyLocationService.nearby», «PropertyLocationService.searchPublic».
+     */
     private JsonNode fetch(URI uri,String body) throws IOException,InterruptedException {
         var builder=HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(12)).header("User-Agent",userAgent).header("Accept","application/json");
         if(body==null)builder.GET();else builder.header("Content-Type","application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(body));
@@ -163,16 +251,59 @@ public class PropertyLocationService {
             return json.readTree(new String(bytes,StandardCharsets.UTF_8));
         }
     }
+    /*
+     * Thao tác chính đi qua «cache.get», «System.currentTimeMillis».
+     * Đầu vào gồm «key» (String).
+     * Trả về «Object».
+     * Điểm gọi trong mã gồm «PropertyLocationService.lookup», «PropertyLocationService.nearby», «PropertyLocationService.searchPublic».
+     */
     private Object cached(String key){var value=cache.get(key);return value!=null&&System.currentTimeMillis()-value.at<600_000?value.value:null;}
+    /*
+     * Thao tác chính đi qua «cache.size», «cache.remove», «cache.keySet», «cache.put», «System.currentTimeMillis».
+     * Đầu vào gồm «key» (String), «value» (Object).
+     * Điểm gọi trong mã gồm «PropertyLocationService.lookup», «PropertyLocationService.nearby», «PropertyLocationService.searchPublic».
+     */
     private void remember(String key,Object value){if(cache.size()>=256)cache.remove(cache.keySet().iterator().next());cache.put(key,new Cached(System.currentTimeMillis(),value));}
+    /*
+     * Xử lý «key» trong phạm vi nhà trọ · vị trí · dịch vụ.
+     * Đầu vào gồm «lat» (double), «lng» (double).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «PropertyLocationService.lookup», «PropertyLocationService.nearby», «PropertyLocationService.searchPublic».
+     */
     private static String key(double lat,double lng){return String.format(Locale.ROOT,"%.5f,%.5f",lat,lng);}
+    /*
+     * Thao tác chính đi qua «node.path», «value.isString», «value.asString».
+     * Đầu vào gồm «node» (JsonNode), «field» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «PropertyLocationService.lookup», «PropertyLocationService.nearby», «PropertyLocationService.searchPublic».
+     */
     private static String text(JsonNode node,String field){var value=node.path(field);return value.isString()?value.asString().trim():"";}
+    /*
+     * Thao tác chính đi qua «Normalizer.normalize».
+     * Đầu vào gồm «value» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «PropertyLocationService.nearby», «PropertyLocationService.searchPublic».
+     */
     private static String normalize(String value){return Normalizer.normalize(value,Normalizer.Form.NFD).replaceAll("\\p{M}","").replace('đ','d').replace('Đ','D').toLowerCase(Locale.ROOT);}
 
+    /*
+     * Thao tác chính đi qua «lookup».
+     * Đầu vào gồm «input» (String).
+     * Trả về «Location».
+     * Điểm gọi trong mã gồm «HostOnboardingController.location», «PropertyRegistrationController.resolveLocation», «PropertyLocationService.lookupMobile».
+     */
     public Location lookup(String input) {
         return lookup(input, null);
     }
 
+    /*
+     * Thao tác chính đi qua «cached», «resolve», «remember», «vietmap.enabled», «vietmap.reverse».
+     * Đầu vào gồm «input» (String), «resolvedPoint» (double[]).
+     * Trả về «Location» với các giá trị trực tiếp như «result».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(known instanceof Location result) → trả về sớm», «(vietmap != null && vietmap.enabled()) → trả về sớm».
+     * Điểm gọi trong mã gồm «HostOnboardingController.location», «PropertyRegistrationController.resolveLocation», «PropertyLocationService.lookupMobile».
+     */
     private synchronized Location lookup(String input, double[] resolvedPoint) {
         try {
             String inputKey="input:"+Objects.toString(input,"").trim();var known=cached(inputKey);if(known instanceof Location result)return result;
@@ -218,6 +349,14 @@ public class PropertyLocationService {
         }catch(InterruptedException e){Thread.currentThread().interrupt();throw new AppException("Đã dừng tra vị trí.",HttpStatus.SERVICE_UNAVAILABLE);}
         catch(IOException e){throw new AppException("Không mở được liên kết bản đồ. Thử lại hoặc dùng link đầy đủ.",HttpStatus.BAD_GATEWAY);}
     }
+    /*
+     * Thao tác chính đi qua «validate», «key», «cached», «System.currentTimeMillis», «Thread.sleep».
+     * Đầu vào gồm «lat» (double), «lng» (double).
+     * Trả về «Nearby» với các giá trị trực tiếp như «result».
+     * Có nhánh phát sinh «AppException», «IOException».
+     * Điểm dừng trong thân hàm gồm «(known instanceof Nearby result) → trả về sớm», «(System.currentTimeMillis() - lastNearby < 1500) → dừng bằng ngoại lệ», «(!data.path(…).isArray()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «AccommodationController.nearby», «PropertyLocationService.lookup».
+     */
     public synchronized Nearby nearby(double lat,double lng){
         validate(lat,lng);String cacheKey="nearby:"+key(lat,lng);var known=cached(cacheKey);if(known instanceof Nearby result)return result;
         if(System.currentTimeMillis()-lastNearby<1500)throw new AppException("Vui lòng chờ một lát trước khi tìm khu vực khác.",HttpStatus.TOO_MANY_REQUESTS);
@@ -255,11 +394,25 @@ public class PropertyLocationService {
         }catch(InterruptedException e){Thread.currentThread().interrupt();throw new AppException("Đã dừng tải địa điểm lân cận.",HttpStatus.SERVICE_UNAVAILABLE);}
         catch(IOException|IllegalArgumentException e){throw new AppException("Chưa tải được địa điểm lân cận từ OSM. Bạn có thể thử lại.",HttpStatus.BAD_GATEWAY);}
     }
+    /*
+     * Xử lý «distance» trong phạm vi nhà trọ · vị trí · dịch vụ.
+     * Đầu vào gồm «lat» (double), «lng» (double), «plat» (double), «plng» (double).
+     * Trả về «long».
+     * Điểm gọi trong mã gồm «PropertyLocationService.nearby».
+     */
     static long distance(double lat,double lng,double plat,double plng){
         double a=Math.pow(Math.sin(Math.toRadians(plat-lat)/2),2)+Math.cos(Math.toRadians(lat))*Math.cos(Math.toRadians(plat))*Math.pow(Math.sin(Math.toRadians(plng-lng)/2),2);
         return Math.round(6371000*2*Math.atan2(Math.sqrt(a),Math.sqrt(Math.max(0,1-a))));
     }
 
+    /*
+     * Thao tác chính đi qua «rawQuery.trim», «query.length», «validate», «vietmap.enabled», «vietmap.autocomplete».
+     * Đầu vào gồm «rawQuery» (String), «focusLat» (Double), «focusLng» (Double).
+     * Trả về «List<SearchSuggestion>» với các giá trị trực tiếp như «typed», «immutable».
+     * Có nhánh phát sinh «BadRequestException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(query.length() > 200) → dừng bằng ngoại lệ», «((focusLat == null) != (focusLng == null)) → dừng bằng ngoại lệ», «(query.length() < 2) → trả về sớm».
+     * Điểm gọi trong mã gồm «AccommodationController.searchLocation».
+     */
     public synchronized List<SearchSuggestion> searchPublic(String rawQuery, Double focusLat, Double focusLng) {
         String query = rawQuery == null ? "" : rawQuery.trim();
         if (query.length() > 200) throw new BadRequestException("Từ khóa địa điểm tối đa 200 ký tự.");
@@ -326,6 +479,14 @@ public class PropertyLocationService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «vietmap.enabled», «vietmap.place», «loc.latitude», «loc.longitude», «loc.addressDetail».
+     * Đầu vào gồm «refId» (String).
+     * Trả về «ResolvedPlace».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(vietmap == null || !vietmap.enabled()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «AccommodationController.resolveLocation».
+     */
     public ResolvedPlace resolvePublicPlace(String refId) {
         if (vietmap == null || !vietmap.enabled()) {
             throw new AppException("Dịch vụ tra cứu địa điểm chưa được cấu hình.", HttpStatus.SERVICE_UNAVAILABLE);
@@ -334,6 +495,14 @@ public class PropertyLocationService {
         return new ResolvedPlace(loc.latitude(), loc.longitude(), loc.addressDetail(), loc.commune(), loc.attribution());
     }
 
+    /*
+     * Thao tác chính đi qua «validate», «vietmap.enabled», «vietmap.reverse», «loc.addressDetail», «loc.commune».
+     * Đầu vào gồm «latitude» (double), «longitude» (double).
+     * Trả về «ResolvedPlace» với các giá trị trực tiếp như «resolved».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(Thread.currentThread().isInterrupted()) → dừng bằng ngoại lệ», «(reverseUrl.isBlank()) → trả về sớm», «(stored instanceof ResolvedPlace resolved) → trả về sớm».
+     * Điểm gọi trong mã gồm «AccommodationController.reverseLocation».
+     */
     public synchronized ResolvedPlace reversePublic(double latitude, double longitude) {
         validate(latitude, longitude);
         if (vietmap != null && vietmap.enabled()) {
@@ -383,6 +552,12 @@ public class PropertyLocationService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «reverseUrl.isBlank», «reverseUrl.endsWith», «reverseUrl.substring», «reverseUrl.length».
+     * Trả về «String» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(!….equals(provider) || reverseUrl.isBlank()) → trả về sớm», «(reverseUrl.endsWith(…)) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyLocationService.searchPublic».
+     */
     private String photonSearchUrl() {
         if (!"photon".equals(provider) || reverseUrl.isBlank()) return null;
         if (reverseUrl.endsWith("/reverse")) {

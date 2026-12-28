@@ -1,3 +1,11 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho nhà trọ · nhóm · dịch vụ.
+ * Phụ thuộc nội bộ gồm «PropertyGroupMember.java», «Service.java», «UserRole.java», «UserStatus.java», «AppException.java», «BadRequestException.java», «ResourceNotFoundException.java».
+ * Được tham chiếu từ «MessagingHubController.java», «IncidentReportService.java», «PropertyGroupService.java», «RentalContractService.java», «AuthServiceImpl.java», «PropertyGroupAndIncidentTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PropertyGroupLifecycleService», «LandlordContactView», «HostTenantContactView», «ContractGroupStatusView», «AcceptedInvitationView», «isVerifiedEmailUser», «normalizeEmail».
+ * PropertyGroupLifecycleService.java · F01811 · docs/modules/M13.md. Bảng liên quan gồm room_tenancies, users, property_group_chats, property_group_members.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -27,6 +35,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
 
+/* Cung cấp «PropertyGroupLifecycleService» trong phạm vi nhà trọ · nhóm · dịch vụ. */
 /**
  * Idempotent lifecycle engine linking RentalContract -> PropertyGroupChat, Group Memberships,
  * Email Invitations, and Automatic Tenant -> Landlord Contacts.
@@ -61,6 +70,7 @@ public class PropertyGroupLifecycleService {
     @Value("${app.frontend-url:http://localhost:5173}")
     private String frontendBaseUrl;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý chủ trọ. */
     public record LandlordContactView(
             Integer landlordId,
             String landlordName,
@@ -75,6 +85,7 @@ public class PropertyGroupLifecycleService {
             String groupTitle
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý chủ trọ · người thuê. */
     public record HostTenantContactView(
             Integer tenantId,
             String tenantName,
@@ -90,6 +101,7 @@ public class PropertyGroupLifecycleService {
             String groupTitle
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý hợp đồng · nhóm. */
     public record ContractGroupStatusView(
             Long contractId,
             String contractStatus,
@@ -110,6 +122,7 @@ public class PropertyGroupLifecycleService {
             String inviteUrl
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý lời mời. */
     public record AcceptedInvitationView(
             Long groupId,
             String groupTitle,
@@ -118,12 +131,27 @@ public class PropertyGroupLifecycleService {
             String roomNumber
     ) {}
 
+    /*
+     * Tiêu chí ở đây là trạng thái ACTIVE và email chuẩn hóa khác null. Phương thức này không đọc cờ xác minh điện thoại.
+     * Đầu vào gồm «user» (User).
+     * Trả về «boolean» với các giá trị trực tiếp như «false».
+     * Thao tác chính đi qua «user.getStatus», «normalizeEmail», «user.getEmail».
+     * Điểm dừng trong thân hàm gồm «(user == null || user.getStatus() != UserStatus.ACTIVE) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyGroupLifecycleService.syncForVerifiedUser», «PropertyGroupLifecycleService.acceptInvitation», «PropertyGroupLifecycleService.findTenantLandlordContacts».
+     */
     public static boolean isVerifiedEmailUser(User user) {
         if (user == null || user.getStatus() != UserStatus.ACTIVE) return false;
         String email = normalizeEmail(user.getEmail());
         return email != null;
     }
 
+    /*
+     * Thao tác chính đi qua «raw.isBlank», «raw.trim», «clean.endsWith», «BillingEmailService.isValidEmail», «clean.length».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «String» với các giá trị trực tiếp như «null», «clean».
+     * Điểm dừng trong thân hàm gồm «(raw == null || raw.isBlank()) → trả về sớm», «(clean.endsWith(PHONE_EMAIL_SUFFIX)) → trả về sớm», «(!BillingEmailService.isValidEmail(clean) || clean.length() > 255) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyGroupLifecycleService.isVerifiedEmailUser», «PropertyGroupLifecycleService.extractContractTenantEmail», «PropertyGroupLifecycleService.revokeMembershipIfNoRemainingActiveContract».
+     */
     public static String normalizeEmail(String raw) {
         if (raw == null || raw.isBlank()) return null;
         String clean = raw.trim().toLowerCase(Locale.ROOT);
@@ -132,6 +160,14 @@ public class PropertyGroupLifecycleService {
         return clean;
     }
 
+    /*
+     * Ưu tiên email bên thuê trong chi tiết hợp đồng. Nếu JSON thiếu hoặc không đọc được thì dùng email nhận hóa đơn của đợt thuê tương ứng. Thao tác chính đi qua «contract.getDetailsJson», «json.readTree», «normalizeEmail», «node.path», «tenancies.findByContractId».
+     * Đầu vào gồm «contract» (RentalContract).
+     * Trả về «String» với các giá trị trực tiếp như «null», «fromDetails».
+     * Điểm dừng trong thân hàm gồm «(contract == null) → trả về sớm», «(fromDetails != null) → trả về sớm».
+     * Điểm gọi trong mã gồm «IncidentReportService.getEligibleRoomsForTenant», «PropertyGroupLifecycleService.syncContract», «PropertyGroupLifecycleService.revokeMembershipIfNoRemainingActiveContract».
+     * H08356 · room_tenancies.
+     */
     public String extractContractTenantEmail(RentalContract contract) {
         if (contract == null) return null;
         if (contract.getDetailsJson() != null && !contract.getDetailsJson().isBlank()) {
@@ -149,6 +185,15 @@ public class PropertyGroupLifecycleService {
                 .orElse(null);
     }
 
+    /*
+     * Thao tác chính đi qua «property.getPropertyId», «property.getOwner», «property.getName», «users.findForRegistrationUpdate», «groups.findByPropertyId».
+     * Đầu vào gồm «property» (Property).
+     * Trả về «PropertyGroupChat» với các giá trị trực tiếp như «created», «group».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(property == null || property.getPropertyId() == null || property.getOwner() == null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «PropertyGroupLifecycleService.syncContract», «PropertyGroupLifecycleService.syncForVerifiedUser», «PropertyGroupLifecycleService.acceptInvitation».
+     */
     /**
      * Lazily initializes (or retrieves) the single official group for a Property.
      * Also keeps the group's default title synchronized when the property is renamed.
@@ -201,6 +246,12 @@ public class PropertyGroupLifecycleService {
         return group;
     }
 
+    /*
+     * Thao tác chính đi qua «Instant.now», «members.findByGroup_IdAndUserId», «group.getId», «existing.isPresent», «existing.get».
+     * Đầu vào gồm «group» (PropertyGroupChat), «ownerId» · chủ sở hữu (Integer).
+     * Điểm gọi trong mã gồm «PropertyGroupLifecycleService.ensurePropertyGroup».
+     * H08358 · property_group_members.
+     */
     private void ensureOwnerMember(PropertyGroupChat group, Integer ownerId) {
         Instant now = Instant.now();
         Optional<PropertyGroupMember> existing = members.findByGroup_IdAndUserId(group.getId(), ownerId);
@@ -226,6 +277,12 @@ public class PropertyGroupLifecycleService {
                 .build());
     }
 
+    /*
+     * Thao tác chính đi qua «contracts.findById».
+     * Đầu vào gồm «contractId» · hợp đồng (Long).
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(contractId == null) → trả về sớm».
+     */
     /**
      * Synchronizes group membership / email invitation for a single RentalContract.
      * Strictly idempotent across repeated invocations, renewals, room moves, and terminations.
@@ -236,6 +293,14 @@ public class PropertyGroupLifecycleService {
         contracts.findById(contractId).ifPresent(this::syncContract);
     }
 
+    /*
+     * Hợp đồng nháp hoặc đặt lịch chưa cấp quyền nhóm. Khi chấm dứt, xét hợp đồng còn hiệu lực khác trong cùng nhà trước khi gỡ người thuê. Thao tác chính đi qua «contract.getRoomId», «rooms.findById», «room.getProperty», «ensurePropertyGroup», «extractContractTenantEmail».
+     * Đầu vào gồm «contract» (RentalContract).
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(contract == null || contract.getRoomId() == null) → trả về sớm», «(room == null || room.getProperty() == null) → trả về sớm», «(….equalsIgnoreCase(contract.getStatus()) || ….equalsIgnoreCase(contract.getStatus())) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyGroupLifecycleService.syncForVerifiedUser», «PropertyGroupLifecycleService.findHostTenantContacts», «PropertyGroupLifecycleService.getContractGroupStatus».
+     * H08360 · rooms, property_group_invitations, users.
+     */
     @Transactional
     public void syncContract(RentalContract contract) {
         if (contract == null || contract.getRoomId() == null) return;
@@ -296,6 +361,13 @@ public class PropertyGroupLifecycleService {
         ensurePendingInvitation(group, property, room, contract, tenantEmail, false);
     }
 
+    /*
+     * Thao tác chính đi qua «Instant.now», «members.findByGroup_IdAndUserId», «group.getId», «tenant.getUserId», «existingOpt.isPresent».
+     * Đầu vào gồm «group» (PropertyGroupChat), «property» (Property), «tenant» (User), «room» (Room), «contract» (RentalContract).
+     * Điểm dừng trong thân hàm gồm «(m.getRole() == Role.OWNER) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyGroupLifecycleService.syncContract», «PropertyGroupLifecycleService.acceptInvitation», «PropertyGroupLifecycleService.resendContractInvitation».
+     * H08361 · property_group_members, property_group_invitations.
+     */
     private void grantOrRefreshTenantMembership(
             PropertyGroupChat group, Property property, User tenant, Room room, RentalContract contract) {
         Instant now = Instant.now();
@@ -357,6 +429,13 @@ public class PropertyGroupLifecycleService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «tenant.getUserId», «property.getOwner», «members.findByGroup_IdAndUserId», «group.getId», «memberOpt.isEmpty».
+     * Đầu vào gồm «group» (PropertyGroupChat), «property» (Property), «tenant» (User).
+     * Điểm dừng trong thân hàm gồm «(tenant == null || Objects.equals(tenant.getUserId(), property.getOwner().getUserId())) → trả về sớm», «(memberOpt.isEmpty() || !memberOpt.get().isActive() || memberOpt.get().getRole() == Role.OWNER) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyGroupLifecycleService.syncContract».
+     * H08362 · property_group_members, rooms, rental_contracts.
+     */
     private void revokeMembershipIfNoRemainingActiveContract(PropertyGroupChat group, Property property, User tenant) {
         if (tenant == null || Objects.equals(tenant.getUserId(), property.getOwner().getUserId())) return;
         Optional<PropertyGroupMember> memberOpt = members.findByGroup_IdAndUserId(group.getId(), tenant.getUserId());
@@ -402,6 +481,15 @@ public class PropertyGroupLifecycleService {
         realtime.record("message.created", group.getId(), List.of("user:" + tenant.getUserId()));
     }
 
+    /*
+     * Thao tác chính đi qua «Instant.now», «invitations.findFirstByContractIdAndStatusOrderByCreatedAtDescIdDesc», «contract.getId», «existingOpt.isPresent», «existingOpt.get».
+     * Đầu vào gồm «group» (PropertyGroupChat), «property» (Property), «room» (Room), «contract» (RentalContract), «normalizedEmail» (String), «forceResend» (boolean).
+     * Trả về «InvitationResult».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(sameEmail && !expired && !forceResend) → trả về sớm», «(existing.getLastSentAt() != null && existing.getLastSentAt().plus(RESEND_COOLDOWN).isAfter(now)) → dừng bằng ngoại lệ», «(existing.getSendCount() >= MAX_SENDS_PER_CONTRACT) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «PropertyGroupLifecycleService.syncContract», «PropertyGroupLifecycleService.resendContractInvitation».
+     * H08363 · property_group_invitations.
+     */
     private InvitationResult ensurePendingInvitation(
             PropertyGroupChat group, Property property, Room room, RentalContract contract,
             String normalizedEmail, boolean forceResend) {
@@ -468,8 +556,17 @@ public class PropertyGroupLifecycleService {
         return new InvitationResult(created, inviteUrl);
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý lời mời. */
     private record InvitationResult(PropertyGroupInvitation invitation, String rawInviteUrl) {}
 
+    /*
+     * Đối chiếu người dùng đã xác minh với dữ liệu thuê để đồng bộ quyền tham gia nhóm nhà trọ.
+     * Đầu vào gồm «user» (User).
+     * Thao tác chính đi qua «isVerifiedEmailUser», «normalizeEmail», «user.getEmail», «Instant.now», «invitations.findByEmailIgnoreCaseAndStatus».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(!isVerifiedEmailUser(user)) → trả về sớm», «(email == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «IncidentReportService.getEligibleRoomsForTenant», «PropertyGroupLifecycleService.findTenantLandlordContacts», «PropertyGroupService.listMyGroups».
+     */
     /**
      * Reconciles all pending invitations & active contracts for a verified user (called on register/login/Messaging Hub load).
      */
@@ -509,6 +606,15 @@ public class PropertyGroupLifecycleService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «isVerifiedEmailUser», «rawToken.isBlank», «rawToken.length», «invitations.lockByTokenHash».
+     * Đầu vào gồm «rawToken» (String).
+     * Trả về «AcceptedInvitationView».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(!isVerifiedEmailUser(current)) → dừng bằng ngoại lệ», «(rawToken == null || rawToken.isBlank() || rawToken.length() > 200) → dừng bằng ngoại lệ», «(inv.getStatus() != Status.PENDING) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «MessagingHubController.acceptInvitation».
+     */
     /**
      * One-time invitation token redemption by a logged-in verified user.
      */
@@ -534,6 +640,7 @@ public class PropertyGroupLifecycleService {
             }
             throw new AppException("Lời mời này đã được sử dụng.", HttpStatus.CONFLICT);
         }
+        /* Ràng buộc về trạng thái hiện tại. Nếu nhánh này chạy, ngoại lệ ngăn bước inv.setStatus phía dưới. */
         if (inv.getStatus() != Status.PENDING) {
             throw new AppException("Lời mời không còn hiệu lực.", HttpStatus.GONE);
         }
@@ -564,6 +671,14 @@ public class PropertyGroupLifecycleService {
                 group.getId(), group.getTitle(), property.getPropertyId(), property.getName(), room.getRoomNumber());
     }
 
+    /*
+     * Thao tác chính đi qua «isVerifiedEmailUser», «syncForVerifiedUser», «members.findActiveMembershipsWithGroup», «tenant.getUserId», «m.getRole».
+     * Đầu vào gồm «tenant» (User).
+     * Trả về «List<LandlordContactView>» với các giá trị trực tiếp như «result».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(!isVerifiedEmailUser(tenant)) → trả về sớm», «(activeTenantMemberships.isEmpty()) → trả về sớm», «(prop == null || prop.getOwner() == null) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «MessagingHubController.hub».
+     */
     /**
      * Returns automatic Landlord contacts for a tenant based strictly on ACTIVE contracts / memberships.
      */
@@ -614,6 +729,14 @@ public class PropertyGroupLifecycleService {
         return result;
     }
 
+    /*
+     * Thao tác chính đi qua «host.getRole», «properties.findByOwner_UserIdOrderByPropertyIdAsc», «host.getUserId», «ownedProperties.isEmpty», «propById.put».
+     * Đầu vào gồm «host» (User).
+     * Trả về «List<HostTenantContactView>» với các giá trị trực tiếp như «result».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(host == null || (host.getRole() != UserRole.ROOM_HOST && host.getRole() != UserRole.ADMIN)) → trả về sớm», «(ownedProperties.isEmpty()) → trả về sớm», «(!Objects.equals(c.getOwnerId(), host.getUserId())) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «MessagingHubController.hub».
+     */
     /**
      * Returns automatic Tenant contacts for a landlord based strictly on ACTIVE contracts
      * belonging to properties owned by this landlord (never leaks other landlords' tenants).
@@ -686,6 +809,15 @@ public class PropertyGroupLifecycleService {
         return result;
     }
 
+    /*
+     * Thao tác chính đi qua «host.getRole», «properties.findByOwner_UserIdOrderByPropertyIdAsc», «host.getUserId», «p.getPropertyId», «p.getName».
+     * Đầu vào gồm «host» (User).
+     * Trả về «List<IncidentReportService.PropertyOption>».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm dừng trong thân hàm gồm «(host == null || (host.getRole() != UserRole.ROOM_HOST && host.getRole() != UserRole.ADMIN)) → trả về sớm».
+     * Điểm gọi trong mã gồm «MessagingHubController.hub».
+     * H08368 · properties.
+     */
     @Transactional(readOnly = true)
     public List<IncidentReportService.PropertyOption> findHostPropertyOptions(User host) {
         if (host == null || (host.getRole() != UserRole.ROOM_HOST && host.getRole() != UserRole.ADMIN)) {
@@ -696,6 +828,13 @@ public class PropertyGroupLifecycleService {
                 .toList();
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «contracts.findByIdAndOwnerId», «current.getUserId», «rooms.findById», «contract.getRoomId».
+     * Đầu vào gồm «contractId» · hợp đồng (Long).
+     * Trả về «ContractGroupStatusView».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «MessagingHubController.contractGroupStatus».
+     */
     /**
      * Powers the "Nhóm nhà trọ" section inside Rental Contract detail / creation screens.
      */
@@ -717,6 +856,16 @@ public class PropertyGroupLifecycleService {
         return buildContractStatusView(contract, property, room, group, null);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «contracts.findByIdAndOwnerId», «current.getUserId», «contract.getStatus», «rooms.findById».
+     * Đầu vào gồm «contractId» · hợp đồng (Long).
+     * Trả về «ContractGroupStatusView».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(!….equalsIgnoreCase(contract.getStatus())) → dừng bằng ngoại lệ», «(tenantEmail == null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «MessagingHubController.resendContractInvite».
+     * H08370 · rental_contracts, rooms, users.
+     */
     @Transactional
     public ContractGroupStatusView resendContractInvitation(Long contractId) {
         User current = auth.getCurrentUser();
@@ -745,6 +894,13 @@ public class PropertyGroupLifecycleService {
         return buildContractStatusView(contract, property, room, group, outcome.rawInviteUrl());
     }
 
+    /*
+     * Thao tác chính đi qua «extractContractTenantEmail», «users.findByEmailIgnoreCase», «userOpt.isPresent», «contract.getStatus», «members.findByGroup_IdAndUserIdAndMembershipStatus».
+     * Đầu vào gồm «contract» (RentalContract), «property» (Property), «room» (Room), «group» (PropertyGroupChat), «rawInviteUrl» (String).
+     * Trả về «ContractGroupStatusView».
+     * Điểm gọi trong mã gồm «PropertyGroupLifecycleService.getContractGroupStatus», «PropertyGroupLifecycleService.resendContractInvitation».
+     * H08371 · users, property_group_members, property_group_invitations.
+     */
     private ContractGroupStatusView buildContractStatusView(
             RentalContract contract, Property property, Room room, PropertyGroupChat group, String rawInviteUrl) {
         String tenantEmail = extractContractTenantEmail(contract);
@@ -807,6 +963,13 @@ public class PropertyGroupLifecycleService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «groups.lock», «group.getId», «Instant.now», «locked.getLastSequence», «locked.setLastSequence».
+     * Đầu vào gồm «group» (PropertyGroupChat), «content» (String).
+     * Trả về «PropertyGroupMessage».
+     * Điểm gọi trong mã gồm «PropertyGroupLifecycleService.ensurePropertyGroup», «PropertyGroupLifecycleService.grantOrRefreshTenantMembership», «PropertyGroupLifecycleService.revokeMembershipIfNoRemainingActiveContract».
+     * H08372 · property_group_chats, property_group_messages.
+     */
     public PropertyGroupMessage appendSystemMessage(PropertyGroupChat group, String content) {
         PropertyGroupChat locked = groups.lock(group.getId()).orElse(group);
         Instant now = Instant.now();
@@ -826,6 +989,12 @@ public class PropertyGroupLifecycleService {
                 .build());
     }
 
+    /*
+     * Thao tác chính đi qua «members.findActiveUserIds», «scopes.isEmpty», «realtime.record».
+     * Đầu vào gồm «groupId» · nhóm (Long).
+     * Điểm gọi trong mã gồm «PropertyGroupLifecycleService.grantOrRefreshTenantMembership», «PropertyGroupLifecycleService.revokeMembershipIfNoRemainingActiveContract», «PropertyGroupService.sendMessage».
+     * H08373 · property_group_members.
+     */
     public void broadcastGroupUpdate(Long groupId) {
         List<String> scopes = members.findActiveUserIds(groupId).stream()
                 .map(uid -> "user:" + uid)
@@ -835,17 +1004,35 @@ public class PropertyGroupLifecycleService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «frontendBaseUrl.replaceAll».
+     * Đầu vào gồm «rawToken» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «PropertyGroupLifecycleService.ensurePendingInvitation».
+     */
     private String buildInviteUrl(String rawToken) {
         String base = frontendBaseUrl == null ? "http://localhost:5173" : frontendBaseUrl.replaceAll("/+$", "");
         return base + "/messages?invite=" + rawToken;
     }
 
+    /*
+     * Thao tác chính đi qua «RANDOM.nextBytes», «Base64.getUrlEncoder».
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «PropertyGroupLifecycleService.ensurePendingInvitation».
+     */
     private static String generateRawToken() {
         byte[] bytes = new byte[24];
         RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
+    /*
+     * Thao tác chính đi qua «HexFormat.of», «MessageDigest.getInstance», «value.getBytes».
+     * Đầu vào gồm «value» (String).
+     * Trả về «String».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm gọi trong mã gồm «PropertyGroupLifecycleService.ensurePendingInvitation», «PropertyGroupLifecycleService.acceptInvitation».
+     */
     public static String sha256(String value) {
         try {
             return HexFormat.of().formatHex(

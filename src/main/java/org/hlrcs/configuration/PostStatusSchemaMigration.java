@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho bài đăng.
+ * Phụ thuộc nội bộ gồm «HostPlanPurchaseService.java».
+ * Điểm đọc đầu tiên gồm «PostStatusSchemaMigration», «run», «expandStatus».
+ * PostStatusSchemaMigration.java · F01336 · docs/modules/M08.md.
+ */
 package org.hlrcs.configuration;
 
 import lombok.RequiredArgsConstructor;
@@ -11,6 +18,7 @@ import javax.sql.DataSource;
 import java.sql.SQLException;
 import java.util.Locale;
 
+/* Cung cấp «PostStatusSchemaMigration» trong phạm vi bài đăng. */
 /** Upgrades older MySQL databases whose native ENUM lacks NEED_CHANGES. */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -23,11 +31,21 @@ public class PostStatusSchemaMigration implements CommandLineRunner {
             + "COMMENT 'PENDING, NEED_CHANGES, APPROVED, REJECTED, HIDDEN'";
     private final DataSource dataSource;
 
+    /*
+     * Thao tác chính đi qua «expandStatus».
+     * Đầu vào gồm «args» (String[]).
+     */
     @Override
     public void run(String... args) throws SQLException {
         expandStatus(dataSource, STATUS_COLUMN, EXPAND_STATUS);
     }
 
+    /*
+     * Thao tác chính đi qua «dataSource.getConnection», «connection.getMetaData», «product.contains», «connection.prepareStatement», «query.executeQuery».
+     * Đầu vào gồm «dataSource» (DataSource), «columnQuery» (String), «alterColumn» (String).
+     * Điểm dừng trong thân hàm gồm «(!product.contains(…) && !product.contains(…)) → trả về sớm», «(!result.next()) → trả về sớm».
+     * Điểm gọi trong mã gồm «PostStatusSchemaMigration.run».
+     */
     static void expandStatus(DataSource dataSource, String columnQuery, String alterColumn) throws SQLException {
         try (var connection = dataSource.getConnection()) {
             String product = connection.getMetaData().getDatabaseProductName().toLowerCase(Locale.ROOT);

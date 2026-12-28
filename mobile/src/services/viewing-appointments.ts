@@ -1,9 +1,20 @@
+/*
+ * Module Xem phòng và lịch hẹn · Mobile Expo.
+ * Cung cấp các thao tác lịch xem phòng cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «accommodations.ts», «auth.ts».
+ * Được tham chiếu từ «[bookingId].tsx», «book.tsx», «index.tsx», «service-sheets.tsx», «appointment-status-timeline.tsx», «booking-date-time-picker.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ViewingStatus», «ViewingSortOption», «ViewingAppointment», «ViewingRoomMeta», «ViewingSummary», «ViewingPage», «CreateViewingPayload».
+ * viewing-appointments.ts · F01211 · docs/modules/M11.md.
+ */
 import { getApiBase, requestJson } from './accommodations';
 import { tokenStore } from './auth';
 
+/* Khai báo cấu trúc dữ liệu dùng cho lịch xem phòng. */
 export type ViewingStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+/* Khai báo cấu trúc dữ liệu dùng cho lịch xem phòng. */
 export type ViewingSortOption = 'newest' | 'oldest' | 'appointment';
 
+/* Khai báo cấu trúc dữ liệu dùng cho lịch xem phòng. */
 export interface ViewingAppointment {
   bookingId: number;
   propertyId: number;
@@ -20,18 +31,21 @@ export interface ViewingAppointment {
   processedAt?: string | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho lịch xem phòng · phòng. */
 export interface ViewingRoomMeta {
   price: number;
   areaSqm?: number | null;
   address?: string | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho lịch xem phòng. */
 export interface ViewingSummary {
   counts: Partial<Record<ViewingStatus, number>>;
   upcoming: number;
   ended: number;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho lịch xem phòng. */
 export interface ViewingPage {
   items: ViewingAppointment[];
   hasNext: boolean;
@@ -40,6 +54,7 @@ export interface ViewingPage {
   summary: ViewingSummary;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho lịch xem phòng. */
 export interface CreateViewingPayload {
   propertyId: number;
   roomTypeId: number;
@@ -64,6 +79,7 @@ export const VIEWING_STATUS_FILTERS: { id: ViewingStatus | 'ALL'; label: string 
   { id: 'CANCELLED', label: 'Đã hủy' },
 ];
 
+/* Khai báo cấu trúc dữ liệu dùng cho lịch xem phòng. */
 export interface ViewingStatusMeta {
   label: string;
   detailHeadline: string;
@@ -111,6 +127,7 @@ export const VIEWING_STATUS_META: Record<ViewingStatus, ViewingStatusMeta> = {
   },
 };
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhóm. */
 export interface TimeSlotGroup {
   id: 'morning' | 'afternoon' | 'evening';
   label: string;
@@ -138,9 +155,14 @@ export const CANCEL_REASON_PRESETS: readonly string[] = [
 const WEEKDAY_SHORT_VI = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'] as const;
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 
+/* Tổ chức phương thức và trạng thái cho lịch xem phòng. */
 export class ViewingApiError extends Error {
   readonly status: number;
 
+  /*
+   * Xử lý «constructor» trong phạm vi lịch xem phòng.
+   * Nhận «message: string», «status = 0» từ bên gọi.
+   */
   constructor(message: string, status = 0) {
     super(message);
     this.name = 'ViewingApiError';
@@ -148,10 +170,22 @@ export class ViewingApiError extends Error {
   }
 }
 
+/*
+ * Kiểm tra điều kiện «canRequestViewing» trong phạm vi lịch xem phòng.
+ * Nhận «role?: string | null» từ bên gọi.
+ * H05802 được tham chiếu từ RoomViewingBookingScreen, load.
+ */
 export function canRequestViewing(role?: string | null): boolean {
   return role === 'USER' || role === 'ROOM_HOST';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!iso», «!trimmed», «/(?:Z|[+-]\d{2}:\d{2})$/.test(trimmed)».
+ * Nhận «iso?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «iso.trim», «test», «Date.parse».
+ * Điểm gọi trong mã gồm «canModifyPendingViewing», «isUpcomingAppointment», «formatViewingTime».
+ * H05803 được tham chiếu từ canModifyPendingViewing, isUpcomingAppointment.
+ */
 export function parseVietnamInstant(iso?: string | null): number {
   if (!iso) return Number.NaN;
   const trimmed = iso.trim();
@@ -160,6 +194,12 @@ export function parseVietnamInstant(iso?: string | null): number {
   return Date.parse(normalized);
 }
 
+/*
+ * Điểm gọi chính gồm «vn.getUTCFullYear», «vn.getUTCMonth», «vn.getUTCDate», «vn.getUTCHours», «vn.getUTCMinutes», «vn.getUTCDay».
+ * Nhận «nowMs = Date.now()» từ bên gọi.
+ * Điểm gọi trong mã gồm «buildSelectableDates», «formatViewingTime», «formatViewingDate».
+ * H05804 được tham chiếu từ buildSelectableDates, formatViewingTime.
+ */
 export function getVietnamDateParts(nowMs = Date.now()): {
   year: number;
   month: number;
@@ -177,6 +217,12 @@ export function getVietnamDateParts(nowMs = Date.now()): {
   const hours = vn.getUTCHours();
   const minutes = vn.getUTCMinutes();
   const weekday = vn.getUTCDay();
+  /*
+   * Điểm gọi chính gồm «padStart», «String».
+   * Nhận «n: number» từ bên gọi.
+   * Điểm gọi trong mã gồm «getVietnamDateParts», «buildSelectableDates», «formatViewingDate».
+   * H05805 được tham chiếu từ getVietnamDateParts.
+   */
   const pad = (n: number) => String(n).padStart(2, '0');
   return {
     year,
@@ -190,6 +236,7 @@ export function getVietnamDateParts(nowMs = Date.now()): {
   };
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho xem phòng và lịch hẹn. */
 export interface SelectableDateOption {
   dateStr: string;
   weekdayLabel: string;
@@ -200,12 +247,24 @@ export interface SelectableDateOption {
   isTomorrow: boolean;
 }
 
+/*
+ * Điểm gọi chính gồm «getVietnamDateParts», «Date.UTC», «d.getUTCFullYear», «d.getUTCMonth», «d.getUTCDate», «d.getUTCDay».
+ * Nhận «nowMs = Date.now()», «maxDays = VIEWING_MAX_DAYS» từ bên gọi.
+ * Điểm gọi trong mã gồm «getViewingDateBounds».
+ * H05806 được tham chiếu từ RoomViewingBookingScreen, ServiceRequestSheet.
+ */
 export function buildSelectableDates(
   nowMs = Date.now(),
   maxDays = VIEWING_MAX_DAYS
 ): SelectableDateOption[] {
   const today = getVietnamDateParts(nowMs);
   const baseUtc = Date.UTC(today.year, today.month - 1, today.day);
+  /*
+   * Điểm gọi chính gồm «padStart», «String».
+   * Nhận «n: number» từ bên gọi.
+   * Điểm gọi trong mã gồm «getVietnamDateParts», «buildSelectableDates», «formatViewingDate».
+   * H05807 được tham chiếu từ buildSelectableDates.
+   */
   const pad = (n: number) => String(n).padStart(2, '0');
   const options: SelectableDateOption[] = [];
 
@@ -228,6 +287,12 @@ export function buildSelectableDates(
   return options;
 }
 
+/*
+ * Điểm gọi chính gồm «buildSelectableDates».
+ * Nhận «nowMs = Date.now()» từ bên gọi.
+ * Điểm gọi trong mã gồm «isValidDateTimeSlot».
+ * H05808 được tham chiếu từ HorizontalDatePicker, isValidDateTimeSlot.
+ */
 export function getViewingDateBounds(nowMs = Date.now()): { minDate: string; maxDate: string } {
   const dates = buildSelectableDates(nowMs, VIEWING_MAX_DAYS);
   return {
@@ -236,6 +301,13 @@ export function getViewingDateBounds(nowMs = Date.now()): { minDate: string; max
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(timeStr)», «!Number.isFinite(dayCheck.getTime()) || dayCheck.toISOString().slice(0, 10) !== dateStr», «dateStr < minDate || dateStr > maxDate».
+ * Nhận «dateStr: string», «timeStr: string», «nowMs = Date.now()» từ bên gọi.
+ * Điểm gọi chính gồm «test», «dayCheck.getTime», «slice», «dayCheck.toISOString», «getViewingDateBounds», «Date.parse».
+ * Điểm gọi trong mã gồm «validateViewingForm».
+ * H05809 được tham chiếu từ RoomViewingBookingScreen, handleSelectDate.
+ */
 export function isValidDateTimeSlot(
   dateStr: string,
   timeStr: string,
@@ -255,6 +327,13 @@ export function isValidDateTimeSlot(
   return instant >= nowMs + BOOKING_LEAD_MINUTES * 60_000;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «cleaned.startsWith('+84') && cleaned.length === 12».
+ * Nhận «raw: string» từ bên gọi.
+ * Điểm gọi chính gồm «raw.replace», «cleaned.startsWith», «cleaned.slice».
+ * Điểm gọi trong mã gồm «validateViewingForm».
+ * H05810 được tham chiếu từ validateViewingForm.
+ */
 export function normalizeVietnamPhone(raw: string): string {
   const cleaned = raw.replace(/[\s.()-]/g, '');
   if (cleaned.startsWith('+84') && cleaned.length === 12) {
@@ -263,11 +342,18 @@ export function normalizeVietnamPhone(raw: string): string {
   return cleaned;
 }
 
+/*
+ * Điểm gọi chính gồm «raw.replace», «test».
+ * Nhận «raw: string» từ bên gọi.
+ * Điểm gọi trong mã gồm «validateViewingForm».
+ * H05811 được tham chiếu từ validateViewingForm.
+ */
 export function isValidVietnamPhone(raw: string): boolean {
   const cleaned = raw.replace(/[\s.()-]/g, '');
   return /^(?:0|\+84)[35789]\d{8}$/.test(cleaned);
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho lịch xem phòng. */
 export interface ViewingFormInput {
   date: string;
   time: string;
@@ -276,6 +362,7 @@ export interface ViewingFormInput {
   note?: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho lịch xem phòng. */
 export interface ViewingFormErrors {
   date?: string;
   time?: string;
@@ -284,6 +371,12 @@ export interface ViewingFormErrors {
   note?: string;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!input.date», «!input.time», «input.date && !isValidDateTimeSlot(input.date, input.time, nowMs)».
+ * Nhận «input: ViewingFormInput», «nowMs = Date.now()» từ bên gọi.
+ * Điểm gọi chính gồm «input.contactName.trim», «trim», «isValidDateTimeSlot», «input.contactPhone.trim», «isValidVietnamPhone», «normalizeVietnamPhone».
+ * H05812 được tham chiếu từ handleContinue, handleConfirmSubmit.
+ */
 export function validateViewingForm(
   input: ViewingFormInput,
   nowMs = Date.now()
@@ -332,6 +425,11 @@ export function validateViewingForm(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «item.status !== 'PENDING'», «!Number.isFinite(scheduled)».
+ * Nhận «item: Pick<ViewingAppointment, 'status' | 'scheduledDate'>», «nowMs = Date.now()» từ bên gọi.
+ * Điểm gọi chính gồm «parseVietnamInstant».
+ */
 /**
  * Exact match to ViewingService.java:
  * Only PENDING bookings with > 15 minutes remaining before scheduledDate can be updated or cancelled.
@@ -346,6 +444,12 @@ export function canModifyPendingViewing(
   return scheduled - nowMs > REVIEW_LEAD_MINUTES * 60_000;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «item.status === 'REJECTED' || item.status === 'CANCELLED'», «item.status === 'PENDING'».
+ * Nhận «item: Pick<ViewingAppointment, 'status' | 'scheduledDate'>», «nowMs = Date.now()» từ bên gọi.
+ * Điểm gọi chính gồm «parseVietnamInstant».
+ * Điểm gọi trong mã gồm «groupAppointments», «buildAppointmentTimeline».
+ */
 /**
  * Cancelled and rejected bookings are NEVER grouped under Upcoming.
  * Approved bookings whose scheduled time has passed move to History.
@@ -362,6 +466,12 @@ export function isUpcomingAppointment(
   return Number.isFinite(scheduled) && scheduled > nowMs;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isUpcomingAppointment(item, nowMs)».
+ * Nhận «items: readonly ViewingAppointment[]», «nowMs = Date.now()» từ bên gọi.
+ * Điểm gọi chính gồm «isUpcomingAppointment», «upcoming.push», «history.push».
+ * H05815 được tham chiếu từ MyViewingAppointmentsScreen.
+ */
 export function groupAppointments(
   items: readonly ViewingAppointment[],
   nowMs = Date.now()
@@ -375,34 +485,72 @@ export function groupAppointments(
   return { upcoming, history };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!match».
+ * Nhận «dateStr: string» từ bên gọi.
+ * Điểm gọi chính gồm «exec».
+ * H05816 được tham chiếu từ RoomViewingBookingScreen, HorizontalDatePicker.
+ */
 export function formatDateStrVi(dateStr: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
   if (!match) return dateStr;
   return `${match[3]}/${match[2]}/${match[1]}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isFinite(ts)».
+ * Nhận «iso?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «parseVietnamInstant», «getVietnamDateParts».
+ * H05817 được tham chiếu từ ViewingAppointmentDetailScreen, ViewingAppointmentCard.
+ */
 export function formatViewingTime(iso?: string | null): string {
   const ts = parseVietnamInstant(iso);
   if (!Number.isFinite(ts)) return '—';
   return getVietnamDateParts(ts).timeStr;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isFinite(ts)».
+ * Nhận «iso?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «parseVietnamInstant», «getVietnamDateParts», «pad».
+ * H05818 được tham chiếu từ ViewingAppointmentDetailScreen, ViewingAppointmentCard.
+ */
 export function formatViewingDate(iso?: string | null): string {
   const ts = parseVietnamInstant(iso);
   if (!Number.isFinite(ts)) return 'Chưa cập nhật';
   const parts = getVietnamDateParts(ts);
+  /*
+   * Điểm gọi chính gồm «padStart», «String».
+   * Nhận «n: number» từ bên gọi.
+   * Điểm gọi trong mã gồm «getVietnamDateParts», «buildSelectableDates», «formatViewingDate».
+   * H05819 được tham chiếu từ formatViewingDate.
+   */
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${WEEKDAY_SHORT_VI[parts.weekday]}, ${pad(parts.day)}/${pad(parts.month)}/${parts.year}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isFinite(ts)».
+ * Nhận «iso?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «parseVietnamInstant», «getVietnamDateParts», «pad».
+ * Điểm gọi trong mã gồm «buildAppointmentTimeline».
+ * H05820 được tham chiếu từ RoomViewingBookingScreen, CancelAppointmentSheet.
+ */
 export function formatViewingDateTime(iso?: string | null): string {
   const ts = parseVietnamInstant(iso);
   if (!Number.isFinite(ts)) return 'Chưa cập nhật';
   const parts = getVietnamDateParts(ts);
+  /*
+   * Điểm gọi chính gồm «padStart», «String».
+   * Nhận «n: number» từ bên gọi.
+   * Điểm gọi trong mã gồm «getVietnamDateParts», «buildSelectableDates», «formatViewingDate».
+   * H05821 được tham chiếu từ formatViewingDateTime.
+   */
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${parts.timeStr} · ${pad(parts.day)}/${pad(parts.month)}/${parts.year}`;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho xem phòng và lịch hẹn. */
 export interface TimelineStep {
   key: string;
   title: string;
@@ -411,6 +559,11 @@ export interface TimelineStep {
   state: 'done' | 'active' | 'pending' | 'danger';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «item.createdAt», «item.status === 'PENDING'», «item.status === 'APPROVED'».
+ * Nhận «item: ViewingAppointment» từ bên gọi.
+ * Điểm gọi chính gồm «formatViewingDateTime», «steps.push», «isUpcomingAppointment».
+ */
 /**
  * Builds an honest appointment timeline using ONLY real timestamps returned by the backend.
  */
@@ -476,6 +629,15 @@ export function buildAppointmentTimeline(item: ViewingAppointment): TimelineStep
   return steps;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!token», «init.body», «response.status === 401».
+ * Nhận «path: string», «init: RequestInit = {}», «fallbackError = 'Không thể kết nối đến hệ thống lịch xem phòng.'» từ bên gọi.
+ * Điểm gọi chính gồm «tokenStore.get», «requestJson», «getApiBase».
+ * Xử lý lỗi qua «ViewingApiError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * Điểm gọi trong mã gồm «list», «pending», «detail».
+ * H05823 được tham chiếu từ viewingApi.list, viewingApi.pending.
+ */
 async function authorizedJson<T>(
   path: string,
   init: RequestInit = {},
@@ -505,6 +667,13 @@ async function authorizedJson<T>(
 }
 
 export const viewingApi = {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «params.status && params.status !== 'ALL'», «params.q?.trim()», «params.sort && params.sort !== 'newest'».
+   * Nhận «giá trị theo khai báo», «signal?: AbortSignal» từ bên gọi.
+   * Điểm gọi chính gồm «query.set», «String», «params.q.trim», «authorizedJson», «query.toString», «Boolean».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H05824 được tham chiếu từ fetchFirstPage.
+   */
   async list(
     params: {
       status?: ViewingStatus | 'ALL';
@@ -538,6 +707,13 @@ export const viewingApi = {
     };
   },
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «data && typeof data.bookingId === 'number'».
+   * Nhận «propertyId: number», «roomTypeId: number», «signal?: AbortSignal» từ bên gọi.
+   * Điểm gọi chính gồm «String», «authorizedJson», «query.toString».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H05825 được tham chiếu từ load.
+   */
   async pending(
     propertyId: number,
     roomTypeId: number,
@@ -555,6 +731,14 @@ export const viewingApi = {
     return data && typeof data.bookingId === 'number' ? data : null;
   },
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!data || typeof data.bookingId !== 'number'».
+   * Nhận «bookingId: number», «signal?: AbortSignal» từ bên gọi.
+   * Điểm gọi chính gồm «authorizedJson», «encodeURIComponent».
+   * Xử lý lỗi qua «ViewingApiError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H05826 được tham chiếu từ ViewingAppointmentDetailScreen, load.
+   */
   async detail(bookingId: number, signal?: AbortSignal): Promise<ViewingAppointment> {
     const data = await authorizedJson<ViewingAppointment>(
       `/${encodeURIComponent(bookingId)}`,
@@ -567,6 +751,14 @@ export const viewingApi = {
     return data;
   },
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!data || typeof data.bookingId !== 'number'».
+   * Nhận «payload: CreateViewingPayload», «signal?: AbortSignal» từ bên gọi.
+   * Điểm gọi chính gồm «authorizedJson».
+   * Xử lý lỗi qua «ViewingApiError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H05827 được tham chiếu từ handleConfirmSubmit.
+   */
   async create(
     payload: CreateViewingPayload,
     signal?: AbortSignal
@@ -582,6 +774,14 @@ export const viewingApi = {
     return data;
   },
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!data || typeof data.bookingId !== 'number'».
+   * Nhận «bookingId: number», «payload: CreateViewingPayload», «signal?: AbortSignal» từ bên gọi.
+   * Điểm gọi chính gồm «authorizedJson», «encodeURIComponent».
+   * Xử lý lỗi qua «ViewingApiError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H05828 được tham chiếu từ handleRescheduleSubmit, handleConfirmSubmit.
+   */
   async update(
     bookingId: number,
     payload: CreateViewingPayload,
@@ -598,6 +798,14 @@ export const viewingApi = {
     return data;
   },
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!data || typeof data.bookingId !== 'number'».
+   * Nhận «bookingId: number», «reason?: string», «signal?: AbortSignal» từ bên gọi.
+   * Điểm gọi chính gồm «authorizedJson», «encodeURIComponent», «reason.trim».
+   * Xử lý lỗi qua «ViewingApiError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H05829 được tham chiếu từ handleConfirmCancel.
+   */
   async cancel(
     bookingId: number,
     reason?: string,

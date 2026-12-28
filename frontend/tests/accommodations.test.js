@@ -1,6 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của «accommodations» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «accommodations.js», «pagination.js».
+ * accommodations.test.js · F00818 · docs/modules/M05.md.
+ */
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { accommodationApi, accommodationQuery } from '../src/services/accommodations.js';
+import { accommodationApi, accommodationQuery, getHostCallLink } from '../src/services/accommodations.js';
 import { paginationRange } from '../src/services/pagination.js';
 const originalFetch = globalThis.fetch;
 after(() => { globalThis.fetch = originalFetch; });
@@ -61,6 +67,32 @@ test('detail uses the extended database contract without fabricating missing fie
   globalThis.fetch=async()=>new Response(JSON.stringify({success:true,data:{...details,reviews:{}}}));
   await assert.rejects(accommodationApi.detail(12,34), error=>error.status===502);
 });
+test('card calls use only the selected listing’s public phone, without account or Zalo fallback', async () => {
+  const summary = {propertyId:12,roomTypeId:34,propertyName:'Nhà A',roomTypeName:'Studio',price:2000000,
+    areaSqm:25,verificationStatus:'APPROVED',availableRooms:1};
+  const data = {summary,gallery:[],amenities:[],propertyAmenities:[],selectedRules:[],similar:[],
+    reviews:{ratingCounts:[0,0,0,0,0],latest:[],totalReviews:0},ownerPhone:'0900000009'};
+  const controller = new AbortController();
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url,'/api/properties/12/room-types/34/details');
+    assert.equal(options.signal,controller.signal);
+    assert.equal(options.headers.Authorization,undefined);
+    return new Response(JSON.stringify({success:true,data}));
+  };
+  const lookup = () => getHostCallLink(12,34,controller.signal);
+  data.publicContact = {phone:'+84900000001',zaloPhone:'0900000002'};
+  assert.deepEqual(await lookup(),{phone:'+84900000001',href:'tel:+84900000001'});
+  data.publicContact = {zaloPhone:'0900000002'};
+  assert.equal(await lookup(),null);
+  data.publicContact = null;
+  assert.equal(await lookup(),null);
+  data.publicContact = {phone:'javascript:alert(1)'};
+  await assert.rejects(lookup(),error=>error.status===502);
+  data.publicContact = {phone:'0900000001'};
+  summary.roomTypeId = 35;
+  await assert.rejects(lookup(),error=>error.status===502);
+});
+
 test('pagination stays bounded for large database result sets', () => {
   const pages = paginationRange(50000,100000);
   assert.ok(pages.length <= 9);

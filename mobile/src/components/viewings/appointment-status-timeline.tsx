@@ -1,3 +1,11 @@
+/*
+ * Module Xem phòng và lịch hẹn · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý «appointment-status-timeline».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «viewing-appointments.ts».
+ * Được tham chiếu từ «[bookingId].tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «AppointmentStatusTimeline», «StepRow».
+ * appointment-status-timeline.tsx · F01114 · docs/modules/M11.md.
+ */
 import { StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { authColors as c } from '@/components/auth/tokens';
@@ -12,6 +20,11 @@ const BOOK_MINT = '#E4F2E9';
 const BOOK_INK = '#173B33';
 const BOOK_MUTED = '#71857B';
 
+/*
+ * Điểm gọi chính gồm «buildAppointmentTimeline», «steps.map».
+ * Nhận «{ item }: { item: ViewingAppointment }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function AppointmentStatusTimeline({ item }: { item: ViewingAppointment }) {
   const steps = buildAppointmentTimeline(item);
 
@@ -25,6 +38,12 @@ export function AppointmentStatusTimeline({ item }: { item: ViewingAppointment }
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «step.state === 'done'», «step.state === 'active'», «step.state === 'danger'».
+ * Nhận «{ step, isLast }: { step: TimelineStep isLast: boolean }» từ bên gọi.
+ * Điểm gọi chính gồm «Boolean».
+ * Trả về cây giao diện cho React render.
+ */
 function StepRow({ step, isLast }: { step: TimelineStep; isLast: boolean }) {
   const dotBg =
     step.state === 'done'

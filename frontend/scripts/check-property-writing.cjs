@@ -1,7 +1,17 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-property-writing.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «image», «ok», «next».
+ * check-property-writing.cjs · F00095 · docs/modules/M05.md.
+ */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.env.ONBOARDING_TEST_URL||'http://127.0.0.1:5198';
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=','base64');
+/*
+ * Xử lý «image» trong phạm vi nhà trọ.
+ * Nhận «name» · tên từ bên gọi.
+ */
 const image=name=>({name,mimeType:'image/png',buffer:png});
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});try{
  const output=path.resolve(__dirname,'../../target/property-writing-ui');fs.mkdirSync(output,{recursive:true});
@@ -10,6 +20,10 @@ const image=name=>({name,mimeType:'image/png',buffer:png});
   page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(()=>sessionStorage.setItem('hlrcs_access_token','onboarding-fixture'));
   await page.route('https://**/*',r=>r.abort());
   await page.route(base+'/api/**',r=>{
+   /*
+    * Điểm gọi chính gồm «r.fulfill».
+    * Nhận «data» từ bên gọi.
+    */
    const p=new URL(r.request().url()).pathname,ok=data=>r.fulfill({json:{success:true,data}});
    if(p==='/api/auth/me')return ok({userId:1,fullName:'Người đăng ký',phoneNumber:'0934567812',phoneVerifiedAt:'2026-11-14T10:00:00Z',email:'fixture@example.test',role:host?'ROOM_HOST':'USER'});
    if(p==='/api/property-writing/description'){
@@ -37,6 +51,7 @@ const image=name=>({name,mimeType:'image/png',buffer:png});
   await generate.click();await form.getByRole('button',{name:'Dùng mô tả này',exact:true}).waitFor();await description.fill(original+' Đã sửa.');assert.equal(await form.getByRole('button',{name:'Dùng mô tả này',exact:true}).count(),0);
   await generate.click();await form.getByRole('button',{name:'Dùng mô tả này',exact:true}).waitFor();await page.screenshot({path:path.join(output,`writing-${width}.png`),fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));await form.getByRole('button',{name:'Dùng mô tả này',exact:true}).click();assert.ok((await description.inputValue()).includes('gợi ý mô tả từ AI'));
   assert.equal(await form.locator('#propertyTypeCustom').inputValue(),'Ký túc xá tư nhân');
+  /* Điểm gọi chính gồm «click», «form.getByRole». */
   const next=()=>form.getByRole('button',{name:'Tiếp tục',exact:true}).click();await next();await form.locator('#addressDetail').fill('Số 18 ngõ 12 thôn 2');await form.locator('#commune').selectOption('Tân Xã');await next();await next();
   await form.locator('#photos').setInputFiles(image('property.png'));await next();
   for(const name of ['ownership','fireSafety'])await form.locator('#'+name).setInputFiles({name:name+'.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-test')});

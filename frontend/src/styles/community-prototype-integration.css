@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Web React.
+ * Định nghĩa kiểu hiển thị cho cộng đồng với nhóm bộ chọn như «.prototype-community».
+ * Được tham chiếu từ «CommunityCommentReportsPage.jsx», «CommunityReportsPage.jsx», «CommunityPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * community-prototype-integration.css · F00665 · docs/modules/M08.md.
+ */
 /* Preserve the original community layout; bind real data and existing interactions. */
 .prototype-community .community-pagination {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-top:24px;padding:16px 0;border-top:1px solid #e2e8f0}
 .prototype-community .community-pagination p {margin:0;font-size:14px;color:#475569}

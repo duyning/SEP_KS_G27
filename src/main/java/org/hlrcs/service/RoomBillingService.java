@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho phòng · hóa đơn và công nợ · dịch vụ.
+ * Phụ thuộc nội bộ gồm «RentalContractRequest.java», «RoomBillingRequest.java», «Property.java», «PropertyUtilityConfig.java», «RoomBill.java», «RoomBillItem.java», «RoomBillPayment.java».
+ * Được tham chiếu từ «HostPaymentSubmissionController.java», «RoomBillingController.java», «BillingTestDataService.java», «TenantBillingRedesignE2ETests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomBillingService», «billChanged», «Schedule», «ProposedRent», «UtilitySnapshot», «UtilityCharge», «ContractServiceObligation».
+ * RoomBillingService.java · F01835 · docs/modules/M02.md. Bảng liên quan gồm room_tenancies, room_bill_items, property_billing_configs, properties.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -37,11 +45,18 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+/* Cung cấp «RoomBillingService» trong phạm vi phòng · hóa đơn và công nợ · dịch vụ. */
 @Service
 @RequiredArgsConstructor
 public class RoomBillingService {
     @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.ApplicationEventPublisher renewalEvents;
     @org.springframework.beans.factory.annotation.Autowired private RealtimeOutbox realtime;
+    /*
+     * Thao tác chính đi qua «audience.add», «bill.getOwnerId», «bill.getIssuedAt», «bill.getTenantUserId», «realtime.record».
+     * Đầu vào gồm «bill» (RoomBill), «type» · loại (String).
+     * Điểm dừng trong thân hàm gồm «(realtime == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomBillingService.draft», «RoomBillingService.issue», «RoomBillingService.cancelBill».
+     */
     private void billChanged(RoomBill bill,String type){if(realtime==null)return;var audience=new java.util.HashSet<String>();audience.add("user:"+bill.getOwnerId());if(bill.getIssuedAt()!=null&&bill.getTenantUserId()!=null)audience.add("user:"+bill.getTenantUserId());realtime.record(type,bill.getId(),audience);}
 
     private static final Pattern CYCLE = Pattern.compile(
@@ -69,31 +84,39 @@ public class RoomBillingService {
     private final PaymentAuditService paymentAudit;
     private final ObjectMapper json;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Schedule». */
     public record Schedule(int cycleMonths, int dueDay, LocalDate firstDueDate, boolean fromContract) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ProposedRent». */
     public record ProposedRent(LocalDate from, LocalDate through, String amount) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý điện nước. */
     public record UtilitySnapshot(boolean includesElectricity, BigDecimal electricityStart, BigDecimal electricityEnd,
                                   BigDecimal electricityConsumption, BigDecimal electricityRate, String electricityAmount,
                                   LocalDate electricityReadOn,
                                   boolean includesWater, String waterMode, BigDecimal waterStart, BigDecimal waterEnd,
                                   BigDecimal waterConsumption, BigDecimal waterRate, Integer occupantCount,
                                   String waterAmount, LocalDate waterReadOn) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý điện nước. */
     public record UtilityCharge(LocalDate readOn, String electricityAmount, String waterAmount,
                                 BigDecimal electricityStart, BigDecimal electricityEnd, BigDecimal electricityRate,
                                 String waterMode, BigDecimal waterStart, BigDecimal waterEnd, BigDecimal waterRate,
                                 Integer occupantCount, boolean electricityFinalized, boolean waterFinalized,
                                 LocalDate electricityReadOn, LocalDate waterReadOn) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý hợp đồng · dịch vụ. */
     public record ContractServiceObligation(String code, String name, String billingMethod, int cycleMonths,
                                             LocalDate periodFrom, LocalDate periodThrough,
                                             BigDecimal quantity, BigDecimal unitPrice, String amount,
                                             String sourceKey, boolean alreadyBilled) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý hóa đơn. */
     public record BillItemView(Long id, String itemType, String label, String billingMethod, Integer cycleMonths,
                                LocalDate periodFrom, LocalDate periodThrough,
                                BigDecimal quantity, BigDecimal unitPrice, String amount,
                                String sourceType, String sourceKey) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý hóa đơn. */
     public record CoveringBillSummary(Long id, String month, String status, boolean overdue,
                                       LocalDate dueDate, LocalDate rentFrom, LocalDate rentThrough,
                                       String totalAmount, String paidAmount, String outstanding,
                                       int pendingProofCount, InvoiceType invoiceType) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý tổng quan. */
     public record DashboardStats(String issuedInMonthTotal, int issuedInMonthCount, int draftInMonthCount,
                                  String collectedInMonthTotal, int collectedInMonthCount,
                                  String debtInMonthTotal, int debtInMonthCount, int overdueInMonthCount,
@@ -102,6 +125,7 @@ public class RoomBillingService {
                                  String unbilledDueTotal, int unbilledDueRoomCount,
                                  int missingConfigRoomCount, int prepaidRoomCount,
                                  String recognizedMonthlyAccrualTotal) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Candidate». */
     public record Candidate(Integer roomId, String roomNumber, String tenantName, String floor, String tenancyKey,
                             LocalDate startDate, boolean ended, String issue, Schedule schedule, boolean scheduleLocked,
                             ProposedRent rent, LocalDate dueDate, LocalDate utilityDueDate, UtilityCharge utilities,
@@ -135,12 +159,23 @@ public class RoomBillingService {
                        String overpaidAmount, DispatchStatus dispatchStatus, Instant lastSentAt, Instant viewedAt, int sendCount, int pendingProofCount,
                        RoomBill.EmailStatus emailStatus, String emailRecipient, Instant emailSentAt, int emailSendCount,
                        String emailLastError, Instant cancelledAt, String contractTenantEmail) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý thanh toán. */
     public record Payment(Long id, LocalDate paidOn, String amount, RoomBillPayment.Method method, String note,
                           Long paymentSubmissionId, String paymentSource, Integer confirmedBy, Instant confirmedAt) {
+        /*
+         * Khởi tạo «Payment» và nhận cấu hình hoặc phụ thuộc qua tham số.
+         * Đầu vào gồm «id» · định danh (Long), «paidOn» (LocalDate), «amount» · số tiền (String), «method» (RoomBillPayment.Method), «note» (String).
+         * Thao tác chính đi qua «this», «RoomBillPayment.Source.MANUAL_HOST.name».
+         */
         public Payment(Long id, LocalDate paidOn, String amount, RoomBillPayment.Method method, String note) {
             this(id, paidOn, amount, method, note, null, RoomBillPayment.Source.MANUAL_HOST.name(), null, null);
         }
 
+        /*
+         * Thao tác chính đi qua «p.getId», «p.getPaidOn», «p.getAmount», «p.getMethod», «p.getNote».
+         * Đầu vào gồm «p» (RoomBillPayment).
+         * Trả về «Payment».
+         */
         public static Payment from(RoomBillPayment p) {
             return new Payment(
                     p.getId(),
@@ -155,6 +190,7 @@ public class RoomBillingService {
             );
         }
     }
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «SubmissionItem». */
     public record SubmissionItem(Long id, Long billId, String billCode, InvoiceType invoiceType, Integer propertyId, String propertyName,
                                  Integer roomId, String roomNumber, String tenantName, String month, LocalDate dueDate,
                                  String invoiceStatus, boolean overdue,
@@ -165,16 +201,21 @@ public class RoomBillingService {
                                  String status, String submissionStatus,
                                  String reviewNote, Integer reviewedBy, Instant reviewedAt,
                                  Long paymentTransactionId, Instant createdAt) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «SubmissionListResponse». */
     public record SubmissionListResponse(List<SubmissionItem> items, long pendingCount, long confirmedCount, long rejectedCount) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Detail». */
     public record Detail(Bill bill, List<Payment> payments,
                          List<BillingNotificationService.NotificationLogView> notificationLogs,
                          List<TenantBillingService.PaymentProofView> paymentProofs,
                          BillingNotificationService.RecipientInfo recipient,
                          PropertyBillingConfigService.PaymentQrView paymentQr) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «BulkCreateItem». */
     public record BulkCreateItem(String tenancyKey, Integer roomId, String roomNumber, String tenantName,
                                  String outcome, Long billId, String message) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «BulkCreateResult». */
     public record BulkCreateResult(int requestedCount, int createdCount, int issuedCount, int skippedCount,
                                    int failedCount, List<BulkCreateItem> items) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Rent». */
     private record Rent(LocalDate from, LocalDate through, BigDecimal amount) {}
 
     private Map<Long, List<RoomBillItemRepository.PriorPeriod>> priorPeriods(Collection<Long> ids, YearMonth month) {
@@ -215,16 +256,38 @@ public class RoomBillingService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «ledger», «month», «auth.getCurrentUser».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «value» (String).
+     * Trả về «Ledger».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «RoomBillingController.list».
+     */
     @Transactional(readOnly = true)
     public Ledger list(Integer propertyId, String value) {
         return ledger(propertyId, month(value), auth.getCurrentUser().getUserId());
     }
 
+    /*
+     * Thao tác chính đi qua «detail», «owned», «auth.getCurrentUser».
+     * Đầu vào gồm «id» · định danh (Long).
+     * Trả về «Detail».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «RoomBillingController.detail», «RoomBillingService.detail», «RoomBillingService.approveProofInternal».
+     */
     @Transactional(readOnly = true)
     public Detail detail(Long id) {
         return detail(owned(id, auth.getCurrentUser().getUserId()));
     }
 
+    /*
+     * Thao tác chính đi qua «lockOwner», «request.period», «month», «period.month», «source».
+     * Đầu vào gồm «request» · yêu cầu (RoomBillingRequest.Schedule).
+     * Trả về «Ledger».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «RoomBillingController.schedule», «RoomBillingService.setSchedule», «RoomBillingService.issue».
+     * H08688 · room_tenancies.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Ledger setSchedule(RoomBillingRequest.Schedule request) {
         var owner = lockOwner();
@@ -250,6 +313,16 @@ public class RoomBillingService {
         return ledger(period.propertyId(), month, owner);
     }
 
+    /*
+     * Thao tác chính đi qua «lockOwner», «request.period», «month», «period.month», «source».
+     * Đầu vào gồm «request» · yêu cầu (RoomBillingRequest.Draft).
+     * Trả về «Bill».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(request.invoiceType() == InvoiceType.LEGACY_COMBINED) → dừng bằng ngoại lệ», «(bill != null && bill.isCancelled()) → dừng bằng ngoại lệ», «(bill != null && bill.getIssuedAt() != null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomBillingController.draft», «RoomBillingService.bulkCreate».
+     * H08689 · room_bill_items.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Bill draft(RoomBillingRequest.Draft request) {
         var owner = lockOwner();
@@ -279,10 +352,12 @@ public class RoomBillingService {
         var rent = invoiceType == InvoiceType.RENT_AND_SERVICE ? rent(source, tenancy, plan, month, prior) : null;
 
         var bill = bills.findByTenancyIdAndBillingMonthAndKind(tenancy.getId(), month.atDay(1), effectiveKind).orElse(null);
+        /* Ràng buộc về dấu hủy của bản ghi. Nếu nhánh này chạy, ngoại lệ ngăn bước bill.setOwnerId phía dưới. */
         if (bill != null && bill.isCancelled()) {
             throw conflict("Hóa đơn kỳ này đã bị hủy trước đó.");
         }
         if (bill != null && bill.getIssuedAt() != null) throw conflict("Hóa đơn đã phát hành.");
+        /* Ràng buộc về phiên bản dữ liệu. Nếu nhánh này chạy, ngoại lệ ngăn bước bill.setOwnerId phía dưới. */
         if (!Objects.equals(bill == null ? null : bill.getRevision(), request.revision())) {
             throw conflict("Bản nháp vừa được thay đổi. Tải lại dữ liệu để kiểm tra.");
         }
@@ -408,6 +483,12 @@ public class RoomBillingService {
         return view(saved, RoomTenancyService.today());
     }
 
+    /*
+     * Thao tác chính đi qua «billItems.deleteByBillId», «bill.getId», «bill.effectiveInvoiceType», «bill.getRentAmount», «item.setBillId».
+     * Đầu vào gồm «bill» (RoomBill), «tenancy» (RoomTenancy), «plan» (Schedule), «rent» (Rent), «charges» (List<RoomBillingRequest.Charge>), «obligationByName» (Map<String, ContractServiceObligation>), «reading» (RoomUtilityReading), «takeElec» (boolean), «takeWater» (boolean), «month» · kỳ tháng (YearMonth).
+     * Điểm gọi trong mã gồm «RoomBillingService.draft».
+     * H08690 · room_bill_items.
+     */
     private void syncBillItems(RoomBill bill, RoomTenancy tenancy, Schedule plan, Rent rent,
                                List<RoomBillingRequest.Charge> charges,
                                Map<String, ContractServiceObligation> obligationByName,
@@ -502,6 +583,16 @@ public class RoomBillingService {
         }
     }
 
+    /*
+     * Trả lại hóa đơn nếu đã phát hành. Từ chối bản bị hủy, mẫu gộp cũ hoặc revision đã thay đổi. Đọc lại dữ liệu đợt thuê và chu kỳ trước khi tính khoản phải thu. Thao tác chính đi qua «lockOwner», «owned», «bill.getIssuedAt», «view», «RoomTenancyService.today».
+     * Đầu vào gồm «id» · định danh (Long), «request» · yêu cầu (RoomBillingRequest.Issue).
+     * Trả về «Bill».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(bill.getIssuedAt() != null) → trả về sớm», «(bill.isCancelled()) → dừng bằng ngoại lệ», «(bill.effectiveInvoiceType() == InvoiceType.LEGACY_COMBINED) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomBillingController.issue», «RoomBillingController.issueAndSend», «RoomBillingService.bulkCreate».
+     * H08691 · property_billing_configs.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Bill issue(Long id, RoomBillingRequest.Issue request) {
         var owner = lockOwner();
@@ -586,10 +677,19 @@ public class RoomBillingService {
         return view(bill, RoomTenancyService.today());
     }
 
+    /*
+     * Thao tác chính đi qua «lockOwner», «owned», «bill.isCancelled», «conflict», «bill.getPaidAmount».
+     * Đầu vào gồm «id» · định danh (Long), «reason» · lý do (String).
+     * Trả về «Bill».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(bill.isCancelled()) → dừng bằng ngoại lệ», «(bill.getPaidAmount() != null && bill.getPaidAmount().signum() > 0) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomBillingController.cancel».
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Bill cancelBill(Long id, String reason) {
         var owner = lockOwner();
         var bill = owned(id, owner);
+        /* Ràng buộc về dấu hủy của bản ghi. Nếu nhánh này chạy, ngoại lệ ngăn bước bill.setCancelledAt phía dưới. */
         if (bill.isCancelled()) {
             throw conflict("Hóa đơn này đã bị hủy trước đó.");
         }
@@ -605,6 +705,16 @@ public class RoomBillingService {
         return view(bill, RoomTenancyService.today());
     }
 
+    /*
+     * Thao tác chính đi qua «lockOwner», «tenancies.findById», «owner.equals», «t.getOwnerId», «BillingEmailService.isValidEmail».
+     * Đầu vào gồm «tenancyId» · đợt thuê (Long), «rawEmail» (String).
+     * Trả về «Map<String, Object>».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(!BillingEmailService.isValidEmail(rawEmail)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomBillingController.updateTenancyBillingEmail».
+     * H08693 · room_tenancies.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Map<String, Object> updateTenancyBillingEmail(Long tenancyId, String rawEmail) {
         var owner = lockOwner();
@@ -623,6 +733,16 @@ public class RoomBillingService {
         return Map.of("tenancyId", tenancy.getId(), "email", cleanEmail);
     }
 
+    /*
+     * Thao tác chính đi qua «lockOwner», «month», «request.month», «request.invoiceType», «request.includeUtilities».
+     * Đầu vào gồm «request» · yêu cầu (RoomBillingRequest.BulkCreate).
+     * Trả về «BulkCreateResult».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(request.invoiceType() == InvoiceType.LEGACY_COMBINED) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomBillingController.bulkCreate», «RoomBillingController.bulkCreateAndSend».
+     * H08694 · room_bill_items.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public BulkCreateResult bulkCreate(RoomBillingRequest.BulkCreate request) {
         var owner = lockOwner();
@@ -802,6 +922,13 @@ public class RoomBillingService {
         return new BulkCreateResult(request.tenancyKeys().size(), created, issued, skipped, failed, items);
     }
 
+    /*
+     * Thao tác chính đi qua «owned», «auth.getCurrentUser», «payments.findByBillIdOrderByPaidOnDescIdDesc», «bill.getId».
+     * Đầu vào gồm «billId» (Long).
+     * Trả về «List<Payment>».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «HostPaymentSubmissionController.listInvoicePayments».
+     */
     @Transactional(readOnly = true)
     public List<Payment> listPaymentsForBill(Long billId) {
         var bill = owned(billId, auth.getCurrentUser().getUserId());
@@ -810,11 +937,27 @@ public class RoomBillingService {
                 .toList();
     }
 
+    /*
+     * Thao tác chính đi qua «listSubmissions».
+     * Đầu vào gồm «statusFilter» (String), «propertyId» · nhà trọ (Integer).
+     * Trả về «SubmissionListResponse».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «HostPaymentSubmissionController.listSubmissions», «RoomBillingService.listSubmissions».
+     */
     @Transactional(readOnly = true)
     public SubmissionListResponse listSubmissions(String statusFilter, Integer propertyId) {
         return listSubmissions(statusFilter, propertyId, null);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «properties.findById», «p.getOwner», «parseSubmissionStatusFilter», «parseInvoiceTypeFilter».
+     * Đầu vào gồm «statusFilter» (String), «propertyId» · nhà trọ (Integer), «invoiceTypeFilter» (String).
+     * Trả về «SubmissionListResponse».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm dừng trong thân hàm gồm «(filtered.isEmpty()) → trả về sớm».
+     * Điểm gọi trong mã gồm «HostPaymentSubmissionController.listSubmissions», «RoomBillingService.listSubmissions».
+     * H08697 · properties, room_bill_payment_proofs.
+     */
     @Transactional(readOnly = true)
     public SubmissionListResponse listSubmissions(String statusFilter, Integer propertyId, String invoiceTypeFilter) {
         Integer owner = auth.getCurrentUser().getUserId();
@@ -864,6 +1007,14 @@ public class RoomBillingService {
         return new SubmissionListResponse(items, pendingCount, confirmedCount, rejectedCount);
     }
 
+    /*
+     * Thao tác chính đi qua «raw.isBlank», «raw.trim», «InvoiceType.valueOf».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «InvoiceType» với các giá trị trực tiếp như «null».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(raw == null || raw.isBlank() || ….equalsIgnoreCase(raw.trim())) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomBillingService.listSubmissions».
+     */
     private InvoiceType parseInvoiceTypeFilter(String raw) {
         if (raw == null || raw.isBlank() || "ALL".equalsIgnoreCase(raw.trim())) return null;
         try {
@@ -873,6 +1024,14 @@ public class RoomBillingService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «proofs.findById», «owned», «proof.getBillId», «properties.findById».
+     * Đầu vào gồm «submissionId» (Long).
+     * Trả về «SubmissionItem».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «HostPaymentSubmissionController.getSubmission».
+     * H08699 · room_bill_payment_proofs, properties.
+     */
     @Transactional(readOnly = true)
     public SubmissionItem getSubmissionDetail(Long submissionId) {
         Integer owner = auth.getCurrentUser().getUserId();
@@ -883,6 +1042,14 @@ public class RoomBillingService {
         return toSubmissionItem(proof, bill, Map.of(bill.getPropertyId(), propName), RoomTenancyService.today());
     }
 
+    /*
+     * Thao tác chính đi qua «lockOwner», «proofs.findById», «owned», «proof.getBillId», «approveProofInternal».
+     * Đầu vào gồm «submissionId» (Long), «review» (RoomBillingRequest.ProofReview).
+     * Trả về «Detail».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «HostPaymentSubmissionController.confirmSubmission».
+     * H08700 · room_bill_payment_proofs.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Detail confirmSubmission(Long submissionId, RoomBillingRequest.ProofReview review) {
         var owner = lockOwner();
@@ -892,6 +1059,14 @@ public class RoomBillingService {
         return approveProofInternal(owner, bill, proof, review);
     }
 
+    /*
+     * Thao tác chính đi qua «lockOwner», «proofs.findById», «owned», «proof.getBillId», «rejectProofInternal».
+     * Đầu vào gồm «submissionId» (Long), «review» (RoomBillingRequest.ProofReview).
+     * Trả về «Detail».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «HostPaymentSubmissionController.rejectSubmission».
+     * H08701 · room_bill_payment_proofs.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Detail rejectSubmission(Long submissionId, RoomBillingRequest.ProofReview review) {
         var owner = lockOwner();
@@ -901,6 +1076,14 @@ public class RoomBillingService {
         return rejectProofInternal(owner, bill, proof, review, true);
     }
 
+    /*
+     * Thao tác chính đi qua «lockOwner», «owned», «proofs.findByIdAndBillId», «bill.getId», «approveProofInternal».
+     * Đầu vào gồm «billId» (Long), «proofId» (Long), «review» (RoomBillingRequest.ProofReview).
+     * Trả về «Detail».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «RoomBillingController.approveProof», «TenantBillingRedesignE2ETests.partialPaymentUpdatesDynamicQrDuplicatePendingBlockedAndFullPaymentMarksMultiMonthPrepaid».
+     * H08702 · room_bill_payment_proofs.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Detail approveProof(Long billId, Long proofId, RoomBillingRequest.ProofReview review) {
         var owner = lockOwner();
@@ -910,6 +1093,14 @@ public class RoomBillingService {
         return approveProofInternal(owner, bill, proof, review);
     }
 
+    /*
+     * Thao tác chính đi qua «lockOwner», «owned», «proofs.findByIdAndBillId», «bill.getId», «rejectProofInternal».
+     * Đầu vào gồm «billId» (Long), «proofId» (Long), «review» (RoomBillingRequest.ProofReview).
+     * Trả về «Detail».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «RoomBillingController.rejectProof».
+     * H08703 · room_bill_payment_proofs.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Detail rejectProof(Long billId, Long proofId, RoomBillingRequest.ProofReview review) {
         var owner = lockOwner();
@@ -919,10 +1110,21 @@ public class RoomBillingService {
         return rejectProofInternal(owner, bill, proof, review, false);
     }
 
+    /*
+     * Thao tác chính đi qua «bill.isCancelled», «conflict», «proof.getStatus», «review.confirmedAmount», «proof.getAmount».
+     * Đầu vào gồm «owner» (Integer), «bill» (RoomBill), «proof» (RoomBillPaymentProof), «review» (RoomBillingRequest.ProofReview).
+     * Trả về «Detail».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(bill.isCancelled()) → dừng bằng ngoại lệ», «(proof.getStatus() != RoomBillPaymentProof.Status.PENDING) → dừng bằng ngoại lệ», «(confirmedAmount == null || confirmedAmount.signum() <= 0) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomBillingService.confirmSubmission», «RoomBillingService.approveProof».
+     * H08704 · room_bill_payment_proofs.
+     */
     private Detail approveProofInternal(Integer owner, RoomBill bill, RoomBillPaymentProof proof, RoomBillingRequest.ProofReview review) {
+        /* Ràng buộc về dấu hủy của bản ghi. Nếu nhánh này chạy, ngoại lệ ngăn bước proof.setStatus phía dưới. */
         if (bill.isCancelled()) {
             throw conflict("Hóa đơn đã hủy — không thể xác nhận thanh toán.");
         }
+        /* Ràng buộc về trạng thái hiện tại. Nếu nhánh này chạy, ngoại lệ ngăn bước proof.setStatus phía dưới. */
         if (proof.getStatus() != RoomBillPaymentProof.Status.PENDING) {
             throw conflict("Yêu cầu xác nhận thanh toán này đã được xử lý trước đó.");
         }
@@ -967,11 +1169,22 @@ public class RoomBillingService {
         return detail(owned(bill.getId(), owner));
     }
 
+    /*
+     * Thao tác chính đi qua «bill.isCancelled», «conflict», «proof.getStatus», «review.reviewNote», «reason.isBlank».
+     * Đầu vào gồm «owner» (Integer), «bill» (RoomBill), «proof» (RoomBillPaymentProof), «review» (RoomBillingRequest.ProofReview), «requireReason» (boolean).
+     * Trả về «Detail».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(bill.isCancelled()) → dừng bằng ngoại lệ», «(proof.getStatus() != RoomBillPaymentProof.Status.PENDING) → dừng bằng ngoại lệ», «(requireReason && reason.isBlank()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomBillingService.rejectSubmission», «RoomBillingService.rejectProof».
+     * H08705 · room_bill_payment_proofs.
+     */
     private Detail rejectProofInternal(Integer owner, RoomBill bill, RoomBillPaymentProof proof,
                                        RoomBillingRequest.ProofReview review, boolean requireReason) {
+        /* Ràng buộc về dấu hủy của bản ghi. Nếu nhánh này chạy, ngoại lệ ngăn bước proof.setStatus phía dưới. */
         if (bill.isCancelled()) {
             throw conflict("Hóa đơn đã hủy — không thể xử lý yêu cầu thanh toán.");
         }
+        /* Ràng buộc về trạng thái hiện tại. Nếu nhánh này chạy, ngoại lệ ngăn bước proof.setStatus phía dưới. */
         if (proof.getStatus() != RoomBillPaymentProof.Status.PENDING) {
             throw conflict("Yêu cầu xác nhận thanh toán này đã được xử lý trước đó.");
         }
@@ -994,6 +1207,13 @@ public class RoomBillingService {
         return detail(bill);
     }
 
+    /*
+     * Thao tác chính đi qua «lockOwner», «owned», «recordPaymentInternal», «detail».
+     * Đầu vào gồm «id» · định danh (Long), «request» · yêu cầu (RoomBillingRequest.Payment).
+     * Trả về «Detail».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «HostPaymentSubmissionController.recordManualPayment», «RoomBillingController.payment», «TenantBillingRedesignE2ETests.partialPaymentUpdatesDynamicQrDuplicatePendingBlockedAndFullPaymentMarksMultiMonthPrepaid».
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Detail pay(Long id, RoomBillingRequest.Payment request) {
         var owner = lockOwner();
@@ -1002,16 +1222,27 @@ public class RoomBillingService {
         return detail(bill);
     }
 
+    /*
+     * Không thu cho phiếu hủy hoặc chưa phát hành. Cùng requestKey chỉ được dùng lại khi thông tin khớp. Khoản thu mới phải dương, không vượt dư nợ và không thuộc ngày tương lai. Thao tác chính đi qua «bill.isCancelled», «conflict», «bill.getIssuedAt», «request.note», «payments.findByBillIdAndRequestKey».
+     * Đầu vào gồm «owner» (Integer), «bill» (RoomBill), «request» · yêu cầu (RoomBillingRequest.Payment), «source» (RoomBillPayment.Source), «submissionId» (Long).
+     * Trả về «RoomBillPayment» với các giá trị trực tiếp như «existing», «payment».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(bill.isCancelled()) → dừng bằng ngoại lệ», «(bill.getIssuedAt() == null) → dừng bằng ngoại lệ», «(request.amount() == null || request.amount().signum() <= 0) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomBillingService.approveProofInternal», «RoomBillingService.pay».
+     */
     private RoomBillPayment recordPaymentInternal(Integer owner, RoomBill bill, RoomBillingRequest.Payment request,
                                                   RoomBillPayment.Source source, Long submissionId) {
+        /* Ràng buộc về dấu hủy của bản ghi. Nếu nhánh này chạy, ngoại lệ ngăn bước payment.setBillId phía dưới. */
         if (bill.isCancelled()) {
             throw conflict("Hóa đơn đã hủy — không thể ghi nhận thanh toán.");
         }
+        /* Ràng buộc về thời điểm phát hành. Nếu nhánh này chạy, ngoại lệ ngăn bước payment.setBillId phía dưới. */
         if (bill.getIssuedAt() == null) {
             throw conflict("Phát hành phiếu trước khi ghi nhận thanh toán.");
         }
         var note = request.note() == null || request.note().isBlank() ? null : request.note().trim();
         var existing = payments.findByBillIdAndRequestKey(bill.getId(), request.requestKey()).orElse(null);
+        /* Một khóa yêu cầu có thể được gửi lại sau lỗi mạng. Chỉ trả bản cũ nếu dữ liệu tương thích, nếu khác thì báo xung đột. */
         if (existing != null) {
             if (existing.getAmount().compareTo(request.amount()) != 0 || !existing.getPaidOn().equals(request.paidOn()) ||
                     existing.getMethod() != request.method() || !Objects.equals(existing.getNote(), note)) {
@@ -1030,6 +1261,7 @@ public class RoomBillingService {
         if (open.signum() <= 0) {
             throw conflict("Hóa đơn này đã được thanh toán đủ.");
         }
+        /* Luồng thu trực tiếp không nhận quá dư nợ. Đây là điểm khác với luồng đối soát ngân hàng có trường tiền thừa. */
         if (request.amount().compareTo(open) > 0) {
             throw new BadRequestException("Số tiền thu vượt quá số tiền còn phải thu của phiếu (" + open.toPlainString() + " đ).");
         }
@@ -1046,6 +1278,7 @@ public class RoomBillingService {
         payment.setConfirmedAt(now);
         payment.setNote(note);
         payment.setRecordedAt(now);
+        /* Ghi khoản thu trước khi tăng số đã trả. Sự kiện tiếp theo phụ thuộc dư nợ sau lần thu này. */
         payment = payments.saveAndFlush(payment);
 
         bill.setPaidAmount(bill.getPaidAmount().add(request.amount()));
@@ -1060,6 +1293,14 @@ public class RoomBillingService {
         return payment;
     }
 
+    /*
+     * Thao tác chính đi qua «raw.isBlank», «raw.trim».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «RoomBillPaymentProof.Status» với các giá trị trực tiếp như «null».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(raw == null || raw.isBlank() || ….equalsIgnoreCase(raw.trim())) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomBillingService.listSubmissions».
+     */
     private RoomBillPaymentProof.Status parseSubmissionStatusFilter(String raw) {
         if (raw == null || raw.isBlank() || "ALL".equalsIgnoreCase(raw.trim())) return null;
         String upper = raw.trim().toUpperCase(Locale.ROOT);
@@ -1071,6 +1312,13 @@ public class RoomBillingService {
         };
     }
 
+    /*
+     * Thao tác chính đi qua «outstanding», «bill.isCancelled», «bill.getIssuedAt», «open.signum», «bill.getPaidAmount».
+     * Đầu vào gồm «p» (RoomBillPaymentProof), «bill» (RoomBill), «propMap» (Map<Integer, String>), «today» (LocalDate).
+     * Trả về «SubmissionItem» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(bill == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomBillingService.listSubmissions», «RoomBillingService.getSubmissionDetail».
+     */
     private SubmissionItem toSubmissionItem(RoomBillPaymentProof p, RoomBill bill,
                                             Map<Integer, String> propMap, LocalDate today) {
         if (bill == null) return null;
@@ -1115,6 +1363,14 @@ public class RoomBillingService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «utilities.billingPeriods», «tenancies.findAllById», «periods.stream», «Collectors.toMap», «Function.identity».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «month» · kỳ tháng (YearMonth), «owner» (Integer).
+     * Trả về «Ledger».
+     * Điểm dừng trong thân hàm gồm «(main != null && rb.getId().equals(main.getId())) → bỏ qua lượt này», «(rb.getRentFrom() == null || rb.getRentThrough() == null) → bỏ qua lượt này», «(!owner.equals(contract.getOwnerId())) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «RoomBillingService.list», «RoomBillingService.setSchedule».
+     * H08710 · room_tenancies, room_bill_items, room_bill_payment_proofs.
+     */
     private Ledger ledger(Integer propertyId, YearMonth month, Integer owner) {
         var periods = utilities.billingPeriods(propertyId, month, owner);
         var byTenancy = tenancies.findAllById(periods.stream().map(RoomUtilityService.BillingPeriod::tenancyId)
@@ -1485,6 +1741,13 @@ public class RoomBillingService {
                 rentServiceStats, utilityStats, settlements.list(owner, month, periods, byTenancy));
     }
 
+    /*
+     * Thao tác chính đi qua «b.isCancelled», «b.effectiveInvoiceType», «b.getIssuedAt», «issuedTotal.add», «b.getTotalAmount».
+     * Đầu vào gồm «utilitiesScope» (boolean), «month» · kỳ tháng (YearMonth), «storedInMonth» (List<RoomBill>), «earlierDebtBills» (List<RoomBill>), «allIssuedRentBills» (List<RoomBill>), «candidates» (List<Candidate>), «paymentsInMonth» (List<Object[]>), «today» (LocalDate).
+     * Trả về «DashboardStats».
+     * Điểm dừng trong thân hàm gồm «(b.isCancelled()) → bỏ qua lượt này», «(isUtil != utilitiesScope) → bỏ qua lượt này», «(rb.getRentFrom() == null || rb.getRentThrough() == null || rb.getRentAmount() == null) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «RoomBillingService.ledger».
+     */
     private DashboardStats computeDashboardStats(boolean utilitiesScope, YearMonth month,
                                                  List<RoomBill> storedInMonth, List<RoomBill> earlierDebtBills,
                                                  List<RoomBill> allIssuedRentBills,
@@ -1611,6 +1874,14 @@ public class RoomBillingService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «utilities.billingPeriods», «period.propertyId», «item.room», «period.roomId», «item.lease».
+     * Đầu vào gồm «period» (RoomBillingRequest.Period), «month» · kỳ tháng (YearMonth), «owner» (Integer).
+     * Trả về «RoomUtilityService.BillingPeriod» với các giá trị trực tiếp như «source».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(source.issue() != null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomBillingService.setSchedule», «RoomBillingService.draft», «RoomBillingService.issue».
+     */
     private RoomUtilityService.BillingPeriod source(RoomBillingRequest.Period period, YearMonth month, Integer owner) {
         var source = utilities.billingPeriods(period.propertyId(), month, owner).stream()
                 .filter(item -> item.room().getRoomId().equals(period.roomId()) && item.lease().key().equals(period.tenancyKey()))
@@ -1619,11 +1890,24 @@ public class RoomBillingService {
         return source;
     }
 
+    /*
+     * Thao tác chính đi qua «source.tenancyId», «tenancyService.importContract», «source.room», «source.contract», «tenancies.findById».
+     * Đầu vào gồm «source» (RoomUtilityService.BillingPeriod).
+     * Trả về «RoomTenancy».
+     * Điểm gọi trong mã gồm «RoomBillingService.setSchedule», «RoomBillingService.draft», «RoomBillingService.issue».
+     * H08713 · room_tenancies.
+     */
     private RoomTenancy materialize(RoomUtilityService.BillingPeriod source) {
         return source.tenancyId() == null ? tenancyService.importContract(source.room(), source.contract())
                 : tenancies.findById(source.tenancyId()).orElseThrow();
     }
 
+    /*
+     * Thao tác chính đi qua «source.contract», «json.readValue».
+     * Đầu vào gồm «source» (RoomUtilityService.BillingPeriod).
+     * Trả về «RentalContractRequest».
+     * Điểm gọi trong mã gồm «RoomBillingService.draft», «RoomBillingService.issue», «RoomBillingService.bulkCreate».
+     */
     private RentalContractRequest terms(RoomUtilityService.BillingPeriod source) {
         return source.contract() == null ? null : json.readValue(source.contract().getDetailsJson(), RentalContractRequest.class);
     }
@@ -1709,6 +1993,13 @@ public class RoomBillingService {
         return result;
     }
 
+    /*
+     * Thao tác chính đi qua «name.isBlank», «java.text.Normalizer.normalize», «name.trim», «norm.isBlank», «norm.length».
+     * Đầu vào gồm «name» · tên (String).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(name == null || name.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomBillingService.resolveContractServiceObligations», «RoomBillingService.serviceSourceKey».
+     */
     private static String slugServiceKey(String name) {
         if (name == null || name.isBlank()) return "SERVICE";
         String norm = java.text.Normalizer.normalize(name.trim(), java.text.Normalizer.Form.NFD)
@@ -1720,28 +2011,65 @@ public class RoomBillingService {
         return norm.isBlank() ? "SERVICE" : (norm.length() > 36 ? norm.substring(0, 36) : norm);
     }
 
+    /*
+     * Xử lý «rentSourceKey» trong phạm vi phòng · hóa đơn và công nợ · dịch vụ.
+     * Đầu vào gồm «tenancyId» · đợt thuê (Long), «from» (LocalDate), «through» (LocalDate).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «RoomBillingService.draft», «RoomBillingService.syncBillItems», «RoomBillingService.bulkCreate».
+     */
     private static String rentSourceKey(Long tenancyId, LocalDate from, LocalDate through) {
         return "RENT:" + tenancyId + ":" + from + ":" + through;
     }
 
+    /*
+     * Thao tác chính đi qua «slugServiceKey».
+     * Đầu vào gồm «tenancyId» · đợt thuê (Long), «name» · tên (String), «from» (LocalDate), «through» (LocalDate).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «RoomBillingService.draft», «RoomBillingService.syncBillItems».
+     */
     private static String serviceSourceKey(Long tenancyId, String name, LocalDate from, LocalDate through) {
         return "SVC:" + tenancyId + ":" + slugServiceKey(name) + ":" + from + ":" + through;
     }
 
+    /*
+     * Xử lý «elecSourceKey» trong phạm vi phòng · hóa đơn và công nợ · dịch vụ.
+     * Đầu vào gồm «readingId» (Long).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «RoomBillingService.draft», «RoomBillingService.syncBillItems», «RoomBillingService.bulkCreate».
+     */
     private static String elecSourceKey(Long readingId) {
         return "ELEC:" + readingId;
     }
 
+    /*
+     * Xử lý «waterSourceKey» trong phạm vi nước.
+     * Đầu vào gồm «readingId» (Long).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «RoomBillingService.draft», «RoomBillingService.syncBillItems», «RoomBillingService.bulkCreate».
+     */
     private static String waterSourceKey(Long readingId) {
         return "WATER:" + readingId;
     }
 
+    /*
+     * Thao tác chính đi qua «plan.cycleMonths».
+     * Đầu vào gồm «plan» (Schedule).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(plan == null) → trả về sớm», «(plan.cycleMonths() == 1) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomBillingService.ledger».
+     */
     private static String describeRentCycle(Schedule plan) {
         if (plan == null) return "Chưa thiết lập";
         if (plan.cycleMonths() == 1) return "Hằng tháng";
         return "Mỗi " + plan.cycleMonths() + " tháng";
     }
 
+    /*
+     * Ưu tiên lịch hợp đồng nếu đợt thuê chưa có lịch riêng hợp lệ. Kiểm tra mốc áp dụng và lịch sử thay đổi để giữ thiết lập đã được ghi nhận cho đợt thuê. Thao tác chính đi qua «tenancy.getRentCycleMonths», «tenancy.getRentCycleEffectiveFrom», «paymentAudit.rentScheduleOverrides», «tenancy.getOwnerId», «tenancy.getId».
+     * Đầu vào gồm «tenancy» (RoomTenancy), «details» (RentalContractRequest), «start» (LocalDate).
+     * Trả về «Schedule».
+     * Điểm gọi trong mã gồm «RoomBillingService.draft», «RoomBillingService.issue», «RoomBillingService.bulkCreate».
+     */
     private Schedule schedule(RoomTenancy tenancy, RentalContractRequest details, LocalDate start) {
         boolean manuallySet = tenancy != null && tenancy.getRentCycleMonths() != null && (
                 tenancy.getRentCycleEffectiveFrom() != null ||
@@ -1749,6 +2077,12 @@ public class RoomBillingService {
         return schedule(tenancy, details, start, manuallySet);
     }
 
+    /*
+     * Ưu tiên lịch hợp đồng nếu đợt thuê chưa có lịch riêng hợp lệ. Kiểm tra mốc áp dụng và lịch sử thay đổi để giữ thiết lập đã được ghi nhận cho đợt thuê. Thao tác chính đi qua «contractSchedule», «tenancy.getRentCycleMonths», «tenancy.getRentCycleEffectiveFrom», «tenancy.getRentDueDay», «tenancy.getFirstRentDueDate».
+     * Đầu vào gồm «tenancy» (RoomTenancy), «details» (RentalContractRequest), «start» (LocalDate), «manuallySet» (boolean).
+     * Trả về «Schedule» với các giá trị trực tiếp như «contractSchedule», «null».
+     * Điểm gọi trong mã gồm «RoomBillingService.draft», «RoomBillingService.issue», «RoomBillingService.bulkCreate».
+     */
     private Schedule schedule(RoomTenancy tenancy, RentalContractRequest details, LocalDate start, boolean manuallySet) {
         var contractSchedule = contractSchedule(details, start);
         if (contractSchedule != null && (tenancy == null || tenancy.getRentCycleMonths() == null ||
@@ -1767,6 +2101,14 @@ public class RoomBillingService {
         return null;
     }
 
+    /*
+     * Đọc chu kỳ và ngày thu trên hợp đồng. Hạn mặc định không sớm hơn ngày bắt đầu, trừ khi hợp đồng ghi hạn đầu cụ thể. Trả null nếu không thể dựng lịch hợp lệ.
+     * Đầu vào gồm «details» (RentalContractRequest), «start» (LocalDate).
+     * Trả về «Schedule» với các giá trị trực tiếp như «null».
+     * Thao tác chính đi qua «cycle», «details.paymentCycle», «details.paymentDay», «due», «YearMonth.from».
+     * Điểm dừng trong thân hàm gồm «(details == null || start == null) → trả về sớm», «(cycle == null || day == null || day < 1 || day > 31) → trả về sớm», «(first.getYear() < 1900 || first.getYear() > 9998) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomBillingService.schedule».
+     */
     private Schedule contractSchedule(RentalContractRequest details, LocalDate start) {
         if (details == null || start == null) return null;
         var cycle = cycle(details.paymentCycle());
@@ -1785,6 +2127,13 @@ public class RoomBillingService {
         return new Schedule(cycle, day, first, true);
     }
 
+    /*
+     * Thao tác chính đi qua «value.isBlank», «value.strip», «CYCLE.matcher», «matcher.matches», «Integer.valueOf».
+     * Đầu vào gồm «value» (String).
+     * Trả về «Integer» với các giá trị trực tiếp như «1».
+     * Điểm dừng trong thân hàm gồm «(value == null || value.isBlank()) → trả về sớm», «(Set.of(…, …, …, …).contains(text)) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomBillingService.contractSchedule».
+     */
     static Integer cycle(String value) {
         if (value == null || value.isBlank()) return 1;
         var text = value.strip().toLowerCase(Locale.ROOT);
@@ -1793,10 +2142,20 @@ public class RoomBillingService {
         return matcher.matches() ? Integer.valueOf(matcher.group(1)) : null;
     }
 
+    /*
+     * Thao tác chính đi qua «bills.existsByTenancyIdAndIssuedAtIsNotNullAndRentAmountGreaterThan».
+     * Đầu vào gồm «tenancyId» · đợt thuê (Long).
+     * Trả về «boolean».
+     */
     private boolean scheduleLocked(Long tenancyId) {
         return tenancyId != null && bills.existsByTenancyIdAndIssuedAtIsNotNullAndRentAmountGreaterThan(tenancyId, BigDecimal.ZERO);
     }
 
+    /*
+     * Thao tác chính đi qua «tenancy.setRentCycleMonths», «plan.cycleMonths», «tenancy.setRentDueDay», «plan.dueDay», «tenancy.setFirstRentDueDate».
+     * Đầu vào gồm «tenancy» (RoomTenancy), «plan» (Schedule).
+     * Điểm gọi trong mã gồm «RoomBillingController.schedule», «RoomBillingService.setSchedule», «RoomBillingService.issue».
+     */
     private void setSchedule(RoomTenancy tenancy, Schedule plan) {
         tenancy.setRentCycleMonths(plan.cycleMonths());
         tenancy.setRentDueDay(plan.dueDay());
@@ -1840,6 +2199,13 @@ public class RoomBillingService {
         return cycleWindow(period, tenancy, plan, month, prior);
     }
 
+    /*
+     * Thao tác chính đi qua «plan.dueDay», «due», «month.plusMonths», «plan.firstDueDate», «YearMonth.from».
+     * Đầu vào gồm «month» · kỳ tháng (YearMonth), «plan» (Schedule), «anchor» (LocalDate), «rentDue» (boolean).
+     * Trả về «LocalDate».
+     * Điểm dừng trong thân hàm gồm «(!rentDue || plan == null) → trả về sớm», «(offset == 0) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomBillingService.bulkCreate», «RoomBillingService.ledger».
+     */
     private LocalDate defaultDue(YearMonth month, Schedule plan, LocalDate anchor, boolean rentDue) {
         int dueDay = plan == null ? 5 : Math.max(1, Math.min(31, plan.dueDay()));
         if (!rentDue || plan == null) return due(month.plusMonths(1), dueDay);
@@ -1852,10 +2218,23 @@ public class RoomBillingService {
         return due(YearMonth.from(base).plusMonths(offset), dueDay);
     }
 
+    /*
+     * Thao tác chính đi qua «month.atDay», «month.lengthOfMonth».
+     * Đầu vào gồm «month» · kỳ tháng (YearMonth), «day» (int).
+     * Trả về «LocalDate».
+     * Điểm gọi trong mã gồm «RoomBillingService.schedule», «RoomBillingService.contractSchedule», «RoomBillingService.defaultDue».
+     */
     private LocalDate due(YearMonth month, int day) {
         return month.atDay(Math.min(day, month.lengthOfMonth()));
     }
 
+    /*
+     * Thao tác chính đi qua «properties.findById», «bill.getPropertyId», «proofs.countByBillIdAndStatus», «bill.getId», «billItems.findByBillIdOrderByIdAsc».
+     * Đầu vào gồm «bill» (RoomBill), «today» (LocalDate).
+     * Trả về «Bill».
+     * Điểm gọi trong mã gồm «RoomBillingService.draft», «RoomBillingService.issue», «RoomBillingService.cancelBill».
+     * H08735 · properties, room_bill_payment_proofs, room_bill_items.
+     */
     private Bill view(RoomBill bill, LocalDate today) {
         String propName = properties.findById(bill.getPropertyId()).map(Property::getName).orElse("Nhà trọ");
         int pendingCount = (int) proofs.countByBillIdAndStatus(bill.getId(), RoomBillPaymentProof.Status.PENDING);
@@ -1863,6 +2242,12 @@ public class RoomBillingService {
         return view(bill, today, propName, pendingCount, storedItems, notificationService.contractTenantEmail(bill));
     }
 
+    /*
+     * Thao tác chính đi qua «outstanding», «bill.isCancelled», «bill.getIssuedAt», «open.signum», «bill.getPaidAmount».
+     * Đầu vào gồm «bill» (RoomBill), «today» (LocalDate), «propertyName» (String), «pendingProofCount» (int), «storedItems» (List<RoomBillItem>), «contractTenantEmail» (String).
+     * Trả về «Bill».
+     * Điểm gọi trong mã gồm «RoomBillingService.draft», «RoomBillingService.issue», «RoomBillingService.cancelBill».
+     */
     private Bill view(RoomBill bill, LocalDate today, String propertyName, int pendingProofCount,
                       List<RoomBillItem> storedItems, String contractTenantEmail) {
         var open = outstanding(bill).max(BigDecimal.ZERO);
@@ -1890,6 +2275,13 @@ public class RoomBillingService {
                 bill.effectiveEmailSendCount(), bill.getEmailLastError(), bill.getCancelledAt(), contractTenantEmail);
     }
 
+    /*
+     * Thao tác chính đi qua «storedItems.isEmpty», «storedItems.stream», «i.getId», «i.getItemType», «i.getLabel».
+     * Đầu vào gồm «bill» (RoomBill), «storedItems» (List<RoomBillItem>), «chargeList» (List<RoomBillingRequest.Charge>), «snap» (UtilitySnapshot).
+     * Trả về «List<BillItemView>» với các giá trị trực tiếp như «list».
+     * Điểm dừng trong thân hàm gồm «(storedItems != null && !storedItems.isEmpty()) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomBillingService.view».
+     */
     private List<BillItemView> toBillItemViews(RoomBill bill, List<RoomBillItem> storedItems,
                                                List<RoomBillingRequest.Charge> chargeList,
                                                UtilitySnapshot snap) {
@@ -1931,6 +2323,13 @@ public class RoomBillingService {
         return list;
     }
 
+    /*
+     * Thao tác chính đi qua «UtilityModuleService.resolveElectricityTerms», «electricityTerms.unitPrice», «period.room».
+     * Đầu vào gồm «period» (RoomUtilityService.BillingPeriod), «terms» (RentalContractRequest), «propCfg» (org.hlrcs.entity.PropertyUtilityConfig).
+     * Trả về «BigDecimal».
+     * Điểm dừng trong thân hàm gồm «(electricityTerms != null) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomBillingService.bulkCreate», «RoomBillingService.ledger».
+     */
     private BigDecimal effectiveElectricityRate(RoomUtilityService.BillingPeriod period, RentalContractRequest terms,
                                                 org.hlrcs.entity.PropertyUtilityConfig propCfg) {
         var electricityTerms = UtilityModuleService.resolveElectricityTerms(terms, propCfg);
@@ -1938,6 +2337,13 @@ public class RoomBillingService {
         return period.room().getRoomType() != null ? period.room().getRoomType().getElectricityPrice() : null;
     }
 
+    /*
+     * Thao tác chính đi qua «terms.waterPrice», «propCfg.getWaterUnitPrice», «period.room».
+     * Đầu vào gồm «period» (RoomUtilityService.BillingPeriod), «terms» (RentalContractRequest), «propCfg» (org.hlrcs.entity.PropertyUtilityConfig).
+     * Trả về «BigDecimal».
+     * Điểm dừng trong thân hàm gồm «(terms != null && terms.waterPrice() != null) → trả về sớm», «(propCfg != null && propCfg.getWaterUnitPrice() != null) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomBillingService.bulkCreate», «RoomBillingService.ledger».
+     */
     private BigDecimal effectiveWaterRate(RoomUtilityService.BillingPeriod period, RentalContractRequest terms,
                                           org.hlrcs.entity.PropertyUtilityConfig propCfg) {
         if (terms != null && terms.waterPrice() != null) return terms.waterPrice();
@@ -1945,10 +2351,23 @@ public class RoomBillingService {
         return period.room().getRoomType() != null ? period.room().getRoomType().getWaterPrice() : null;
     }
 
+    /*
+     * Thao tác chính đi qua «rate.signum».
+     * Đầu vào gồm «rate» (BigDecimal), «finalized» (boolean), «billed» (boolean).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «RoomBillingService.bulkCreate», «RoomBillingService.ledger».
+     */
     private boolean isUtilityNotApplicable(BigDecimal rate, boolean finalized, boolean billed) {
         return !finalized && !billed && rate != null && rate.signum() == 0;
     }
 
+    /*
+     * Thao tác chính đi qua «UtilityModuleService.resolveWaterTerms», «reading.effectiveWaterStatus», «reading.getWaterMode», «waterTerms.method».
+     * Đầu vào gồm «reading» (RoomUtilityReading), «terms» (RentalContractRequest), «propCfg» (org.hlrcs.entity.PropertyUtilityConfig), «notApplicable» (boolean).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(notApplicable) → trả về sớm», «(mode == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomBillingService.ledger».
+     */
     private String resolveWaterModeLabel(RoomUtilityReading reading, RentalContractRequest terms,
                                          org.hlrcs.entity.PropertyUtilityConfig propCfg, boolean notApplicable) {
         if (notApplicable) return "Không áp dụng";
@@ -1964,6 +2383,14 @@ public class RoomBillingService {
         };
     }
 
+    /*
+     * Thao tác chính đi qua «bill.getUtilitySnapshotJson», «json.readValue», «bill.getUtilityReadingId», «bill.getElectricityReadingId», «bill.getWaterReadingId».
+     * Đầu vào gồm «bill» (RoomBill).
+     * Trả về «UtilitySnapshot» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(readingId == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomBillingService.view».
+     * H08742 · room_utility_readings.
+     */
     private UtilitySnapshot parseSnapshot(RoomBill bill) {
         if (bill.getUtilitySnapshotJson() != null && !bill.getUtilitySnapshotJson().isBlank()) {
             try {
@@ -1980,6 +2407,13 @@ public class RoomBillingService {
                 .orElse(null);
     }
 
+    /*
+     * Thao tác chính đi qua «payments.findByBillIdOrderByPaidOnDescIdDesc», «bill.getId», «notificationService.logsForBill», «proofs.findByBillIdOrderByCreatedAtDescIdDesc», «notificationService.recipientInfoForBill».
+     * Đầu vào gồm «bill» (RoomBill).
+     * Trả về «Detail».
+     * Điểm gọi trong mã gồm «RoomBillingController.detail», «RoomBillingService.detail», «RoomBillingService.approveProofInternal».
+     * H08743 · room_bill_payment_proofs.
+     */
     private Detail detail(RoomBill bill) {
         var history = payments.findByBillIdOrderByPaidOnDescIdDesc(bill.getId()).stream()
                 .map(Payment::from).toList();
@@ -1992,21 +2426,47 @@ public class RoomBillingService {
         return new Detail(view(bill, RoomTenancyService.today()), history, logList, proofList, recipient, paymentQr);
     }
 
+    /*
+     * Thao tác chính đi qua «period.lease».
+     * Đầu vào gồm «period» (RoomUtilityService.BillingPeriod).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «RoomBillingService.draft», «RoomBillingService.bulkCreate», «RoomBillingService.ledger».
+     */
     private String tenantName(RoomUtilityService.BillingPeriod period) {
         return period.lease().occupants().stream().filter(RoomTenancyService.Occupant::primaryTenant)
                 .map(RoomTenancyService.Occupant::name).findFirst().orElse("Người thuê");
     }
 
+    /*
+     * Thao tác chính đi qua «bills.findByIdAndOwnerId».
+     * Đầu vào gồm «id» · định danh (Long), «owner» (Integer).
+     * Trả về «RoomBill».
+     * Điểm gọi trong mã gồm «RoomBillingService.detail», «RoomBillingService.issue», «RoomBillingService.cancelBill».
+     */
     private RoomBill owned(Long id, Integer owner) {
         return bills.findByIdAndOwnerId(id, owner).orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiếu thu của bạn."));
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «users.findForRegistrationUpdate».
+     * Trả về «Integer» với các giá trị trực tiếp như «owner».
+     * Điểm gọi trong mã gồm «RoomBillingService.setSchedule», «RoomBillingService.draft», «RoomBillingService.issue».
+     * H08746 · users.
+     */
     private Integer lockOwner() {
         var owner = auth.getCurrentUser().getUserId();
         users.findForRegistrationUpdate(owner).orElseThrow();
         return owner;
     }
 
+    /*
+     * Thao tác chính đi qua «YearMonth.parse», «parsed.getYear».
+     * Đầu vào gồm «value» (String).
+     * Trả về «YearMonth» với các giá trị trực tiếp như «parsed».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(parsed.getYear() >= 1900 && parsed.getYear() <= 9998) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomBillingService.list», «RoomBillingService.setSchedule», «RoomBillingService.draft».
+     */
     private YearMonth month(String value) {
         try {
             var parsed = YearMonth.parse(value);
@@ -2017,11 +2477,31 @@ public class RoomBillingService {
         throw new BadRequestException("Chọn tháng quản lý hợp lệ (định dạng YYYY-MM).");
     }
 
+    /*
+     * Thao tác chính đi qua «date.getYear».
+     * Đầu vào gồm «date» · ngày (LocalDate).
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(date.getYear() < 1900 || date.getYear() > 9998) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomBillingService.setSchedule», «RoomBillingService.draft», «RoomBillingService.recordPaymentInternal».
+     */
     private void validDate(LocalDate date) {
         if (date.getYear() < 1900 || date.getYear() > 9998) throw new BadRequestException("Ngày đã nhập nằm ngoài khoảng hỗ trợ.");
     }
 
+    /*
+     * Xử lý «conflict» trong phạm vi phòng · hóa đơn và công nợ · dịch vụ.
+     * Đầu vào gồm «message» (String).
+     * Trả về «AppException».
+     * Điểm gọi trong mã gồm «RoomBillingService.draft», «RoomBillingService.issue», «RoomBillingService.cancelBill».
+     */
     private AppException conflict(String message) { return new AppException(message, HttpStatus.CONFLICT); }
+    /*
+     * Thao tác chính đi qua «bill.getTotalAmount», «bill.getPaidAmount».
+     * Đầu vào gồm «bill» (RoomBill).
+     * Trả về «BigDecimal».
+     * Điểm gọi trong mã gồm «RoomBillingService.bulkCreate», «RoomBillingService.approveProofInternal», «RoomBillingService.recordPaymentInternal».
+     * Phần còn thu là tổng phiếu trừ số đã ghi nhận, chưa trừ riêng tiền chuyển vượt mức.
+     */
     private BigDecimal outstanding(RoomBill bill) { return bill.getTotalAmount().subtract(bill.getPaidAmount()); }
     private static BigDecimal currency(BigDecimal value) { return value == null ? BigDecimal.ZERO : value.setScale(0, RoundingMode.HALF_UP); }
     private String amount(BigDecimal value) { return value.toPlainString(); }

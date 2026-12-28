@@ -1,3 +1,10 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Kiểm thử.
+ * Bao phủ các hành vi của tài liệu qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «DocumentAiServiceClient.java», «DocxContractReader.java», «UserRole.java», «UserStatus.java», «JwtTokenProvider.java», «PhoneOtpProvider.java», «TenantIdentityVlm.java».
+ * Điểm đọc đầu tiên gồm «DocumentIntelligenceApiTests», «baseUrl», «createUser», «HostFixture», «createHostFixture», «identityCardScanDecodesRotatedQrVerifiesFieldsAndEnforcesOwnerIsolation», «contractCardUsesVisionOnlyForMissingQrDataWithConsent».
+ * DocumentIntelligenceApiTests.java · F01943 · docs/modules/M03.md. Bảng liên quan gồm users, properties, room_types, rooms.
+ */
 package org.hlrcs.document;
 
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
@@ -34,6 +41,7 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
+/* Kiểm thử các trường hợp của tài liệu. */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
@@ -64,10 +72,22 @@ class DocumentIntelligenceApiTests {
 
     private final HttpClient http = HttpClient.newHttpClient();
 
+    /*
+     * Thao tác chính đi qua «env.getProperty».
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceApiTests.getString», «DocumentIntelligenceApiTests.getBytes», «DocumentIntelligenceApiTests.postJson».
+     */
     private String baseUrl() {
         return "http://localhost:" + env.getProperty("local.server.port");
     }
 
+    /*
+     * Thao tác chính đi qua «users.save», «User.builder», «UUID.randomUUID».
+     * Đầu vào gồm «role» (UserRole).
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceApiTests.createHostFixture», «DocumentIntelligenceApiTests.identityCardScanDecodesRotatedQrVerifiesFieldsAndEnforcesOwnerIsolation», «DocumentIntelligenceApiTests.contractExtractDocxTemplatePreviewGenerateVersionAndDownloadWorkEndToEnd».
+     * H10161 · users.
+     */
     private User createUser(UserRole role) {
         return users.save(User.builder()
                 .email("docai-" + UUID.randomUUID() + "@test.invalid")
@@ -78,8 +98,15 @@ class DocumentIntelligenceApiTests {
                 .build());
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý chủ trọ. */
     private record HostFixture(User owner, Room room, RentalContract contract, String token) {}
 
+    /*
+     * Thao tác chính đi qua «createUser», «properties.save», «Property.builder», «roomTypes.save», «RoomType.builder».
+     * Trả về «HostFixture».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceApiTests.identityCardScanDecodesRotatedQrVerifiesFieldsAndEnforcesOwnerIsolation», «DocumentIntelligenceApiTests.contractCardUsesVisionOnlyForMissingQrDataWithConsent», «DocumentIntelligenceApiTests.contractExtractDocxTemplatePreviewGenerateVersionAndDownloadWorkEndToEnd».
+     * H10162 · properties, room_types, rooms.
+     */
     private HostFixture createHostFixture() {
         User owner = createUser(UserRole.ROOM_HOST);
         Property p = properties.save(Property.builder()
@@ -109,6 +136,7 @@ class DocumentIntelligenceApiTests {
         return new HostFixture(owner, room, c, jwt.generateTokenFromUser(owner));
     }
 
+    /* Thao tác chính đi qua «createHostFixture», «createUser», «jwt.generateTokenFromUser», «DocumentIntelligenceUnitTests.generateQrCardPng», «postMultipart». T01160 đối chiếu qua assertThat. */
     @Test
     void identityCardScanDecodesRotatedQrVerifiesFieldsAndEnforcesOwnerIsolation() throws Exception {
         HostFixture hostA = createHostFixture();
@@ -156,6 +184,7 @@ class DocumentIntelligenceApiTests {
         assertThat(json.readTree(confirmResp.body()).path("data").path("status").asText()).isEqualTo("CONFIRMED");
     }
 
+    /* Thao tác chính đi qua «createHostFixture», «host.room», «when», «vision.available», «hybrid.isHybridEnabled». T01161 đối chiếu qua assertThat, verify. Thiết lập phụ thuộc qua when. */
     @Test
     void contractCardUsesVisionOnlyForMissingQrDataWithConsent() throws Exception {
         var host = createHostFixture();
@@ -188,6 +217,7 @@ class DocumentIntelligenceApiTests {
         verify(hybrid, never()).scanIdentityCard(any(), any(), any(), any());
     }
 
+    /* Thao tác chính đi qua «createHostFixture», «createUser», «jwt.generateTokenFromUser», «buildSampleContractDocx», «postMultipart». T01162 đối chiếu qua assertThat. */
     @Test
     void contractExtractDocxTemplatePreviewGenerateVersionAndDownloadWorkEndToEnd() throws Exception {
         HostFixture hostA = createHostFixture();
@@ -272,8 +302,15 @@ class DocumentIntelligenceApiTests {
                 .isEqualTo("DOCX_TEXT");
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «FilePart». */
     private record FilePart(String field, String filename, String contentType, byte[] bytes) {}
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «baseUrl», «http.send», «HttpResponse.BodyHandlers.ofString».
+     * Đầu vào gồm «token» (String), «path» (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceApiTests.identityCardScanDecodesRotatedQrVerifiesFieldsAndEnforcesOwnerIsolation».
+     */
     private HttpResponse<String> getString(String token, String path) throws Exception {
         HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl() + path))
                 .header("Authorization", "Bearer " + token)
@@ -281,6 +318,12 @@ class DocumentIntelligenceApiTests {
         return http.send(req, HttpResponse.BodyHandlers.ofString());
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «baseUrl», «http.send», «HttpResponse.BodyHandlers.ofByteArray».
+     * Đầu vào gồm «token» (String), «path» (String).
+     * Trả về «HttpResponse<byte[]>».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceApiTests.contractExtractDocxTemplatePreviewGenerateVersionAndDownloadWorkEndToEnd».
+     */
     private HttpResponse<byte[]> getBytes(String token, String path) throws Exception {
         HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl() + path))
                 .header("Authorization", "Bearer " + token)
@@ -288,6 +331,12 @@ class DocumentIntelligenceApiTests {
         return http.send(req, HttpResponse.BodyHandlers.ofByteArray());
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «baseUrl», «HttpRequest.BodyPublishers.ofString», «json.writeValueAsString».
+     * Đầu vào gồm «token» (String), «path» (String), «body» · nội dung gửi (Object).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceApiTests.identityCardScanDecodesRotatedQrVerifiesFieldsAndEnforcesOwnerIsolation», «DocumentIntelligenceApiTests.contractExtractDocxTemplatePreviewGenerateVersionAndDownloadWorkEndToEnd».
+     */
     private HttpResponse<String> postJson(String token, String path, Object body) throws Exception {
         HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl() + path))
                 .header("Authorization", "Bearer " + token)
@@ -297,6 +346,12 @@ class DocumentIntelligenceApiTests {
         return http.send(req, HttpResponse.BodyHandlers.ofString());
     }
 
+    /*
+     * Thao tác chính đi qua «UUID.randomUUID», «fields.entrySet», «out.write», «e.getKey», «e.getValue».
+     * Đầu vào gồm «token» (String), «path» (String), «fields» (Map<String, String>), «files» · các tệp (List<FilePart>).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceApiTests.identityCardScanDecodesRotatedQrVerifiesFieldsAndEnforcesOwnerIsolation», «DocumentIntelligenceApiTests.contractCardUsesVisionOnlyForMissingQrDataWithConsent», «DocumentIntelligenceApiTests.contractExtractDocxTemplatePreviewGenerateVersionAndDownloadWorkEndToEnd».
+     */
     private HttpResponse<String> postMultipart(String token, String path, Map<String, String> fields, List<FilePart> files) throws Exception {
         String boundary = "----TestBoundary" + UUID.randomUUID().toString().replace("-", "");
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -317,6 +372,11 @@ class DocumentIntelligenceApiTests {
         return http.send(req, HttpResponse.BodyHandlers.ofString());
     }
 
+    /*
+     * Thao tác chính đi qua «doc.createParagraph», «doc.createTable», «t.getRow», «doc.write», «out.toByteArray».
+     * Trả về «byte[]».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceApiTests.contractExtractDocxTemplatePreviewGenerateVersionAndDownloadWorkEndToEnd».
+     */
     private static byte[] buildSampleContractDocx() throws Exception {
         try (XWPFDocument doc = new XWPFDocument()) {
             doc.createParagraph().createRun().setText("HỢP ĐỒNG THUÊ PHÒNG TRỌ SỐ HĐ-2026-TEST");

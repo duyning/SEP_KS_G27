@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của bản đồ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «map-clustering.js», «search-origin.js», «search-prototype.js».
+ * map-clustering.test.js · F00860 · docs/modules/M05.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {

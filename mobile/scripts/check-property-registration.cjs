@@ -1,11 +1,53 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-property-registration.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «checkRegistration», «text», «button», «input», «step», «chooseFiles», «send».
+ * check-property-registration.cjs · F00942 · docs/modules/M05.md.
+ */
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
+/*
+ * Điểm gọi chính gồm «Buffer.from», «open», «step», «click», «button», «waitFor».
+ * Nhận «page» · trang kết quả, «open», «capture» từ bên gọi.
+ */
 async function checkRegistration(page, open, capture) {
+  /*
+   * Điểm gọi chính gồm «filter», «page.getByText».
+   * Nhận «value» từ bên gọi.
+   * Điểm gọi trong mã gồm «checkRegistration», «step».
+   * H03830 được tham chiếu từ checkRegistration, step.
+   */
   const text = value => page.getByText(value, { exact: true }).filter({ visible: true });
+  /*
+   * Điểm gọi chính gồm «page.getByRole».
+   * Nhận «name» · tên từ bên gọi.
+   * Điểm gọi trong mã gồm «checkRegistration», «chooseFiles».
+   * H03831 được tham chiếu từ checkRegistration, chooseFiles.
+   */
   const button = name => page.getByRole('button', { name, exact: true });
+  /*
+   * Điểm gọi chính gồm «page.getByLabel».
+   * Nhận «name» · tên từ bên gọi.
+   * Điểm gọi trong mã gồm «checkRegistration».
+   * H03832 được tham chiếu từ checkRegistration.
+   */
   const input = name => page.getByLabel(name, { exact: true });
+  /*
+   * Điểm gọi chính gồm «waitFor», «text».
+   * Nhận «number» từ bên gọi.
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * Điểm gọi trong mã gồm «checkRegistration».
+   * H03833 được tham chiếu từ checkRegistration.
+   */
   const step = async number => text(`Bước ${number}/6`).waitFor();
+  /*
+   * Điểm gọi chính gồm «page.waitForEvent», «click», «button».
+   * Nhận «label», «files» · các tệp từ bên gọi.
+   * Các lời gọi cập nhật gồm «setFiles».
+   * Điểm gọi trong mã gồm «checkRegistration».
+   * H03834 được tham chiếu từ checkRegistration.
+   */
   const chooseFiles = async (label, files) => {
     const chooser = page.waitForEvent('filechooser');
     await button(label).click();
@@ -119,6 +161,10 @@ if (require.main === module) (async () => {
     await page.route('**/api/**', async route => {
       const request = route.request(), path = new URL(request.url()).pathname;
       const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-allow-headers': 'authorization,content-type' };
+      /*
+       * Điểm gọi chính gồm «route.fulfill».
+       * Nhận «data», «status = 200», «message» từ bên gọi.
+       */
       const send = (data, status = 200, message) => route.fulfill({ status, headers, json: { success: status < 400, data, message } });
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
       if (path === '/api/auth/login' || path === '/api/auth/me') return send({ userId: 31, role: 'ROOM_HOST', status: 'ACTIVE', fullName: 'Chủ trọ kiểm thử', email: 'host@example.test', accessToken: 'fixture-token' });

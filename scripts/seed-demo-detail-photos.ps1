@@ -1,3 +1,5 @@
+# Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành. seed-demo-detail-photos.ps1 · F01252 · docs/modules/M04.md.
+# Thực thi tác vụ chạy local hoặc kiểm tra tích hợp cho «seed-demo-detail-photos».
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $runtimeRoot = Join-Path $projectRoot '.local'

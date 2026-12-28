@@ -1,3 +1,12 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Cung cấp thành phần giao diện xử lý «TicketDetailDrawer».
+ * Phụ thuộc nội bộ gồm «support-helpers.js».
+ * Được tham chiếu từ «HostSupportPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SupportStatusBadge», «TicketDetailDrawer», «replies», «groupedReplies», «handleKeyDown», «handleTextareaChange», «submitReply».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * TicketDetailDrawer.jsx · F00413 · docs/modules/M13.md.
+ */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -23,6 +32,11 @@ import {
   normalizeSupportStatus,
 } from './support-helpers.js';
 
+/*
+ * Điểm gọi chính gồm «normalizeSupportStatus».
+ * Nhận «{ status, label }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function SupportStatusBadge({ status, label }) {
   const meta = normalizeSupportStatus(status);
   return (
@@ -33,34 +47,55 @@ export function SupportStatusBadge({ status, label }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(ticket?.replies)», «textareaRef.current», «!ticket».
+ * Nhận «{ ticket, onClose, onSendReply, }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [ticket?.replies]», «useMemo [replies]», «useEffect [ticket?.id]».
+ * Điểm gọi chính gồm «useId», «useRef», «useState», «groupSupportRepliesByDate», «threadEndRef.current.scrollIntoView», «focus».
+ * Các lời gọi cập nhật gồm «setReplyText», «setSending», «setReplyError».
+ * Trả về cây giao diện cho React render.
+ */
 export default function TicketDetailDrawer({
   ticket,
   onClose,
   onSendReply,
 }) {
   const titleId = useId();
+  /* Giữ «drawerRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const drawerRef = useRef(null);
+  /* Giữ «textareaRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const textareaRef = useRef(null);
+  /* Giữ «threadEndRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const threadEndRef = useRef(null);
+  /* Giữ «prevReplyCountRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const prevReplyCountRef = useRef(0);
+  /* Giữ «closeRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
+  /* Trạng thái «replyText» được cập nhật qua «setReplyText» trong «TicketDetailDrawer». K02024 · Nơi đặt lại gồm handleTextareaChange, submitReply. */
   const [replyText, setReplyText] = useState('');
+  /* Trạng thái «sending» được cập nhật qua «setSending» trong «TicketDetailDrawer». K02025 · Ban đầu false. true là đang gửi, false là không có lượt gửi đang chạy. Nơi đặt lại gồm submitReply. */
   const [sending, setSending] = useState(false);
+  /* Trạng thái «replyError» được cập nhật qua «setReplyError» trong «TicketDetailDrawer». K02026 · Nơi đặt lại gồm handleTextareaChange, submitReply. */
   const [replyError, setReplyError] = useState('');
 
+  /* Tính lại «replies» khi phụ thuộc thay đổi, gồm «ticket.replies». */
+  /* Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(ticket?.replies)». */
   const replies = useMemo(
     () => (Array.isArray(ticket?.replies) ? ticket.replies : []),
     [ticket?.replies]
   );
 
+  /* Tính lại «groupedReplies» khi phụ thuộc thay đổi, gồm «replies». */
+  /* Điểm gọi chính gồm «groupSupportRepliesByDate». */
   const groupedReplies = useMemo(
     () => groupSupportRepliesByDate(replies),
     [replies]
   );
 
   // Reset composer when switching tickets
+  /* Hiệu ứng liên quan đến «setReplyText», «setSending», «setReplyError» khi phụ thuộc thay đổi, gồm «ticket.id». */
   useEffect(() => {
     setReplyText('');
     setSending(false);
@@ -83,6 +118,7 @@ export default function TicketDetailDrawer({
   }, [replies.length, ticket]);
 
   // Focus trap, Escape key, and body scroll lock
+  /* Hiệu ứng liên quan đến «event.preventDefault», «filter», «drawerRef.current.querySelectorAll» khi phụ thuộc thay đổi, gồm «ticket». Hàm trả về phụ trách dọn dẹp. K02031 · Có nhánh dọn tài nguyên qua window.removeEventListener. */
   useEffect(() => {
     if (!ticket) return undefined;
     const previousFocus = document.activeElement;
@@ -91,8 +127,14 @@ export default function TicketDetailDrawer({
 
     drawerRef.current?.querySelector('button')?.focus({ preventScroll: true });
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «event.key === 'Escape'», «event.key === 'Tab' && drawerRef.current», «event.shiftKey && document.activeElement === first».
+     * Nhận «event» · sự kiện từ bên gọi.
+     * Điểm gọi chính gồm «event.preventDefault», «closeRef.current», «filter», «drawerRef.current.querySelectorAll», «el.getClientRects», «focusable.at».
+     */
     const handleKeyDown = event => {
       if (event.key === 'Escape') {
+        /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
         event.preventDefault();
         closeRef.current?.();
       }
@@ -105,9 +147,11 @@ export default function TicketDetailDrawer({
         const first = focusable[0];
         const last = focusable.at(-1);
         if (event.shiftKey && document.activeElement === first) {
+          /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
           event.preventDefault();
           last?.focus();
         } else if (!event.shiftKey && document.activeElement === last) {
+          /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
           event.preventDefault();
           first?.focus();
         }
@@ -132,6 +176,12 @@ export default function TicketDetailDrawer({
   const attachments = Array.isArray(ticket.attachments) ? ticket.attachments : [];
   const hasStaff = Boolean(ticket.assignedStaff && String(ticket.assignedStaff).trim());
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «replyError».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Các lời gọi cập nhật gồm «setReplyText», «setReplyError».
+   * H01804 nhận thao tác từ E02217.
+   */
   const handleTextareaChange = event => {
     const el = event.target;
     setReplyText(el.value);
@@ -140,6 +190,14 @@ export default function TicketDetailDrawer({
     el.style.height = `${Math.max(44, Math.min(el.scrollHeight, 120))}px`;
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!text || sending || closed», «textareaRef.current».
+   * Điểm gọi chính gồm «replyText.trim», «onSendReply».
+   * Các lời gọi cập nhật gồm «setSending», «setReplyError», «setReplyText».
+   * Xử lý lỗi qua «err».
+   * Điểm gọi trong mã gồm «handleFormSubmit», «handleTextareaKeyDown».
+   * H01805 được tham chiếu từ handleFormSubmit, handleTextareaKeyDown.
+   */
   const submitReply = async () => {
     const text = replyText.trim();
     if (!text || sending || closed) return;
@@ -160,13 +218,26 @@ export default function TicketDetailDrawer({
     }
   };
 
+  /*
+   * Điểm gọi chính gồm «event.preventDefault», «submitReply».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * H01806 nhận thao tác từ E02216.
+   */
   const handleFormSubmit = event => {
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     event.preventDefault();
     void submitReply();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «event.key === 'Enter' && !event.shiftKey».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «event.preventDefault», «submitReply».
+   * H01807 nhận thao tác từ E02218.
+   */
   const handleTextareaKeyDown = event => {
     if (event.key === 'Enter' && !event.shiftKey) {
+      /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
       event.preventDefault();
       void submitReply();
     }
@@ -178,7 +249,7 @@ export default function TicketDetailDrawer({
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      onClick={e => {
+      /* onClick của div chuyển tới onClose. E02213. Tra nơi truyền E02963. */ onClick={e => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
@@ -202,7 +273,7 @@ export default function TicketDetailDrawer({
           <button
             type="button"
             className="hsc-drawer-close"
-            onClick={onClose}
+            /* «Đóng chi tiết yêu cầu» · điểm xử lý onClose. E02214. Tra nơi truyền E02963. */ onClick={onClose}
             aria-label="Đóng chi tiết yêu cầu"
             title="Đóng"
           >
@@ -397,7 +468,7 @@ export default function TicketDetailDrawer({
           {closed ? (
             <div className="hsc-closed-note">
               <span>Yêu cầu này đã hoàn tất xử lý và không nhận thêm phản hồi.</span>
-              <button type="button" className="hsc-btn hsc-btn-sm" onClick={onClose}>
+              <button type="button" className="hsc-btn hsc-btn-sm" /* «Đóng» · hiển thị phụ thuộc nhánh của closed. E02215. Tra nơi truyền E02963. */ onClick={onClose}>
                 Đóng
               </button>
             </div>
@@ -409,19 +480,19 @@ export default function TicketDetailDrawer({
                   <span>{replyError}</span>
                 </div>
               )}
-              <form className="hsc-composer" onSubmit={handleFormSubmit}>
+              <form className="hsc-composer" /* hiển thị phụ thuộc nhánh của closed. E02216 → H01806. */ onSubmit={handleFormSubmit}>
                 <textarea
                   ref={textareaRef}
                   rows={1}
                   className="hsc-composer-textarea"
                   placeholder="Nhập phản hồi bổ sung gửi Staff..."
                   value={replyText}
-                  onChange={handleTextareaChange}
-                  onKeyDown={handleTextareaKeyDown}
+                  /* «Nhập phản hồi bổ sung gửi Staff» · khóa khi sending · hiển thị phụ thuộc nhánh của closed · xét replyError · cập nhật qua setReplyText, setReplyError. E02217 → H01804. */ onChange={handleTextareaChange}
+                  /* «Nhập phản hồi bổ sung gửi Staff» · khóa khi sending · hiển thị phụ thuộc nhánh của closed · xét event.key === 'Enter' && !event.shiftKey. E02218 → H01807. */ onKeyDown={handleTextareaKeyDown}
                   disabled={sending}
                   aria-label="Nhập phản hồi bổ sung gửi Staff"
                 />
-                <button
+                <button /* Gửi biểu mẫu bao ngoài qua handleFormSubmit. Nút bị khóa khi sending || !replyText.trim(). Tra E02216 tại biểu mẫu. */
                   type="submit"
                   className="hsc-composer-send"
                   disabled={sending || !replyText.trim()}

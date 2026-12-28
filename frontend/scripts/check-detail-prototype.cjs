@@ -1,3 +1,8 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-detail-prototype.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * check-detail-prototype.cjs · F00047 · docs/modules/M04.md.
+ */
 const assert=require('node:assert/strict'),path=require('node:path'),os=require('node:os');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});try{

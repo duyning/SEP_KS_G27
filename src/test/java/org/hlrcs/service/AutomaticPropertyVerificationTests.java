@@ -1,3 +1,10 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của nhà trọ · xác minh qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «PropertyRegistrationRequest.java», «PropertyDocument.java», «PropertyRegistration.java», «User.java», «RegistrationStatus.java», «UserRole.java», «UserStatus.java».
+ * Điểm đọc đầu tiên gồm «AutomaticPropertyVerificationTests», «configure», «approvesVerifiedSubmissionOnceWithoutActingAsStaff», «requiresOfficialEvidenceAndLeavesUnverifiedOrMismatchedCasesPending», «discardsEvidenceWhenAnAttachmentChangesWhileSearching», «mergedOnboardingDoesNotAutomaticallyGrantTheHostRole», «assertPending».
+ * AutomaticPropertyVerificationTests.java · F01947 · docs/modules/M05.md. Bảng liên quan gồm property_registrations, properties, user_notices, property_documents.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.dto.request.PropertyRegistrationRequest;
@@ -34,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+/* Kiểm thử các trường hợp của nhà trọ · xác minh. */
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:official-property-verification;MODE=MySQL;DB_CLOSE_DELAY=-1")
 @ActiveProfiles("test")
 class AutomaticPropertyVerificationTests {
@@ -49,6 +57,7 @@ class AutomaticPropertyVerificationTests {
     @MockitoBean PropertyVerificationPrecheck precheck;
     @MockitoBean OfficialPropertyVerificationClient official;
 
+    /* Thao tác chính đi qua «when», «official.configured», «precheck.available», «precheck.check», «anyString». */
     @BeforeEach
     void configure() {
         when(official.configured()).thenReturn(true);
@@ -57,6 +66,7 @@ class AutomaticPropertyVerificationTests {
                 .thenReturn(Optional.of(new PropertyVerificationPrecheck.Identifiers("123456789012", "1234567890", "21/PCCC")));
     }
 
+    /* Thao tác chính đi qua «registration», «when», «official.verify», «any», «Optional.of». H10187 · property_registrations, properties, user_notices. T01172 đối chiếu qua assertTimeoutPreemptively, assertEquals, assertNull. Thiết lập phụ thuộc qua when. */
     @Test
     void approvesVerifiedSubmissionOnceWithoutActingAsStaff() {
         var row = registration(false);
@@ -84,6 +94,7 @@ class AutomaticPropertyVerificationTests {
         verify(official, times(1)).verify(any());
     }
 
+    /* Thao tác chính đi qua «registration», «when», «official.configured», «verifier.verify», «row.getRegistrationId». T01173 đối chiếu qua verifyNoInteractions, assertPending. Thiết lập phụ thuộc qua when. */
     @Test
     void requiresOfficialEvidenceAndLeavesUnverifiedOrMismatchedCasesPending() {
         var row = registration(false);
@@ -105,6 +116,7 @@ class AutomaticPropertyVerificationTests {
         assertPending(row);
     }
 
+    /* Thao tác chính đi qua «registration», «when», «official.verify», «any», «documents.findByRegistration_RegistrationId». H10189 · property_documents. T01174 đối chiếu qua assertPending. Thiết lập phụ thuộc qua when. */
     @Test
     void discardsEvidenceWhenAnAttachmentChangesWhileSearching() {
         var row = registration(false);
@@ -121,6 +133,7 @@ class AutomaticPropertyVerificationTests {
         assertPending(row);
     }
 
+    /* Thao tác chính đi qua «registration», «verifier.verify», «row.getRegistrationId», «assertPending», «assertEquals». H10190 · users. T01175 đối chiếu qua assertPending, assertEquals, verify. */
     @Test
     void mergedOnboardingDoesNotAutomaticallyGrantTheHostRole() {
         var row = registration(true);
@@ -132,12 +145,25 @@ class AutomaticPropertyVerificationTests {
         verify(official, never()).verify(any());
     }
 
+    /*
+     * Thao tác chính đi qua «assertEquals», «registrations.findById», «row.getRegistrationId», «assertTrue», «properties.findByRegistration_RegistrationId».
+     * Đầu vào gồm «row» (PropertyRegistration).
+     * Điểm gọi trong mã gồm «AutomaticPropertyVerificationTests.requiresOfficialEvidenceAndLeavesUnverifiedOrMismatchedCasesPending», «AutomaticPropertyVerificationTests.discardsEvidenceWhenAnAttachmentChangesWhileSearching», «AutomaticPropertyVerificationTests.mergedOnboardingDoesNotAutomaticallyGrantTheHostRole».
+     * H10191 · property_registrations, properties, user_notices.
+     */
     private void assertPending(PropertyRegistration row) {
         assertEquals(RegistrationStatus.PENDING, registrations.findById(row.getRegistrationId()).orElseThrow().getStatus());
         assertTrue(properties.findByRegistration_RegistrationId(row.getRegistrationId()).isEmpty());
         assertTrue(notices.findByRecipient_UserId(row.getUser().getUserId()).isEmpty());
     }
 
+    /*
+     * Thao tác chính đi qua «users.saveAndFlush», «User.builder», «UUID.randomUUID», «registrations.saveAndFlush», «PropertyRegistration.builder».
+     * Đầu vào gồm «onboarding» (boolean).
+     * Trả về «PropertyRegistration» với các giá trị trực tiếp như «row».
+     * Điểm gọi trong mã gồm «AutomaticPropertyVerificationTests.approvesVerifiedSubmissionOnceWithoutActingAsStaff», «AutomaticPropertyVerificationTests.requiresOfficialEvidenceAndLeavesUnverifiedOrMismatchedCasesPending», «AutomaticPropertyVerificationTests.discardsEvidenceWhenAnAttachmentChangesWhileSearching».
+     * H10192 · users, property_registrations, property_documents.
+     */
     private PropertyRegistration registration(boolean onboarding) {
         var owner = users.saveAndFlush(User.builder().email(UUID.randomUUID() + "@test.invalid")
                 .fullName("Nguyễn Văn Mẫu").passwordHash("test-fixture")
@@ -156,6 +182,12 @@ class AutomaticPropertyVerificationTests {
         return row;
     }
 
+    /*
+     * Thao tác chính đi qua «check.fingerprint», «Instant.now», «check.applicantName», «check.propertyName», «check.propertyAddress».
+     * Đầu vào gồm «check» (OfficialPropertyVerificationClient.Check), «fireValid» (boolean), «mismatch» (boolean).
+     * Trả về «OfficialPropertyVerificationClient.Evidence».
+     * Điểm gọi trong mã gồm «AutomaticPropertyVerificationTests.approvesVerifiedSubmissionOnceWithoutActingAsStaff», «AutomaticPropertyVerificationTests.requiresOfficialEvidenceAndLeavesUnverifiedOrMismatchedCasesPending», «AutomaticPropertyVerificationTests.discardsEvidenceWhenAnAttachmentChangesWhileSearching».
+     */
     private OfficialPropertyVerificationClient.Evidence evidence(OfficialPropertyVerificationClient.Check check,
                                                                 boolean fireValid, boolean mismatch) {
         return new OfficialPropertyVerificationClient.Evidence(check.fingerprint(), "evidence-fixture-001", Instant.now(), true,

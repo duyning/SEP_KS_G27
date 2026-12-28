@@ -1,3 +1,10 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Kiểm thử.
+ * Bao phủ các hành vi của «messaging» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «messaging.js».
+ * Điểm đọc đầu tiên gồm «getItem», «removeItem», «json», «blob».
+ * messaging.test.js · F00866 · docs/modules/M13.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mergeMessages,messagePayload,messagingApi} from '../src/services/messaging.js';
@@ -14,8 +21,8 @@ test('retry payload has a stable client key and only supported reference fields'
  assert.equal(messagePayload('text',null,'retry-key').clientMessageId,'retry-key');
 });
 test('messaging API uses authenticated routes and stable send payload',async()=>{
- const requests=[];globalThis.sessionStorage={getItem:()=> 'test-token',removeItem(){}};globalThis.localStorage={getItem:()=>null,removeItem(){}};
- const original=globalThis.fetch;globalThis.fetch=async(url,options)=>{requests.push({url,options});return {ok:true,json:async()=>({success:true,data:{id:1}})};};
+ const requests=[];globalThis.sessionStorage={/* Đọc hoặc tra cứu «getItem» trong phạm vi «messaging.test.js». */ getItem:()=> 'test-token',/* Gỡ hoặc kết thúc «removeItem» trong phạm vi «messaging.test.js». */ removeItem(){}};globalThis.localStorage={/* Đọc hoặc tra cứu «getItem» trong phạm vi «messaging.test.js». */ getItem:()=>null,/* Gỡ hoặc kết thúc «removeItem» trong phạm vi «messaging.test.js». */ removeItem(){}};
+ const original=globalThis.fetch;globalThis.fetch=async(url,options)=>{requests.push({url,options});return {ok:true,/* Xử lý «json» trong phạm vi «messaging.test.js». Trả về Promise khi thao tác bất đồng bộ kết thúc. */ json:async()=>({success:true,data:{id:1}})};};
  try{
   await messagingApi.open(7,{kind:'COMMUNITY_POST',referenceId:8});
   await messagingApi.send(1,messagePayload('Hello',null,'stable-key'));
@@ -32,7 +39,7 @@ test('messaging API uses authenticated routes and stable send payload',async()=>
 test('chat reads and writes never start timed automatic API retries',async()=>{
  const original=globalThis.fetch;let attempts=0;
  try{
-  globalThis.fetch=async()=>{if(++attempts===1)throw new TypeError('Failed to fetch');return {ok:true,json:async()=>({success:true,data:{items:[]}})};};
+  globalThis.fetch=async()=>{if(++attempts===1)throw new TypeError('Failed to fetch');return {ok:true,/* Xử lý «json» trong phạm vi «messaging.test.js». Trả về Promise khi thao tác bất đồng bộ kết thúc. */ json:async()=>({success:true,data:{items:[]}})};};
   await assert.rejects(messagingApi.inbox(),error=>error.status===0);assert.equal(attempts,1);
   assert.deepEqual(await messagingApi.inbox(),{items:[]});assert.equal(attempts,2,'A separate explicit read may recover');
   attempts=0;globalThis.fetch=async()=>{attempts++;throw new TypeError('Failed to fetch');};
@@ -45,8 +52,8 @@ test('chat reads and writes never start timed automatic API retries',async()=>{
 
 test('media sends preserve reply and retry IDs in multipart while private file reads use authentication',async()=>{
  const original=globalThis.fetch,requests=[];
- globalThis.sessionStorage={getItem:()=> 'private-token',removeItem(){}};globalThis.localStorage={getItem:()=>null,removeItem(){}};
- globalThis.fetch=async(url,options)=>{requests.push({url,options});return {ok:true,blob:async()=>new Blob(['private']),json:async()=>({success:true,data:{id:1}})};};
+ globalThis.sessionStorage={/* Đọc hoặc tra cứu «getItem» trong phạm vi «messaging.test.js». */ getItem:()=> 'private-token',/* Gỡ hoặc kết thúc «removeItem» trong phạm vi «messaging.test.js». */ removeItem(){}};globalThis.localStorage={/* Đọc hoặc tra cứu «getItem» trong phạm vi «messaging.test.js». */ getItem:()=>null,/* Gỡ hoặc kết thúc «removeItem» trong phạm vi «messaging.test.js». */ removeItem(){}};
+ globalThis.fetch=async(url,options)=>{requests.push({url,options});return {ok:true,/* Xử lý «blob» trong phạm vi «messaging.test.js». Trả về Promise khi thao tác bất đồng bộ kết thúc. */ blob:async()=>new Blob(['private']),/* Xử lý «json» trong phạm vi «messaging.test.js». Trả về Promise khi thao tác bất đồng bộ kết thúc. */ json:async()=>({success:true,data:{id:1}})};};
  try{
   const file=new File(['image bytes'],'ban.png',{type:'image/png'}),payload=messagePayload('',null,'same-key',27);
   await messagingApi.send(3,payload,undefined,[file]);

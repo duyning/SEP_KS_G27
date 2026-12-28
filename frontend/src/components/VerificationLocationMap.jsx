@@ -1,7 +1,20 @@
+/*
+ * Module Bản đồ và địa chỉ · Web React.
+ * Cung cấp thành phần giao diện xử lý xác minh · vị trí · bản đồ.
+ * Phụ thuộc nội bộ gồm «AccommodationMap.jsx», «verification-detail.js».
+ * Được tham chiếu từ «VerificationDetailSections.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «VerificationLocationMap».
+ * VerificationLocationMap.jsx · F00268 · docs/modules/M09.md.
+ */
 import { MapPin } from 'lucide-react';
 import { verificationLocation } from '../services/verification-detail.js';
 import { RoomLocationMap } from './AccommodationMap.jsx';
 
+/*
+ * Điểm gọi chính gồm «verificationLocation».
+ * Nhận «{ summary, submission }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export default function VerificationLocationMap({ summary, submission }) {
   const { coordinates, address } = verificationLocation(summary, submission);
 

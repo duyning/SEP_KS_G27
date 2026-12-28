@@ -1,3 +1,11 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho nhà trọ · nhóm · lời mời · email.
+ * Phụ thuộc nội bộ gồm «BillingEmailService.java».
+ * Được tham chiếu từ «PropertyGroupLifecycleService.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PropertyGroupInvitationEmail», «DeliveryOutcome», «sendInvitation».
+ * PropertyGroupInvitationEmail.java · F01810 · docs/modules/M13.md.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -7,6 +15,7 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
 
+/* Cung cấp «PropertyGroupInvitationEmail» trong phạm vi nhà trọ · nhóm · lời mời · email. */
 /**
  * Reuses the existing NestHub SMTP + BillingEmailService configuration to invite
  * unregistered tenants into their official property group chat.
@@ -18,8 +27,16 @@ public class PropertyGroupInvitationEmail {
     private final ObjectProvider<JavaMailSender> mailSender;
     private final BillingEmailService emailSettings;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «DeliveryOutcome». */
     public record DeliveryOutcome(boolean sent, String errorMessage) {}
 
+    /*
+     * Thao tác chính đi qua «mailSender.getIfAvailable», «emailSettings.effectiveFrom», «from.isBlank», «emailSettings.isRecipientAllowed», «message.setFrom».
+     * Đầu vào gồm «email» · địa chỉ thư điện tử (String), «propertyName» (String), «roomNumber» (String), «inviteUrl» (String).
+     * Trả về «DeliveryOutcome».
+     * Điểm dừng trong thân hàm gồm «(sender == null || from.isBlank()) → trả về sớm», «(!emailSettings.isRecipientAllowed(email)) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyGroupLifecycleService.ensurePendingInvitation».
+     */
     public DeliveryOutcome sendInvitation(String email, String propertyName, String roomNumber, String inviteUrl) {
         var sender = mailSender.getIfAvailable();
         var from = emailSettings.effectiveFrom();

@@ -1,3 +1,12 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Cung cấp thành phần giao diện xử lý «AnnouncementModal».
+ * Phụ thuộc nội bộ gồm «messaging.js».
+ * Được tham chiếu từ «GroupChatThread.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «AnnouncementModal», «onKey», «handleSelectFiles», «handleSubmit».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * AnnouncementModal.jsx · F00342 · docs/modules/M13.md. Các thao tác có thể đi qua A00236, A00237.
+ */
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -16,22 +25,40 @@ const CATEGORY_OPTIONS = Object.entries(ANNOUNCEMENT_CATEGORY_META).map(([value,
   label: meta.label,
 }));
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!open», «!open || !group», «submitting».
+ * Nhận «{ open, group, onClose, onPublished, }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [open, group?.id]», «useEffect [open, submitting, onClose]».
+ * Điểm gọi chính gồm «useState», «useRef», «window.addEventListener», «CATEGORY_OPTIONS.map», «files.map».
+ * Các lời gọi cập nhật gồm «setCategory», «setTitle», «setContent», «setPinOnSend», «setNotifyMembers», «setFiles».
+ * Trả về cây giao diện cho React render.
+ */
 export default function AnnouncementModal({
   open,
   group,
   onClose,
   onPublished,
 }) {
+  /* Trạng thái «category» được cập nhật qua «setCategory» trong «AnnouncementModal». */
   const [category, setCategory] = useState('GENERAL');
+  /* Trạng thái «title» · tiêu đề được cập nhật qua «setTitle» trong «AnnouncementModal». */
   const [title, setTitle] = useState('');
+  /* Trạng thái «content» được cập nhật qua «setContent» trong «AnnouncementModal». */
   const [content, setContent] = useState('');
+  /* Trạng thái «pinOnSend» được cập nhật qua «setPinOnSend» trong «AnnouncementModal». */
   const [pinOnSend, setPinOnSend] = useState(true);
+  /* Trạng thái «notifyMembers» được cập nhật qua «setNotifyMembers» trong «AnnouncementModal». */
   const [notifyMembers, setNotifyMembers] = useState(true);
+  /* Trạng thái «files» · các tệp được cập nhật qua «setFiles» trong «AnnouncementModal». K01496 · Nơi đặt lại gồm handleSelectFiles. */
   const [files, setFiles] = useState([]);
+  /* Trạng thái «submitting» được cập nhật qua «setSubmitting». K01497 · Ban đầu false. true là đang gửi biểu mẫu, false là biểu mẫu không trong lượt gửi. Nơi đặt lại gồm handleSubmit. */
   const [submitting, setSubmitting] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError» trong «AnnouncementModal». K01498 · Nơi đặt lại gồm handleSelectFiles, handleSubmit. */
   const [error, setError] = useState('');
+  /* Giữ «filePickerRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const filePickerRef = useRef(null);
 
+  /* Hiệu ứng liên quan đến «setCategory», «setTitle», «setContent» khi phụ thuộc thay đổi, gồm «open», «group.id». */
   useEffect(() => {
     if (!open) return;
     setCategory('GENERAL');
@@ -43,8 +70,14 @@ export default function AnnouncementModal({
     setError('');
   }, [open, group?.id]);
 
+  /* Hiệu ứng liên quan đến «window.addEventListener», «window.removeEventListener» khi phụ thuộc thay đổi, gồm «open», «submitting», «onClose». Hàm trả về phụ trách dọn dẹp. K01501 · Có nhánh dọn tài nguyên qua window.removeEventListener. */
   useEffect(() => {
     if (!open) return undefined;
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «e.key === 'Escape' && !submitting».
+     * Nhận «e» từ bên gọi.
+     * Điểm gọi chính gồm «onClose».
+     */
     const onKey = e => {
       if (e.key === 'Escape' && !submitting) onClose?.();
     };
@@ -54,6 +87,12 @@ export default function AnnouncementModal({
 
   if (!open || !group) return null;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!added.length», «merged.length > 6».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Các lời gọi cập nhật gồm «setError», «setFiles».
+   * H01420 nhận thao tác từ E01711.
+   */
   function handleSelectFiles(event) {
     const added = [...(event.target.files || [])];
     event.target.value = '';
@@ -67,7 +106,16 @@ export default function AnnouncementModal({
     setFiles(merged);
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «submitting», «!cleanTitle», «!cleanContent».
+   * Nhận «e» từ bên gọi.
+   * Điểm gọi chính gồm «e.preventDefault», «title.trim», «content.trim», «messagingHubApi.sendGroup», «crypto.randomUUID», «onPublished».
+   * Các lời gọi cập nhật gồm «setError», «setSubmitting».
+   * Xử lý lỗi qua «err».
+   * H01421 nhận thao tác từ E01706.
+   */
   async function handleSubmit(e) {
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     e.preventDefault();
     if (submitting) return;
     const cleanTitle = title.trim();
@@ -115,7 +163,7 @@ export default function AnnouncementModal({
     <div
       className="msg-modal-backdrop"
       role="presentation"
-      onClick={e => {
+      /* onClick của div chuyển tới onClose. E01704. Tra nơi truyền E01764. */ onClick={e => {
         if (e.target === e.currentTarget && !submitting) onClose?.();
       }}
     >
@@ -140,13 +188,13 @@ export default function AnnouncementModal({
             className="msg-icon-btn"
             aria-label="Đóng hộp thoại"
             disabled={submitting}
-            onClick={onClose}
+            /* «Đóng hộp thoại» · khóa khi submitting. E01705. Tra nơi truyền E01764. */ onClick={onClose}
           >
             <X size={18} />
           </button>
         </header>
 
-        <form className="msg-modal-body msg-form-stack" onSubmit={handleSubmit}>
+        <form className="msg-modal-body msg-form-stack" /* xét submitting · có thể gọi POST /api/messaging/groups/{}/messages · cập nhật qua setError, setSubmitting. E01706 → H01421. Tra nơi truyền E01765, E02554. Đích có thể có A00236, A00237. */ onSubmit={handleSubmit}>
           <div className="hmsg-ann-target">
             <Building2 size={15} aria-hidden="true" />
             <span>Nhà trọ nhận thông báo:</span>
@@ -163,7 +211,7 @@ export default function AnnouncementModal({
                 className="msg-select"
                 value={category}
                 disabled={submitting}
-                onChange={e => setCategory(e.target.value)}
+                /* khóa khi submitting · cập nhật qua setCategory. E01707. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setCategory(e.target.value)}
               >
                 {CATEGORY_OPTIONS.map(opt => (
                   <option key={opt.value} value={opt.value}>
@@ -185,7 +233,7 @@ export default function AnnouncementModal({
                 placeholder="Ví dụ: Lịch bảo trì hệ thống điện nước"
                 value={title}
                 disabled={submitting}
-                onChange={e => setTitle(e.target.value)}
+                /* «Ví dụ: Lịch bảo trì hệ thống điện nước» · khóa khi submitting · cập nhật qua setTitle. E01708. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setTitle(e.target.value)}
                 autoFocus
               />
             </div>
@@ -206,7 +254,7 @@ export default function AnnouncementModal({
               placeholder="Nhập chi tiết thời gian, khu vực ảnh hưởng và lưu ý dành cho người thuê..."
               value={content}
               disabled={submitting}
-              onChange={e => setContent(e.target.value)}
+              /* «Nhập chi tiết thời gian, khu vực ảnh hưởng và lưu ý dành cho người thuê...» · khóa khi submitting · cập nhật qua setContent. E01709. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setContent(e.target.value)}
             />
           </div>
 
@@ -217,7 +265,7 @@ export default function AnnouncementModal({
                 type="button"
                 className="msg-btn msg-btn-sm"
                 disabled={submitting || files.length >= 6}
-                onClick={() => filePickerRef.current?.click()}
+                /* khóa khi submitting || files.length >= 6. E01710. */ onClick={() => filePickerRef.current?.click()}
               >
                 <Paperclip size={14} aria-hidden="true" />
                 <span>Chọn tệp ({files.length}/6)</span>
@@ -229,7 +277,7 @@ export default function AnnouncementModal({
               hidden
               multiple
               accept="image/jpeg,image/png,image/webp,application/pdf"
-              onChange={handleSelectFiles}
+              /* xét !added.length · cập nhật qua setError, setFiles. E01711 → H01420. */ onChange={handleSelectFiles}
             />
             {files.length > 0 && (
               <div className="msg-photo-chips">
@@ -240,7 +288,7 @@ export default function AnnouncementModal({
                       type="button"
                       aria-label={`Bỏ tệp ${f.name}`}
                       disabled={submitting}
-                      onClick={() => setFiles(prev => prev.filter((_, i) => i !== idx))}
+                      /* khóa khi submitting · hiển thị phụ thuộc files.length > 0 · cập nhật qua setFiles. E01712. */ onClick={() => setFiles(prev => prev.filter((_, i) => i !== idx))}
                     >
                       <X size={12} />
                     </button>
@@ -256,7 +304,7 @@ export default function AnnouncementModal({
                 type="checkbox"
                 checked={pinOnSend}
                 disabled={submitting}
-                onChange={e => setPinOnSend(e.target.checked)}
+                /* khóa khi submitting · cập nhật qua setPinOnSend. E01713. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setPinOnSend(e.target.checked)}
               />
               <Pin size={14} aria-hidden="true" />
               <span>Ghim lên đầu nhóm</span>
@@ -267,7 +315,7 @@ export default function AnnouncementModal({
                 type="checkbox"
                 checked={notifyMembers}
                 disabled={submitting}
-                onChange={e => setNotifyMembers(e.target.checked)}
+                /* khóa khi submitting · cập nhật qua setNotifyMembers. E01714. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setNotifyMembers(e.target.checked)}
               />
               <Bell size={14} aria-hidden="true" />
               <span>Gửi thông báo đến thành viên</span>
@@ -282,10 +330,10 @@ export default function AnnouncementModal({
           )}
 
           <footer className="msg-modal-footer">
-            <button type="button" className="msg-btn" disabled={submitting} onClick={onClose}>
+            <button type="button" className="msg-btn" disabled={submitting} /* «Hủy» · khóa khi submitting. E01715. Tra nơi truyền E01764. */ onClick={onClose}>
               Hủy
             </button>
-            <button type="submit" className="msg-btn msg-btn-primary" disabled={submitting}>
+            <button /* Gửi biểu mẫu bao ngoài qua handleSubmit. Nút bị khóa khi submitting. Tra E01706 tại biểu mẫu. */ type="submit" className="msg-btn msg-btn-primary" disabled={submitting}>
               {submitting ? <Loader2 size={15} className="msg-spin" /> : <Megaphone size={15} />}
               <span>{submitting ? 'Đang đăng…' : 'Đăng thông báo'}</span>
             </button>

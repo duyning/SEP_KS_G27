@@ -1,3 +1,10 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của yêu thích qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «WishlistRepository.java», «JwtTokenProvider.java».
+ * Điểm đọc đầu tiên gồm «FavoriteTests», «user», «setup», «type», «request», «call», «save».
+ * FavoriteTests.java · F01910 · docs/modules/M05.md. Bảng liên quan gồm users, property_registrations, properties, rooms.
+ */
 package org.hlrcs;
 
 import org.hlrcs.entity.*;
@@ -19,6 +26,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+/* Kiểm thử các trường hợp của yêu thích. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.datasource.url=jdbc:h2:mem:hlrcs-favorites-isolated;MODE=MySQL;DB_CLOSE_DELAY=-1",
         "spring.datasource.username=sa", "spring.datasource.password=", "spring.datasource.driver-class-name=org.h2.Driver",
@@ -39,10 +47,18 @@ class FavoriteTests {
     private Property property;
     private RoomType type;
 
+    /*
+     * Thao tác chính đi qua «users.save», «User.builder», «UUID.randomUUID».
+     * Đầu vào gồm «role» (UserRole).
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «FavoriteTests.setup», «FavoriteTests.requiresActiveMemberOrHostAndValidInputs».
+     * H09586 · users.
+     */
     private User user(UserRole role) {
         return users.save(User.builder().email(UUID.randomUUID()+"@favorites.test").passwordHash("unused")
                 .fullName("Favorites test").role(role).status(UserStatus.ACTIVE).build());
     }
+    /* Thao tác chính đi qua «user», «registrations.save», «PropertyRegistration.builder», «properties.save», «Property.builder». H09587 · property_registrations, properties, rooms. */
     @BeforeEach void setup() {
         member=user(UserRole.USER);other=user(UserRole.USER);host=user(UserRole.ROOM_HOST);
         var registration=registrations.save(PropertyRegistration.builder().user(host).name("Private profile name")
@@ -52,18 +68,43 @@ class FavoriteTests {
         type=type("Studio A");
         rooms.save(Room.builder().publicVisible(true).roomType(type).property(property).roomNumber("A01").floor("1").status("VACANT").build());
     }
+    /*
+     * Thao tác chính đi qua «types.save», «RoomType.builder», «BigDecimal.valueOf».
+     * Đầu vào gồm «name» · tên (String).
+     * Trả về «RoomType».
+     * Điểm gọi trong mã gồm «FavoriteTests.setup», «FavoriteTests.persistsPerRoomTypeAndReloadsCurrentPublicSummary».
+     * H09588 · room_types.
+     */
     private RoomType type(String name) {
         return types.save(RoomType.builder().property(property).roomType(name).price(BigDecimal.valueOf(2100000)).areaSqm(25F).build());
     }
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «environment.getProperty», «builder.header», «jwt.generateTokenFromUser».
+     * Đầu vào gồm «method» (String), «path» (String), «user» (User), «body» · nội dung gửi (String).
+     * Trả về «HttpRequest».
+     * Điểm gọi trong mã gồm «FavoriteTests.call», «FavoriteTests.concurrentRepeatedSavesCreateExactlyOneRow».
+     */
     private HttpRequest request(String method, String path, User user, String body) {
         var builder=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+environment.getProperty("local.server.port")+path));
         if(user!=null)builder.header("Authorization","Bearer "+jwt.generateTokenFromUser(user));
         if(body!=null)builder.header("Content-Type","application/json");
         return builder.method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofString(body)).build();
     }
+    /*
+     * Thao tác chính đi qua «client.send», «request», «HttpResponse.BodyHandlers.ofString».
+     * Đầu vào gồm «method» (String), «path» (String), «user» (User), «body» · nội dung gửi (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «FavoriteTests.save», «FavoriteTests.persistsPerRoomTypeAndReloadsCurrentPublicSummary», «FavoriteTests.cannotReadOrRemoveAnotherMembersFavoriteAndRemovingDoesNotDeleteRooms».
+     */
     private HttpResponse<String> call(String method,String path,User user,String body) throws Exception {
         return client.send(request(method,path,user,body),HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «call», «roomType.getRoomTypeId», «assertEquals», «response.statusCode», «response.body».
+     * Đầu vào gồm «user» (User), «roomType» (RoomType).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «FavoriteTests.persistsPerRoomTypeAndReloadsCurrentPublicSummary», «FavoriteTests.cannotReadOrRemoveAnotherMembersFavoriteAndRemovingDoesNotDeleteRooms», «FavoriteTests.hiddenOrUnapprovedOrInactiveHostNeverLeaksPrivateContent».
+     */
     private JsonNode save(User user,RoomType roomType) throws Exception {
         var response=call("POST","/api/favorites",user,"{\"roomTypeId\":"+roomType.getRoomTypeId()+"}");
         assertEquals(200,response.statusCode(),response.body());
@@ -71,6 +112,7 @@ class FavoriteTests {
         return json.readTree(response.body()).path("data");
     }
 
+    /* Thao tác chính đi qua «save», «assertEquals», «first.path», «second.path», «assertFalse». H09592 · wishlists, rooms, room_types. T00871 đối chiếu qua assertEquals, assertFalse. */
     @Test void persistsPerRoomTypeAndReloadsCurrentPublicSummary() throws Exception {
         var first=save(member,type);var second=save(member,type);
         assertEquals(first.path("favoriteId"),second.path("favoriteId"));
@@ -95,6 +137,7 @@ class FavoriteTests {
         assertEquals(1,states.path("items").size());assertEquals(1,states.path("total").asInt());
     }
 
+    /* Thao tác chính đi qua «save», «assertEquals», «call», «assertTrue», «favorites.existsById». H09593 · wishlists, room_types, rooms. T00872 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void cannotReadOrRemoveAnotherMembersFavoriteAndRemovingDoesNotDeleteRooms() throws Exception {
         int id=save(member,type).path("favoriteId").asInt();
         assertEquals(404,call("GET","/api/favorites/"+id,other,null).statusCode());
@@ -107,6 +150,7 @@ class FavoriteTests {
         assertEquals(404,call("DELETE","/api/favorites/"+id,member,null).statusCode());
     }
 
+    /* Thao tác chính đi qua «save», «property.setStatus», «properties.save», «call», «json.readTree». H09594 · properties, property_registrations, users. T00873 đối chiếu qua assertFalse, assertTrue, assertEquals. */
     @Test void hiddenOrUnapprovedOrInactiveHostNeverLeaksPrivateContent() throws Exception {
         int id=save(member,type).path("favoriteId").asInt();
         property.setStatus("HIDDEN");properties.save(property);
@@ -125,6 +169,7 @@ class FavoriteTests {
         assertEquals(200,call("DELETE","/api/favorites/"+id,member,null).statusCode());
     }
 
+    /* Thao tác chính đi qua «futures.add», «client.sendAsync», «request», «type.getRoomTypeId», «HttpResponse.BodyHandlers.ofString». H09595 · wishlists. T00874 đối chiếu qua assertEquals. */
     @Test void concurrentRepeatedSavesCreateExactlyOneRow() throws Exception {
         var futures=new ArrayList<CompletableFuture<HttpResponse<String>>>();
         for(int i=0;i<12;i++) futures.add(client.sendAsync(request("POST","/api/favorites",member,"{\"roomTypeId\":"+type.getRoomTypeId()+"}"),HttpResponse.BodyHandlers.ofString()));
@@ -133,6 +178,7 @@ class FavoriteTests {
         assertEquals(1,ids.size());assertEquals(1,favorites.countByUser_UserId(member.getUserId()));
     }
 
+    /* Thao tác chính đi qua «save», «assertThrows», «favorites.saveAndFlush», «Wishlist.builder», «assertEquals». H09596 · wishlists. T00875 đối chiếu qua assertThrows, assertEquals. */
     @Test void databaseRejectsDuplicatesEvenWhenBypassingTheService() throws Exception {
         save(member,type);
         assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () ->
@@ -140,6 +186,7 @@ class FavoriteTests {
         assertEquals(1,favorites.countByUser_UserId(member.getUserId()));
     }
 
+    /* Thao tác chính đi qua «assertEquals», «call», «method.equals», «user», «member.setStatus». H09597 · users. T00876 đối chiếu qua assertEquals. */
     @Test void requiresActiveMemberOrHostAndValidInputs() throws Exception {
         for(String method:List.of("GET","POST","DELETE"))assertEquals(401,call(method,method.equals("DELETE")?"/api/favorites/1":"/api/favorites",null,method.equals("POST")?"{\"roomTypeId\":1}":null).statusCode());
         assertEquals(403,call("GET","/api/favorites",user(UserRole.STAFF),null).statusCode());

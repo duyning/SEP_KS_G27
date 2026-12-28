@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho «public-navbar» với nhóm bộ chọn như «.site-header», «.site-brand-icon», «.site-brand-text», «.site-profile-link».
+ * Được tham chiếu từ «PublicNavbar.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * public-navbar.css · F00753 · docs/modules/M04.md.
+ */
 .site-header {
   --site-border: #dce5ed;
   --site-ink: #0f172a;

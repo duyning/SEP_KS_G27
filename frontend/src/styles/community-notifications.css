@@ -1,3 +1,9 @@
+/*
+ * Module Thông báo và realtime · Web React.
+ * Định nghĩa kiểu hiển thị cho cộng đồng · thông báo với nhóm bộ chọn như «.cn-bell», «.public-account», «.community-inbox», «.notice-center».
+ * Được tham chiếu từ «CommunityNotificationInbox.jsx», «NotificationBell.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * community-notifications.css · F00661 · docs/modules/M10.md.
+ */
 .cn-bell { position: relative; flex: none; }
 .public-account:has(> .cn-bell) { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .cn-bell .cn-bell-trigger { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #dce5ed; border-radius: 50%; background: white; color: #334155; cursor: pointer; }

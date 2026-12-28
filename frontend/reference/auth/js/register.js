@@ -1,3 +1,9 @@
+/*
+ * Module Tài khoản và phân quyền · Mẫu tham chiếu Web.
+ * Cung cấp các định danh và thao tác dùng cho «register».
+ * Điểm đọc đầu tiên gồm «setRegError», «showRegAlert», «validateRegIdentifier».
+ * register.js · F00033 · docs/modules/M06.md.
+ */
 // Quản lý đăng ký tài khoản HL_RCS
 const registerForm = document.querySelector("#registerForm");
 const fullNameInput = document.querySelector("#fullName");
@@ -31,6 +37,11 @@ const regIcons = {
 };
 
 // Hiển thị / xóa lỗi cho từng trường đăng ký
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «errorEl», «inputEl», «text».
+ * Nhận «field», «text = ""» từ bên gọi.
+ * Điểm gọi chính gồm «document.querySelector», «inputEl.classList.add», «inputEl.classList.remove».
+ */
 const setRegError = (field, text = "") => {
   const errorEl = document.querySelector(`[data-error-for="${field}"]`);
   const inputEl = document.querySelector(`#${field}`);
@@ -49,6 +60,10 @@ const setRegError = (field, text = "") => {
 };
 
 // Hiển thị Banner phản hồi đăng ký
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!registerMessageBox», «!text», «registerMessageText».
+ * Nhận «text», «type = "info"» từ bên gọi.
+ */
 const showRegAlert = (text, type = "info") => {
   if (!registerMessageBox) return;
   if (!text) {
@@ -69,6 +84,10 @@ if (registerCloseAlertBtn && registerMessageBox) {
 }
 
 // Kiểm tra định dạng Email hoặc Số điện thoại
+/*
+ * Điểm gọi chính gồm «value.trim», «test».
+ * Nhận «value» từ bên gọi.
+ */
 const validateRegIdentifier = (value) => {
   const normalized = value.trim();
   const looksLikePhone = /^(0|\+84)[0-9]{9,10}$/.test(normalized);

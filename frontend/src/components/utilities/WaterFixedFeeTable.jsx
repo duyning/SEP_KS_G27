@@ -1,3 +1,12 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Web React.
+ * Cung cấp thành phần giao diện xử lý nước · phí.
+ * Phụ thuộc nội bộ gồm «UtilityStatusBadge.jsx», «host-management.js», «room-types.js», «rooms.js», «utilities-v2.js».
+ * Được tham chiếu từ «WaterManagementPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «WaterFixedFeeTable».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * WaterFixedFeeTable.jsx · F00435 · docs/modules/M01.md.
+ */
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ExternalLink } from 'lucide-react';
 import UtilityStatusBadge from './UtilityStatusBadge.jsx';
@@ -6,6 +15,12 @@ import { formatFloorHeading } from '../../services/host-management.js';
 import { money } from '../../services/room-types.js';
 import { leaseDateLabel } from '../../services/rooms.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «checked», «isFinal», «isFuture».
+ * Nhận «{ propertyId, rows = [], selectedKeys, editable = true, onToggleRow, onToggleAll, footer = null, }» từ bên gọi.
+ * Điểm gọi chính gồm «map», «rows.filter», «selectableKeys.every», «selectedKeys.has», «selectableKeys.some», «rows.map».
+ * Trả về cây giao diện cho React render.
+ */
 export default function WaterFixedFeeTable({
   propertyId,
   rows = [],
@@ -35,7 +50,7 @@ export default function WaterFixedFeeTable({
                   checked={allSelected}
                   ref={el => { if (el) el.indeterminate = someSelected; }}
                   disabled={!editable || selectableKeys.length === 0}
-                  onChange={() => onToggleAll?.(selectableKeys, !allSelected)}
+                  /* «Chọn tất cả phòng» · khóa khi !editable || selectableKeys.length === 0. E02302. */ onChange={() => onToggleAll?.(selectableKeys, !allSelected)}
                 />
               </th>
               <th>Phòng</th>
@@ -65,7 +80,7 @@ export default function WaterFixedFeeTable({
                       aria-label={`Chọn phòng ${row.roomNumber}`}
                       checked={checked}
                       disabled={!canSelect}
-                      onChange={() => onToggleRow?.(key)}
+                      /* khóa khi !canSelect. E02303. */ onChange={() => onToggleRow?.(key)}
                     />
                   </td>
                   <td>
@@ -90,7 +105,7 @@ export default function WaterFixedFeeTable({
                     {isIssue ? (
                       <div className="ut-issue-inline">
                         <small><AlertTriangle size={12} /> {row.issue}</small>
-                        <Link className="ut-micro-link" to={`/host/rooms?propertyId=${propertyId}&detailRoomId=${row.roomId}`}>
+                        <Link className="ut-micro-link" /* «Bổ sung hồ sơ» · Đích theo to · hiển thị phụ thuộc nhánh của isIssue. E02304. */ to={`/host/rooms?propertyId=${propertyId}&detailRoomId=${row.roomId}`}>
                           Bổ sung hồ sơ <ExternalLink size={11} />
                         </Link>
                       </div>
@@ -126,7 +141,7 @@ export default function WaterFixedFeeTable({
                     className="ut-checkbox"
                     checked={selectedKeys.has(key)}
                     disabled={!canSelect}
-                    onChange={() => onToggleRow?.(key)}
+                    /* khóa khi !canSelect. E02305. */ onChange={() => onToggleRow?.(key)}
                   />
                   <div>
                     <strong>P.{row.roomNumber}</strong>

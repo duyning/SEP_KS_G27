@@ -1,3 +1,11 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho cộng đồng · dịch vụ.
+ * Phụ thuộc nội bộ gồm «Post.java», «PostMedia.java», «Service.java», «MediaType.java», «PostStatus.java», «UserRole.java», «FieldValidationException.java».
+ * Được tham chiếu từ «CommunityController.java», «CommunityService.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «CommunityImageService», «metadata», «replace», «ImageContent», «image», «content», «validate».
+ * CommunityImageService.java · F01742 · docs/modules/M08.md. Bảng liên quan gồm post_media, posts.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -25,6 +33,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
+/* Cung cấp «CommunityImageService» trong phạm vi cộng đồng · dịch vụ. */
 @Service
 @RequiredArgsConstructor
 public class CommunityImageService {
@@ -35,11 +44,26 @@ public class CommunityImageService {
     private final PostRepository posts;
     private final AuthService auth;
 
+    /*
+     * Thao tác chính đi qua «media.findByPost_PostIdAndMediaTypeAndFileContentIsNotNullOrderByMediaIdAsc», «row.getMediaId», «row.getFileName».
+     * Đầu vào gồm «postId» (Integer).
+     * Trả về «List<Image>».
+     * Điểm gọi trong mã gồm «CommunityImageService.replace», «CommunityService.hasRevisionChanges», «CommunityService.response».
+     * H07785 · post_media.
+     */
     public List<Image> metadata(Integer postId) {
         return media.findByPost_PostIdAndMediaTypeAndFileContentIsNotNullOrderByMediaIdAsc(postId, MediaType.IMAGE)
                 .stream().map(row -> new Image(row.getMediaId(), row.getFileName())).toList();
     }
 
+    /*
+     * Thao tác chính đi qua «metadata», «post.getPostId», «existing.stream», «keep.size», «keep.stream».
+     * Đầu vào gồm «post» (Post), «retainedIds» (List<Integer>), «uploads» (List<MultipartFile>).
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(keep.size() + files.size() > MAX_IMAGES) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityService.submit», «CommunityService.resubmit».
+     * H07786 · post_media.
+     */
     @Transactional
     public void replace(Post post, List<Integer> retainedIds, List<MultipartFile> uploads) {
         var existing = metadata(post.getPostId());
@@ -57,13 +81,30 @@ public class CommunityImageService {
         media.flush();
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ImageContent». */
     public record ImageContent(byte[] bytes, String contentType, String fileName) {}
 
+    /*
+     * Thao tác chính đi qua «content».
+     * Đầu vào gồm «postId» (Integer), «imageId» (Integer).
+     * Trả về «ImageContent».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «CommunityController.image».
+     */
     @Transactional(readOnly = true)
     public ImageContent image(Integer postId, Integer imageId) {
         return content(postId, imageId, MediaType.IMAGE);
     }
 
+    /*
+     * Thao tác chính đi qua «posts.findById», «post.getStatus», «SecurityContextHolder.getContext», «authentication.isAuthenticated», «missing».
+     * Đầu vào gồm «postId» (Integer), «mediaId» (Integer), «type» · loại (MediaType).
+     * Trả về «ImageContent».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm dừng trong thân hàm gồm «(authentication == null || !authentication.isAuthenticated() || authentication instanceof AnonymousAuthenticationToken) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityController.video», «CommunityImageService.image».
+     * H07788 · posts, post_media.
+     */
     @Transactional(readOnly = true)
     public ImageContent content(Integer postId, Integer mediaId, MediaType type) {
         var post = posts.findById(postId).orElseThrow(this::missing);
@@ -78,6 +119,14 @@ public class CommunityImageService {
         return new ImageContent(image.getFileContent(), image.getContentType(), image.getFileName());
     }
 
+    /*
+     * Thao tác chính đi qua «file.getOriginalFilename», «name.substring», «name.length», «file.isEmpty», «file.getSize».
+     * Đầu vào gồm «file» · tệp (MultipartFile), «field» (String).
+     * Trả về «ImageContent».
+     * Có nhánh phát sinh «FieldValidationException».
+     * Điểm dừng trong thân hàm gồm «(file.isEmpty()) → dừng bằng ngoại lệ», «(file.getSize() > MAX_BYTES) → dừng bằng ngoại lệ», «(!jpeg && !png) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityImageService.replace».
+     */
     static ImageContent validate(MultipartFile file, String field) {
         String name = Objects.toString(file.getOriginalFilename(), "ảnh").replaceAll("[\\p{Cntrl}\\\\/]", "_");
         name = name.substring(0, Math.min(name.length(), 200));
@@ -114,6 +163,17 @@ public class CommunityImageService {
         }
     }
 
+    /*
+     * Xử lý «invalid» trong phạm vi cộng đồng · dịch vụ.
+     * Đầu vào gồm «message» (String).
+     * Trả về «FieldValidationException».
+     * Điểm gọi trong mã gồm «CommunityImageService.replace».
+     */
     private FieldValidationException invalid(String message) { return new FieldValidationException("images", message); }
+    /*
+     * Xử lý «missing» trong phạm vi cộng đồng · dịch vụ.
+     * Trả về «ResourceNotFoundException».
+     * Điểm gọi trong mã gồm «CommunityImageService.content».
+     */
     private ResourceNotFoundException missing() { return new ResourceNotFoundException("Không tìm thấy tệp đính kèm bài viết."); }
 }

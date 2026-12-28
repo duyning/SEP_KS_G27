@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Màn hình hoặc route cho dịch vụ.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «compact-room-skeleton.tsx», «service-card.tsx», «service-category-grid.tsx», «service-sheets.tsx», «motion.ts».
+ * Điểm đọc đầu tiên gồm «ServicesTabScreen», «handleOpenDetail», «handleOpenRequest», «handleOpenRequests», «handleOpenReports», «handleOpenRegister», «onPress».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * services.tsx · F00956 · docs/modules/M04.md. Mở qua /services. Kiểm tra layout và phiên theo màn hình.
+ */
 import { useCallback, useState } from 'react';
 import {
   Alert,
@@ -37,12 +45,21 @@ const SVC_MUTED = '#71857B';
 const SVC_BORDER = '#DFE7E0';
 const SVC_BG = '#F7F8F3';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «data.categoryId === 'all'», «data.loading», «data.categoryId !== 'all'».
+ * Hook và phụ thuộc trực tiếp gồm «useCallback []».
+ * Điểm gọi chính gồm «useAuth», «useServicesMarketplace», «useState», «SERVICE_AREAS.find», «data.categories.find», «SERVICE_SORTS.find».
+ * Trả về cây giao diện cho React render.
+ */
 export default function ServicesTabScreen() {
   const { user } = useAuth();
   const data = useServicesMarketplace();
 
+  /* Trạng thái «filterOpen» được cập nhật qua «setFilterOpen». */
   const [filterOpen, setFilterOpen] = useState(false);
+  /* Trạng thái «contactTarget» được cập nhật qua «setContactTarget». */
   const [contactTarget, setContactTarget] = useState<ServiceListing | null>(null);
+  /* Trạng thái «requestTarget» được cập nhật qua «setRequestTarget». K03361 · Nơi đặt lại gồm handleOpenRequest. */
   const [requestTarget, setRequestTarget] = useState<ServiceListing | null>(null);
 
   const selectedAreaLabel =
@@ -55,6 +72,11 @@ export default function ServicesTabScreen() {
   const currentSortLabel =
     SERVICE_SORTS.find(x => x.id === data.sort)?.label || 'Đề xuất';
 
+  /* Giữ tham chiếu hàm «handleOpenDetail» với danh sách phụ thuộc rỗng. */
+  /*
+   * Điểm gọi chính gồm «triggerHaptic», «router.push», «String».
+   * Nhận «item: ServiceListing» từ bên gọi.
+   */
   const handleOpenDetail = useCallback((item: ServiceListing) => {
     void triggerHaptic('selection');
     router.push({
@@ -63,6 +85,13 @@ export default function ServicesTabScreen() {
     });
   }, []);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!user», «user.userId === item.providerId».
+   * Nhận «item: ServiceListing» từ bên gọi.
+   * Điểm gọi chính gồm «router.push», «Alert.alert».
+   * Các lời gọi cập nhật gồm «setRequestTarget».
+   * H03897 nhận thao tác từ E03754.
+   */
   const handleOpenRequest = (item: ServiceListing) => {
     if (!user) {
       router.push('/login?redirect=%2Fservices');
@@ -75,6 +104,11 @@ export default function ServicesTabScreen() {
     setRequestTarget(item);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!user».
+   * Điểm gọi chính gồm «triggerHaptic», «router.push».
+   * H03898 nhận thao tác từ E03741.
+   */
   const handleOpenRequests = () => {
     void triggerHaptic('selection');
     if (!user) {
@@ -84,6 +118,11 @@ export default function ServicesTabScreen() {
     router.push('/services/requests' as Href);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!user».
+   * Điểm gọi chính gồm «triggerHaptic», «router.push».
+   * H03899 nhận thao tác từ E03742.
+   */
   const handleOpenReports = () => {
     void triggerHaptic('selection');
     if (!user) {
@@ -93,6 +132,11 @@ export default function ServicesTabScreen() {
     router.push('/services/reports' as Href);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!user».
+   * Điểm gọi chính gồm «triggerHaptic», «router.push».
+   * H03900 nhận thao tác từ E03737.
+   */
   const handleOpenRegister = () => {
     void triggerHaptic('selection');
     if (!user) {
@@ -108,11 +152,11 @@ export default function ServicesTabScreen() {
       <ServiceCategoryGrid
         categories={data.categories}
         selectedId={data.categoryId}
-        onSelect={data.setCategoryId}
+        /* onSelect của ServiceCategoryGrid chuyển tới data.setCategoryId. E03736. */ onSelect={data.setCategoryId}
       />
 
       {/* Compact Partner Registration Banner */}
-      <ServicePartnerBanner onPress={handleOpenRegister} />
+      <ServicePartnerBanner /* xét !user. E03737 → H03900. */ onPress={handleOpenRegister} />
 
       {/* Section Title + Result Count + Active Sort */}
       <View style={s.sectionRow}>
@@ -131,7 +175,7 @@ export default function ServicesTabScreen() {
           scaleTo={0.96}
           style={s.sortPill}
           accessibilityLabel={`Sắp xếp: ${currentSortLabel}`}
-          onPress={() => {
+          /* cập nhật qua setFilterOpen. E03738 → H04970. */ onPress={() => {
             void triggerHaptic('selection');
             setFilterOpen(true);
           }}
@@ -147,7 +191,7 @@ export default function ServicesTabScreen() {
             Đang lọc: {selectedAreaLabel}
             {data.categoryId !== 'all' ? ` · ${selectedCategoryName}` : ''}
           </Text>
-          <AnimatedPressable onPress={data.resetFilters}>
+          <AnimatedPressable /* hiển thị phụ thuộc data.activeFilterCount > 0. E03739. */ onPress={data.resetFilters}>
             <Text style={s.resetLink}>Xóa bộ lọc</Text>
           </AnimatedPressable>
         </View>
@@ -164,7 +208,7 @@ export default function ServicesTabScreen() {
             <Text style={s.headerTitle}>Dịch vụ</Text>
             <AnimatedPressable
               style={s.areaRow}
-              onPress={() => setFilterOpen(true)}
+              /* cập nhật qua setFilterOpen. E03740. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setFilterOpen(true)}
             >
               <Feather name="map-pin" size={11.5} color={SVC_TEAL} />
               <Text style={s.areaText} numberOfLines={1}>
@@ -180,7 +224,7 @@ export default function ServicesTabScreen() {
               style={s.iconBtn}
               accessibilityRole="button"
               accessibilityLabel="Yêu cầu dịch vụ của tôi"
-              onPress={handleOpenRequests}
+              /* xét !user. E03741 → H03898. */ onPress={handleOpenRequests}
             >
               <Feather name="clipboard" size={18} color={SVC_INK} />
             </AnimatedPressable>
@@ -189,7 +233,7 @@ export default function ServicesTabScreen() {
               style={s.iconBtn}
               accessibilityRole="button"
               accessibilityLabel="Báo cáo dịch vụ của tôi"
-              onPress={handleOpenReports}
+              /* xét !user. E03742 → H03899. */ onPress={handleOpenReports}
             >
               <Feather name="flag" size={17} color={SVC_INK} />
             </AnimatedPressable>
@@ -202,7 +246,7 @@ export default function ServicesTabScreen() {
             <Feather name="search" size={17} color={SVC_MUTED} />
             <TextInput
               value={data.queryInput}
-              onChangeText={data.setQueryInput}
+              /* «Tìm dịch vụ bạn cần...» · điểm xử lý data.setQueryInput. E03743. */ onChangeText={data.setQueryInput}
               placeholder="Tìm dịch vụ bạn cần..."
               placeholderTextColor={c.placeholder}
               maxLength={120}
@@ -214,7 +258,7 @@ export default function ServicesTabScreen() {
               <AnimatedPressable
                 style={s.clearBtn}
                 accessibilityLabel="Xóa từ khóa tìm kiếm"
-                onPress={() => data.setQueryInput('')}
+                /* hiển thị phụ thuộc data.queryInput.length > 0. E03744. */ onPress={() => data.setQueryInput('')}
               >
                 <Feather name="x" size={16} color={SVC_MUTED} />
               </AnimatedPressable>
@@ -226,7 +270,7 @@ export default function ServicesTabScreen() {
             style={[s.filterBtn, data.activeFilterCount > 0 && s.filterBtnActive]}
             accessibilityRole="button"
             accessibilityLabel="Mở bộ lọc dịch vụ"
-            onPress={() => {
+            /* cập nhật qua setFilterOpen. E03745 → H04970. */ onPress={() => {
               void triggerHaptic('selection');
               setFilterOpen(true);
             }}
@@ -257,7 +301,7 @@ export default function ServicesTabScreen() {
         refreshControl={
           <RefreshControl
             refreshing={data.refreshing}
-            onRefresh={data.refresh}
+            /* onRefresh của RefreshControl chuyển tới data.refresh. E03746. */ onRefresh={data.refresh}
             tintColor={SVC_TEAL}
             colors={[SVC_TEAL]}
           />
@@ -265,8 +309,8 @@ export default function ServicesTabScreen() {
         renderItem={({ item }) => (
           <ServiceCard
             item={item}
-            onPressDetail={handleOpenDetail}
-            onPressContact={svc => {
+            /* gọi tiếp triggerHaptic, router.push, String. E03747 → H03896. */ onPressDetail={handleOpenDetail}
+            /* cập nhật qua setContactTarget. E03748 → H04970. */ onPressContact={svc => {
               void triggerHaptic('selection');
               setContactTarget(svc);
             }}
@@ -282,7 +326,7 @@ export default function ServicesTabScreen() {
               </View>
               <Text style={s.emptyTitle}>Không thể tải dịch vụ</Text>
               <Text style={s.emptySub}>{data.error}</Text>
-              <AnimatedPressable style={s.primaryBtn} onPress={data.retry}>
+              <AnimatedPressable style={s.primaryBtn} /* hiển thị phụ thuộc nhánh của data.error. E03749. */ onPress={data.retry}>
                 <Text style={s.primaryBtnText}>Thử lại</Text>
               </AnimatedPressable>
             </View>
@@ -296,7 +340,7 @@ export default function ServicesTabScreen() {
                 Thử thay đổi danh mục, khu vực hoặc từ khóa tìm kiếm.
               </Text>
               {(data.activeFilterCount > 0 || Boolean(data.queryInput)) && (
-                <AnimatedPressable style={s.primaryBtn} onPress={data.resetFilters}>
+                <AnimatedPressable style={s.primaryBtn} /* hiển thị phụ thuộc data.activeFilterCount > 0 || Boolean(data.queryInput). E03750. */ onPress={data.resetFilters}>
                   <Text style={s.primaryBtnText}>Xóa bộ lọc</Text>
                 </AnimatedPressable>
               )}
@@ -314,8 +358,8 @@ export default function ServicesTabScreen() {
           currentArea={data.area}
           currentCategoryId={data.categoryId}
           currentSort={data.sort}
-          onClose={() => setFilterOpen(false)}
-          onApply={data.applyFilterSheet}
+          /* hiển thị phụ thuộc filterOpen · cập nhật qua setFilterOpen. E03751. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setFilterOpen(false)}
+          /* hiển thị phụ thuộc filterOpen. E03752. */ onApply={data.applyFilterSheet}
         />
       )}
 
@@ -323,8 +367,8 @@ export default function ServicesTabScreen() {
       <ServiceContactSheet
         service={contactTarget}
         isOwner={Boolean(user && contactTarget && user.userId === contactTarget.providerId)}
-        onClose={() => setContactTarget(null)}
-        onRequestService={
+        /* cập nhật qua setContactTarget. E03753. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setContactTarget(null)}
+        /* onRequestService của ServiceContactSheet chuyển tới contactTarget ? () => handleOpenRequest(contactTarget) : undefined. E03754 → H03897. */ onRequestService={
           contactTarget
             ? () => handleOpenRequest(contactTarget)
             : undefined
@@ -337,14 +381,14 @@ export default function ServicesTabScreen() {
           key={`req-${requestTarget.serviceId}`}
           visible={Boolean(requestTarget)}
           service={requestTarget}
-          onClose={() => setRequestTarget(null)}
-          onSubmitted={() => {
+          /* hiển thị phụ thuộc requestTarget · cập nhật qua setRequestTarget. E03755. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setRequestTarget(null)}
+          /* hiển thị phụ thuộc requestTarget · cập nhật qua setRequestTarget. E03756. */ onSubmitted={() => {
             setRequestTarget(null);
             Alert.alert(
               'Đã gửi yêu cầu dịch vụ',
               'Yêu cầu của bạn đang ở trạng thái Chờ phản hồi. Nhà cung cấp sẽ liên hệ xác nhận.',
               [
-                { text: 'Xem yêu cầu của tôi', onPress: () => router.push('/services/requests' as Href) },
+                { text: 'Xem yêu cầu của tôi', /* Điểm gọi chính gồm «router.push». */ onPress: () => router.push('/services/requests' as Href) },
                 { text: 'Đóng', style: 'cancel' },
               ]
             );

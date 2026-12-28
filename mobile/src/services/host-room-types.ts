@@ -1,9 +1,21 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp các thao tác chủ trọ · phòng · loại cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «host.ts».
+ * Được tham chiếu từ «room-setup.tsx», «room-type-detail.tsx», «room-type.tsx», «room.tsx», «contract-wizard-steps.tsx», «room-detail-sheets.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «AvailabilityState», «RoomTypeFilterKey», «RoomTypeSortKey», «RoomTypeInventory», «PropertyRoomTypesOverview», «RoomTypeOperationalMeta», «AvailabilityInfo».
+ * host-room-types.ts · F01162 · docs/modules/M05.md.
+ */
 import { HostError, hostRequest, type HostRoom, type HostRoomType } from './host';
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export type AvailabilityState = 'CURRENT' | 'STALE' | 'UNCONFIRMED';
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · loại. */
 export type RoomTypeFilterKey = 'ALL' | 'AVAILABLE' | 'UNCONFIRMED' | 'FULL' | 'EMPTY';
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · loại. */
 export type RoomTypeSortKey = 'NEWEST' | 'PRICE_ASC' | 'PRICE_DESC';
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · loại. */
 export interface RoomTypeInventory {
   total: number | null;
   vacant: number | null;
@@ -11,6 +23,7 @@ export interface RoomTypeInventory {
   other: number | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ · phòng · loại. */
 export interface PropertyRoomTypesOverview {
   roomTypeCount: number | null;
   totalRooms: number | null;
@@ -18,11 +31,13 @@ export interface PropertyRoomTypesOverview {
   occupiedRooms: number | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · loại. */
 export interface RoomTypeOperationalMeta {
   key: 'ACTIVE' | 'FULL' | 'EMPTY' | 'UNKNOWN';
   label: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export interface AvailabilityInfo {
   state: AvailabilityState;
   label: string;
@@ -55,15 +70,32 @@ export const ROOM_AMENITY_LABELS: Record<string, string> = {
   privateDrying: 'Khu phơi đồ riêng',
 };
 
+/*
+ * Xử lý «roomAmenityLabel» trong phạm vi phòng.
+ * Nhận «key: string» từ bên gọi.
+ * H05306 được tham chiếu từ RoomTypeDetailContent, RoomTypeEditorContent.
+ */
 export function roomAmenityLabel(key: string): string {
   return ROOM_AMENITY_LABELS[key] || key;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value == null || !Number.isFinite(value)».
+ * Nhận «value: number | null | undefined», «emptyLabel = 'Chưa cấu hình'» từ bên gọi.
+ * Điểm gọi chính gồm «format».
+ * H05307 được tham chiếu từ MultiFloorRoomSetupScreen, RoomTypeDetailContent.
+ */
 export function formatMoneyVnd(value: number | null | undefined, emptyLabel = 'Chưa cấu hình'): string {
   if (value == null || !Number.isFinite(value)) return emptyLabel;
   return `${new Intl.NumberFormat('vi-VN').format(value)} đ`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value == null || !Number.isFinite(value)».
+ * Nhận «value: number | null | undefined», «unit: string», «emptyLabel = 'Chưa cấu hình'» từ bên gọi.
+ * Điểm gọi chính gồm «format».
+ * H05308 được tham chiếu từ RoomTypeDetailContent.
+ */
 export function formatFeeWithUnit(
   value: number | null | undefined,
   unit: string,
@@ -73,6 +105,12 @@ export function formatFeeWithUnit(
   return `${new Intl.NumberFormat('vi-VN').format(value)} đ/${unit}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!raw», «/^tầng\s+/i.test(raw) || /^gác/i.test(raw) || /^trệt/i.test(raw)».
+ * Nhận «floor?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «floor.trim», «test».
+ * H05309 được tham chiếu từ RoomPreviewRow, RoomDetailBody.
+ */
 export function formatFloorLabel(floor?: string | null): string {
   const raw = floor?.trim();
   if (!raw) return 'Chưa rõ tầng';
@@ -80,6 +118,11 @@ export function formatFloorLabel(floor?: string | null): string {
   return `Tầng ${raw}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «room.customPrice != null && Number.isFinite(room.customPrice)», «room.price != null && Number.isFinite(room.price)», «fallbackTypePrice != null && Number.isFinite(fallbackTypePrice)».
+ * Nhận «room: Pick<HostRoom, 'price' | 'customPrice'>», «fallbackTypePrice?: number | null» từ bên gọi.
+ * H05310 được tham chiếu từ RoomPreviewRow, RoomDetailBody.
+ */
 export function resolveRoomEffectivePrice(
   room: Pick<HostRoom, 'price' | 'customPrice'>,
   fallbackTypePrice?: number | null
@@ -96,6 +139,12 @@ export function resolveRoomEffectivePrice(
   return { amount: null, isCustom: false };
 }
 
+/*
+ * Điểm gọi chính gồm «replace», «toLowerCase», «value.normalize».
+ * Nhận «value: string» từ bên gọi.
+ * Điểm gọi trong mã gồm «filterAndSortHostRoomTypes».
+ * H05311 được tham chiếu từ filterAmenityGroups, filterAndSortHostRoomTypes.
+ */
 export function foldVietnamese(value: string): string {
   return value
     .normalize('NFD')
@@ -104,10 +153,23 @@ export function foldVietnamese(value: string): string {
     .replace(/đ/g, 'd');
 }
 
+/*
+ * Kiểm tra điều kiện «isValidCount» trong phạm vi chủ trọ · phòng · loại.
+ * Nhận «value: unknown» từ bên gọi.
+ * Điểm gọi trong mã gồm «roomTypeInventory», «propertyRoomTypesOverview», «validateAvailabilityConfirmationResponse».
+ * H05312 được tham chiếu từ roomTypeInventory, propertyRoomTypesOverview.
+ */
 function isValidCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «raw», «!validDate || (state !== 'CURRENT' && state !== 'STALE')», «state === 'STALE'».
+ * Nhận «value?: Pick<HostRoomType, 'availabilityConfirmedAt' | 'availabilityConfirmationStatus'> | null» từ bên gọi.
+ * Điểm gọi chính gồm «Boolean», «parsed.getTime», «format».
+ * Điểm gọi trong mã gồm «filterAndSortHostRoomTypes».
+ * H05313 được tham chiếu từ RoomTypeDetailContent, RoomTypeCard.
+ */
 export function availabilityPresentation(
   value?: Pick<HostRoomType, 'availabilityConfirmedAt' | 'availabilityConfirmationStatus'> | null
 ): AvailabilityInfo {
@@ -148,6 +210,12 @@ export function availabilityPresentation(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(type.rooms)», «Array.isArray(propertyRooms)», «sourceRooms».
+ * Nhận «type: HostRoomType», «propertyRooms?: HostRoom[]» từ bên gọi.
+ * Điểm gọi chính gồm «propertyRooms.filter», «isValidCount».
+ * Điểm gọi trong mã gồm «filterAndSortHostRoomTypes».
+ */
 /**
  * Compute authoritative room counts for a room type.
  * Never derives occupied as (total - vacant) because rooms can have maintenance/other statuses.
@@ -198,6 +266,11 @@ export function roomTypeInventory(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(propertyTypes)», «Array.isArray(propertyRooms)», «room.status === 'VACANT'».
+ * Nhận «propertyTypes: HostRoomType[] | undefined», «propertyRooms: HostRoom[] | undefined» từ bên gọi.
+ * Điểm gọi chính gồm «propertyTypes.every», «isValidCount», «propertyTypes.reduce».
+ */
 /**
  * Compute overview totals strictly for the selected property (never from filtered rows).
  * Leaves unknown values as null so UI renders '—' instead of fabricating 0.
@@ -250,6 +323,11 @@ export function propertyRoomTypesOverview(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «inventory.total == null || inventory.vacant == null», «inventory.total === 0», «inventory.vacant > 0».
+ * Nhận «inventory: RoomTypeInventory» từ bên gọi.
+ * H05316 được tham chiếu từ RoomTypeCard.
+ */
 export function roomTypeOperationalStatus(inventory: RoomTypeInventory): RoomTypeOperationalMeta {
   if (inventory.total == null || inventory.vacant == null) {
     return { key: 'UNKNOWN', label: 'Chưa rõ số phòng' };
@@ -263,10 +341,22 @@ export function roomTypeOperationalStatus(inventory: RoomTypeInventory): RoomTyp
   return { key: 'FULL', label: 'Đã lấp đầy' };
 }
 
+/*
+ * Kiểm tra điều kiện «canConfirmRoomTypeAvailability» trong phạm vi phòng · loại.
+ * Nhận «inventory: RoomTypeInventory» từ bên gọi.
+ * Điểm gọi trong mã gồm «filterAndSortHostRoomTypes».
+ * H05317 được tham chiếu từ RoomTypeDetailContent, RoomTypeCard.
+ */
 export function canConfirmRoomTypeAvailability(inventory: RoomTypeInventory): boolean {
   return inventory.total != null && inventory.total > 0;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «keyword», «!haystack.includes(keyword)», «filter === 'ALL'».
+ * Nhận «types: HostRoomType[]», «propertyRooms: HostRoom[] | undefined», «options: { search?: string filter?: RoomTypeFilterKey sort?: RoomTypeSortKey }» từ bên gọi.
+ * Điểm gọi chính gồm «foldVietnamese», «trim», «types.filter», «haystack.includes», «roomTypeInventory», «canConfirmRoomTypeAvailability».
+ * H05318 được tham chiếu từ RoomTypesContent.
+ */
 export function filterAndSortHostRoomTypes(
   types: HostRoomType[],
   propertyRooms: HostRoom[] | undefined,
@@ -331,6 +421,14 @@ export function filterAndSortHostRoomTypes(
   return sorted;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ».
+ * Nhận «expectedRoomTypeId: number», «value: unknown» từ bên gọi.
+ * Điểm gọi chính gồm «Date.parse», «isValidCount».
+ * Xử lý lỗi qua «HostError».
+ * Điểm gọi trong mã gồm «confirmRoomTypeAvailability».
+ * H05319 được tham chiếu từ confirmRoomTypeAvailability.
+ */
 export function validateAvailabilityConfirmationResponse(
   expectedRoomTypeId: number,
   value: unknown
@@ -353,6 +451,14 @@ export function validateAvailabilityConfirmationResponse(
   return data as HostRoomType;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isSafeInteger(roomTypeId) || roomTypeId < 1».
+ * Nhận «roomTypeId: number», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «hostRequest», «validateAvailabilityConfirmationResponse».
+ * Xử lý lỗi qua «HostError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05320 được tham chiếu từ handleConfirmAvailability, handleConfirmSubmit.
+ */
 export async function confirmRoomTypeAvailability(
   roomTypeId: number,
   token: string,

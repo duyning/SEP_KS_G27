@@ -1,3 +1,10 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Cung cấp thành phần giao diện xử lý hỗ trợ.
+ * Được tham chiếu từ «CreateSupportTicketModal.jsx», «StaffTicketDrawer.jsx», «TicketDetailDrawer.jsx», «HostSupportPage.jsx», «StaffAssistanceRequestsPage.jsx», «support-tickets-store.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «normalizeSupportStatus», «getCategoryLabel», «computeSupportStats», «filterAndSortSupportRequests», «parseSupportTimestamp», «formatSupportDate», «formatSupportDateTime».
+ * support-helpers.js · F00414 · docs/modules/M13.md.
+ */
 export const SUPPORT_CATEGORIES = [
   { value: 'PROPERTY_LISTING', label: 'Nhà trọ & thông tin đăng' },
   { value: 'VERIFICATION', label: 'Xác minh / xét duyệt nhà trọ' },
@@ -41,6 +48,12 @@ export const SUPPORT_STATUS_META = {
   },
 };
 
+/*
+ * Điểm gọi chính gồm «toUpperCase», «trim», «String».
+ * Nhận «status» · trạng thái từ bên gọi.
+ * Điểm gọi trong mã gồm «computeSupportStats», «filterAndSortSupportRequests», «buildSupportTimeline».
+ * H01808 được tham chiếu từ StaffSupportStatusBadge, StaffTicketDrawer.
+ */
 export function normalizeSupportStatus(status) {
   const key = String(status || 'PENDING').trim().toUpperCase();
   return SUPPORT_STATUS_META[key] || {
@@ -50,11 +63,22 @@ export function normalizeSupportStatus(status) {
   };
 }
 
+/*
+ * Điểm gọi chính gồm «SUPPORT_CATEGORIES.find».
+ * Nhận «categoryValue», «fallbackLabel» từ bên gọi.
+ * H01809 được tham chiếu từ StaffTicketDrawer, TicketDetailDrawer.
+ */
 export function getCategoryLabel(categoryValue, fallbackLabel) {
   const found = SUPPORT_CATEGORIES.find(c => c.value === categoryValue);
   return found?.label || fallbackLabel || categoryValue || 'Khác';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(requests)», «bucket === 'PENDING'», «bucket === 'IN_PROGRESS'».
+ * Nhận «requests = []» từ bên gọi.
+ * Điểm gọi chính gồm «normalizeSupportStatus».
+ * H01810 được tham chiếu từ HostSupportPage, StaffAssistanceRequestsPage.
+ */
 export function computeSupportStats(requests = []) {
   const list = Array.isArray(requests) ? requests : [];
   let pending = 0;
@@ -76,6 +100,12 @@ export function computeSupportStats(requests = []) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(requests)», «!item», «statusFilter && statusFilter !== 'ALL'».
+ * Nhận «requests = []», «{ statusFilter = 'ALL', categoryFilter = 'ALL', search = '', sortOrder = 'NEWEST' } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «toLowerCase», «trim», «String», «sort», «list.filter», «normalizeSupportStatus».
+ * H01811 được tham chiếu từ HostSupportPage.
+ */
 export function filterAndSortSupportRequests(
   requests = [],
   { statusFilter = 'ALL', categoryFilter = 'ALL', search = '', sortOrder = 'NEWEST' } = {}
@@ -117,6 +147,13 @@ export function filterAndSortSupportRequests(
     });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!value», «value instanceof Date», «Number.isNaN(value.getTime())».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «value.getTime», «trim», «String», «str.match», «Number», «dt.getTime».
+ * Điểm gọi trong mã gồm «formatSupportDate», «formatSupportDateTime», «formatSupportTime».
+ * H01812 được tham chiếu từ formatSupportDate, formatSupportDateTime.
+ */
 export function parseSupportTimestamp(value) {
   if (!value) return null;
   if (value instanceof Date) {
@@ -152,6 +189,13 @@ export function parseSupportTimestamp(value) {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!date», «value».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «parseSupportTimestamp», «String», «date.toLocaleDateString».
+ * Điểm gọi trong mã gồm «groupSupportRepliesByDate».
+ * H01813 được tham chiếu từ groupSupportRepliesByDate, HostSupportPage.
+ */
 export function formatSupportDate(value) {
   const date = parseSupportTimestamp(value);
   if (!date) return value ? String(value) : '—';
@@ -162,6 +206,13 @@ export function formatSupportDate(value) {
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!date», «value».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «parseSupportTimestamp», «String», «date.toLocaleString».
+ * Điểm gọi trong mã gồm «buildSupportTimeline».
+ * H01814 được tham chiếu từ StaffTicketDrawer, TicketDetailDrawer.
+ */
 export function formatSupportDateTime(value) {
   const date = parseSupportTimestamp(value);
   if (!date) return value ? String(value) : '—';
@@ -174,6 +225,13 @@ export function formatSupportDateTime(value) {
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!date», «value».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «parseSupportTimestamp», «String», «date.toLocaleTimeString».
+ * Điểm gọi trong mã gồm «groupSupportRepliesByDate».
+ * H01815 được tham chiếu từ groupSupportRepliesByDate.
+ */
 export function formatSupportTime(value) {
   const date = parseSupportTimestamp(value);
   if (!date) return value ? String(value) : '';
@@ -183,6 +241,12 @@ export function formatSupportTime(value) {
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «parts.length === 0», «parts.length === 1».
+ * Nhận «name» · tên, «fallback = 'NH'» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «replace», «String», «filter», «cleaned.split», «toUpperCase».
+ * H01816 được tham chiếu từ StaffTicketDrawer, TicketDetailDrawer.
+ */
 export function getInitials(name, fallback = 'NH') {
   const cleaned = String(name || '')
     .replace(/\([^)]*\)/g, ' ')
@@ -193,6 +257,11 @@ export function getInitials(name, fallback = 'NH') {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(replies)», «dt», «key === todayKey».
+ * Nhận «replies = []», «now = new Date()» từ bên gọi.
+ * Điểm gọi chính gồm «now.getFullYear», «now.getMonth», «now.getDate», «yesterday.setDate», «yesterday.getFullYear», «yesterday.getMonth».
+ */
 /**
  * Groups replies by calendar date (vi-VN) without exposing raw ISO timestamps.
  */
@@ -231,6 +300,11 @@ export function groupSupportRepliesByDate(replies = [], now = new Date()) {
   return groups;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!ticket», «ticket.createdAt», «bucket === 'PENDING'».
+ * Nhận «ticket» từ bên gọi.
+ * Điểm gọi chính gồm «normalizeSupportStatus», «formatSupportDateTime».
+ */
 /**
  * Builds an honest 4-step vertical timeline strictly from real ticket state.
  * Never fabricates timestamps or imaginary staff activity.
@@ -306,6 +380,12 @@ export function buildSupportTimeline(ticket) {
   return [submittedStep, waitingStep, processingStep, resolvedStep];
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmedCategory», «!trimmedSubject», «trimmedSubject.length < 5».
+ * Nhận «{ subject, category, content }» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String».
+ * H01819 được tham chiếu từ handleSubmit.
+ */
 export function validateSupportTicketForm({ subject, category, content }) {
   const errors = {};
   const trimmedSubject = String(subject || '').trim();
@@ -329,6 +409,11 @@ export function validateSupportTicketForm({ subject, category, content }) {
   return errors;
 }
 
+/*
+ * Điểm gọi chính gồm «normalizeSupportStatus».
+ * Nhận «status» · trạng thái từ bên gọi.
+ * H01820 được tham chiếu từ StaffTicketDrawer, TicketDetailDrawer.
+ */
 export function isSupportTicketClosed(status) {
   return normalizeSupportStatus(status).bucket === 'RESOLVED';
 }

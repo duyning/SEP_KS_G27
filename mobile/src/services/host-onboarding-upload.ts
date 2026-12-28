@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp các thao tác chủ trọ · đăng ký mới cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «accommodations.ts», «host-onboarding.ts», «property-registration.ts».
+ * Được tham chiếu từ «account.tsx», «become-host.tsx», «tenant-home.tsx», «onboarding-stage1-form.tsx», «onboarding-supplement-sheet.tsx», «phone-verification-sheet.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «fetchJsonWithTimeout», «onParentAbort», «fetchOnboardingCurrent», «confirmPhoneVerification», «identityPreviewSource», «onboardingPhotoSource», «detectIdentityMimeFromBase64».
+ * host-onboarding-upload.ts · F01156 · docs/modules/M04.md.
+ */
 import { File, Paths } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
 import { getApiBase } from './accommodations';
@@ -20,6 +28,16 @@ import {
 const REQUEST_TIMEOUT_MS = 25_000;
 const UPLOAD_TIMEOUT_MS = 90_000;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «options.body !== undefined», «!response.ok || result?.success !== true», «options.signal?.aborted».
+ * Nhận «path: string», «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «controller.abort», «options.signal.addEventListener», «fetch», «getApiBase», «catch», «response.json».
+ * Các lời gọi cập nhật gồm «setTimeout».
+ * Xử lý lỗi qua «Error», «error», «throw».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * Điểm gọi trong mã gồm «fetchOnboardingCurrent», «confirmPhoneVerification», «fetchOnboardingEditSnapshot».
+ * H05228 được tham chiếu từ fetchOnboardingCurrent, confirmPhoneVerification.
+ */
 async function fetchJsonWithTimeout<T>(
   path: string,
   options: {
@@ -32,6 +50,7 @@ async function fetchJsonWithTimeout<T>(
 ): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? REQUEST_TIMEOUT_MS);
+  /* Điểm gọi chính gồm «controller.abort». */
   const onParentAbort = () => controller.abort();
   options.signal?.addEventListener('abort', onParentAbort);
 
@@ -68,6 +87,12 @@ async function fetchJsonWithTimeout<T>(
   }
 }
 
+/*
+ * Điểm gọi chính gồm «fetchJsonWithTimeout».
+ * Nhận «token: string», «signal?: AbortSignal» từ bên gọi.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05230 được tham chiếu từ syncOnboarding, bootstrap.
+ */
 export async function fetchOnboardingCurrent(
   token: string,
   signal?: AbortSignal
@@ -79,6 +104,11 @@ export async function fetchOnboardingCurrent(
   });
 }
 
+/*
+ * Điểm gọi chính gồm «fetchJsonWithTimeout», «phoneNumber.trim».
+ * Nhận «phoneNumber: string», «token: string», «signal?: AbortSignal» từ bên gọi.
+ * H05231 được tham chiếu từ handleVerifyAndSave.
+ */
 export async function confirmPhoneVerification(
   phoneNumber: string,
   token: string,
@@ -92,6 +122,11 @@ export async function confirmPhoneVerification(
   });
 }
 
+/*
+ * Điểm gọi chính gồm «getApiBase».
+ * Nhận «applicationId: number», «side: OnboardingIdentitySide», «token: string» từ bên gọi.
+ * H05232 được tham chiếu từ renderIdentitySlot.
+ */
 export function identityPreviewSource(
   applicationId: number,
   side: OnboardingIdentitySide,
@@ -103,6 +138,11 @@ export function identityPreviewSource(
   };
 }
 
+/*
+ * Điểm gọi chính gồm «getApiBase».
+ * Nhận «documentId: number», «token: string» từ bên gọi.
+ * H05233 được tham chiếu từ OnboardingSupplementSheetContent.
+ */
 export function onboardingPhotoSource(documentId: number, token: string) {
   return {
     uri: `${getApiBase()}/api/host-onboarding/photos/${documentId}`,
@@ -110,12 +150,27 @@ export function onboardingPhotoSource(documentId: number, token: string) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «b64.startsWith('/9j/')», «b64.startsWith('iVBORw0KGgo')».
+ * Nhận «b64: string» từ bên gọi.
+ * Điểm gọi chính gồm «b64.startsWith».
+ * Điểm gọi trong mã gồm «prepareIdentityImage».
+ * H05234 được tham chiếu từ prepareIdentityImage.
+ */
 function detectIdentityMimeFromBase64(b64: string): 'image/jpeg' | 'image/png' | null {
   if (b64.startsWith('/9j/')) return 'image/jpeg';
   if (b64.startsWith('iVBORw0KGgo')) return 'image/png';
   return null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «input.base64», «clean.endsWith('==')», «clean.endsWith('=')».
+ * Nhận «input: { uri: string fileName?: string | null base64?: string | null }» từ bên gọi.
+ * Điểm gọi chính gồm «input.base64.replace», «detectIdentityMimeFromBase64», «clean.endsWith», «identityAssetError», «file.open», «attachmentMime».
+ * Xử lý lỗi qua «Error».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05235 được tham chiếu từ handlePickIdentity.
+ */
 export async function prepareIdentityImage(input: {
   uri: string;
   fileName?: string | null;
@@ -166,6 +221,7 @@ export async function prepareIdentityImage(input: {
   };
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho tài khoản. */
 export interface CombinedAccountPayload {
   introduction: string;
   agreementAccepted: boolean;
@@ -174,6 +230,15 @@ export interface CombinedAccountPayload {
   identityBackImage: string | null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «propertyFiles.ownership», «propertyFiles.fireSafety», «!response.ok || result?.success !== true».
+ * Nhận «accountPayload: CombinedAccountPayload», «propertyValues: RegistrationValues», «propertyFiles: RegistrationFiles», «token: string», «signal?: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «Date.now», «controller.abort», «signal.addEventListener», «accountFile.write», «detailsFile.write», «form.append».
+ * Các lời gọi cập nhật gồm «setTimeout».
+ * Xử lý lỗi qua «Error», «error», «throw».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05236 được tham chiếu từ handleFinalSubmit.
+ */
 export async function submitCombinedOnboarding(
   accountPayload: CombinedAccountPayload,
   propertyValues: RegistrationValues,
@@ -186,6 +251,7 @@ export async function submitCombinedOnboarding(
   const detailsFile = new File(Paths.cache, `hlrcs-onboarding-details-${stamp}.json`);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
+  /* Điểm gọi chính gồm «controller.abort». */
   const onParentAbort = () => controller.abort();
   signal?.addEventListener('abort', onParentAbort);
 
@@ -197,6 +263,13 @@ export async function submitCombinedOnboarding(
     form.append('account', accountFile, 'account.json');
     form.append('details', detailsFile, 'details.json');
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «file.type === asset.mimeType», «asset.mimeType === 'application/pdf'».
+     * Nhận «key: string», «asset: RegistrationAsset» từ bên gọi.
+     * Điểm gọi chính gồm «file.bytes», «asset.mimeType.split», «form.append».
+     * Điểm gọi trong mã gồm «submitCombinedOnboarding», «resubmitOnboardingSupplement».
+     * H05238 được tham chiếu từ submitCombinedOnboarding.
+     */
     const appendAsset = async (key: string, asset: RegistrationAsset) => {
       const file = new File(asset.uri);
       const body =
@@ -256,6 +329,12 @@ export async function submitCombinedOnboarding(
   }
 }
 
+/*
+ * Điểm gọi chính gồm «fetchJsonWithTimeout».
+ * Nhận «registrationId: number», «token: string», «signal?: AbortSignal» từ bên gọi.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05239 được tham chiếu từ load.
+ */
 export async function fetchOnboardingEditSnapshot(
   registrationId: number,
   token: string,
@@ -268,6 +347,7 @@ export async function fetchOnboardingEditSnapshot(
   });
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 export interface SupplementFiles {
   photos?: RegistrationAsset[];
   ownership?: RegistrationAsset | null;
@@ -276,6 +356,15 @@ export interface SupplementFiles {
   fireSafety?: RegistrationAsset | null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «files.ownership», «files.idCard», «files.idCardBack».
+ * Nhận «registrationId: number», «editPayload: { details: RegistrationValues versionToken: string retainedPhotoIds: number[] }», «files: SupplementFiles», «token: string», «signal?: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «Date.now», «controller.abort», «signal.addEventListener», «editFile.write», «form.append», «appendAsset».
+ * Các lời gọi cập nhật gồm «setTimeout».
+ * Xử lý lỗi qua «Error», «error», «throw».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05240 được tham chiếu từ handleSubmit.
+ */
 export async function resubmitOnboardingSupplement(
   registrationId: number,
   editPayload: {
@@ -290,6 +379,7 @@ export async function resubmitOnboardingSupplement(
   const editFile = new File(Paths.cache, `hlrcs-onboarding-edit-${Date.now()}.json`);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
+  /* Điểm gọi chính gồm «controller.abort». */
   const onParentAbort = () => controller.abort();
   signal?.addEventListener('abort', onParentAbort);
 
@@ -298,6 +388,13 @@ export async function resubmitOnboardingSupplement(
     const form = new FormData();
     form.append('edit', editFile, 'edit.json');
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «file.type === asset.mimeType», «asset.mimeType === 'application/pdf'».
+     * Nhận «key: string», «asset: RegistrationAsset» từ bên gọi.
+     * Điểm gọi chính gồm «file.bytes», «asset.mimeType.split», «form.append».
+     * Điểm gọi trong mã gồm «submitCombinedOnboarding», «resubmitOnboardingSupplement».
+     * H05242 được tham chiếu từ resubmitOnboardingSupplement.
+     */
     const appendAsset = async (key: string, asset: RegistrationAsset) => {
       const file = new File(asset.uri);
       const body =

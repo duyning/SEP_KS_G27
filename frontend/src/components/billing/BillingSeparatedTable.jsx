@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý hóa đơn và công nợ.
+ * Phụ thuộc nội bộ gồm «host-billing-helpers.js», «room-billing.js», «room-types.js», «rooms.js».
+ * Được tham chiếu từ «RoomBillingPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «amountText», «formatWaterSubline», «formatElecSubline», «resolveRowStatusDisplay», «BillingSeparatedTable», «onDown», «onKey».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * BillingSeparatedTable.jsx · F00295 · docs/modules/M02.md. Các thao tác có thể đi qua A00315.
+ */
 import { Fragment, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -41,8 +50,21 @@ import {
   resolveUtilityMissingDetail,
 } from './host-billing-helpers.js';
 
+/*
+ * Điểm gọi chính gồm «money», «vndValue».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «BillingSeparatedTable».
+ * H01282 được tham chiếu từ BillingSeparatedTable.
+ */
 const amountText = value => money(vndValue(value));
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «mode === 'METER'», «start != null && end != null», «usage != null».
+ * Nhận «row» từ bên gọi.
+ * Điểm gọi chính gồm «Number».
+ * Điểm gọi trong mã gồm «BillingSeparatedTable».
+ * H01283 được tham chiếu từ BillingSeparatedTable.
+ */
 function formatWaterSubline(row) {
   const c = row.candidate;
   const snap = row.bill?.utilitySnapshot;
@@ -63,6 +85,13 @@ function formatWaterSubline(row) {
   return c?.waterModeLabel || '';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «snap?.includesElectricity && snap.electricityConsumption != null», «c?.utilities?.electricityStart != null && c?.utilities?.electricityEnd != null», «Number.isFinite(diff)».
+ * Nhận «row» từ bên gọi.
+ * Điểm gọi chính gồm «Number».
+ * Điểm gọi trong mã gồm «BillingSeparatedTable».
+ * H01284 được tham chiếu từ BillingSeparatedTable.
+ */
 function formatElecSubline(row) {
   const c = row.candidate;
   const snap = row.bill?.utilitySnapshot;
@@ -76,6 +105,13 @@ function formatElecSubline(row) {
   return '';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isRent», «bill», «bill.status === 'DRAFT'».
+ * Nhận «row», «mode», «propertyId» · nhà trọ, «month» · kỳ tháng từ bên gọi.
+ * Điểm gọi chính gồm «Number», «vndValue», «leaseDateLabel», «resolveUtilityMissingDetail».
+ * Điểm gọi trong mã gồm «BillingSeparatedTable».
+ * H01285 được tham chiếu từ BillingSeparatedTable.
+ */
 function resolveRowStatusDisplay(row, mode, propertyId, month) {
   const isRent = mode === 'RENT_AND_SERVICE';
   const bill = row.bill;
@@ -165,6 +201,13 @@ function resolveRowStatusDisplay(row, mode, propertyId, month) {
   return { primary: { label: 'Không phát sinh', tone: 'is-neutral' }, sub: null };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!openMenuKey», «allFilteredRows.length», «isUtilities».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [openMenuKey]».
+ * Điểm gọi chính gồm «useState», «document.addEventListener», «map», «rows.filter», «selectablePageKeys.every», «selectedSet.has».
+ * Trả về cây giao diện cho React render.
+ */
 export default function BillingSeparatedTable({
   mode = 'RENT_AND_SERVICE',
   rows = [],
@@ -196,17 +239,31 @@ export default function BillingSeparatedTable({
 }) {
   const isRentService = mode === 'RENT_AND_SERVICE';
   const isUtilities = mode === 'UTILITIES';
+  /* Trạng thái «expandedKeys» được cập nhật qua «setExpandedKeys». K01400 · Nơi đặt lại gồm toggleExpand. */
   const [expandedKeys, setExpandedKeys] = useState(() => new Set());
+  /* Trạng thái «openMenuKey» được cập nhật qua «setOpenMenuKey». K01401 · Nơi đặt lại gồm onDown, onKey, renderKebabMenu. */
   const [openMenuKey, setOpenMenuKey] = useState(null);
 
+  /* Hiệu ứng liên quan đến «e.target.closest», «setOpenMenuKey», «document.addEventListener» khi phụ thuộc thay đổi, gồm «openMenuKey». Hàm trả về phụ trách dọn dẹp. K01402 · Có nhánh dọn tài nguyên qua document.removeEventListener. */
   useEffect(() => {
     if (!openMenuKey) return;
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «e.target instanceof Element», «menu?.dataset.rowKey !== openMenuKey».
+     * Nhận «e» từ bên gọi.
+     * Điểm gọi chính gồm «e.target.closest».
+     * Các lời gọi cập nhật gồm «setOpenMenuKey».
+     */
     const onDown = e => {
       const menu = e.target instanceof Element ? e.target.closest('.hb-kebab-wrap') : null;
       if (menu?.dataset.rowKey !== openMenuKey) {
         setOpenMenuKey(null);
       }
     };
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «e.key === 'Escape'».
+     * Nhận «e» từ bên gọi.
+     * Các lời gọi cập nhật gồm «setOpenMenuKey».
+     */
     const onKey = e => {
       if (e.key === 'Escape') setOpenMenuKey(null);
     };
@@ -218,6 +275,14 @@ export default function BillingSeparatedTable({
     };
   }, [openMenuKey]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «next.has(rowKey)».
+   * Nhận «rowKey» từ bên gọi.
+   * Điểm gọi chính gồm «next.has», «next.delete», «next.add».
+   * Các lời gọi cập nhật gồm «setExpandedKeys».
+   * Điểm gọi trong mã gồm «executePrimaryAction».
+   * H01289 nhận thao tác từ E01458.
+   */
   const toggleExpand = rowKey => {
     setExpandedKeys(prev => {
       const next = new Set(prev);
@@ -245,6 +310,12 @@ export default function BillingSeparatedTable({
   );
 
   // Trigger state-driven primary action
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «action.key», «isRentService», «row.bill».
+   * Nhận «row», «action» từ bên gọi.
+   * Điểm gọi chính gồm «toggleExpand», «onOpenDetail», «onSendEmail», «onOpenConfirmCreate», «onOpenDetailById», «onOpenMissingUtility».
+   * H01290 nhận thao tác từ E01440.
+   */
   const executePrimaryAction = (row, action) => {
     switch (action.key) {
       case 'MULTIPLE_ACTIONABLE':
@@ -280,6 +351,13 @@ export default function BillingSeparatedTable({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «action.tone === 'primary'», «action.tone === 'warning'», «action.tone === 'ghost'».
+   * Nhận «row», «action» từ bên gọi.
+   * Trả về cây giao diện cho React render.
+   * Điểm gọi trong mã gồm «BillingSeparatedTable».
+   * H01291 được tham chiếu từ BillingSeparatedTable.
+   */
   const renderPrimaryButton = (row, action) => {
     const toneClass =
       action.tone === 'primary'
@@ -292,7 +370,7 @@ export default function BillingSeparatedTable({
 
     if (action.to) {
       return (
-        <Link to={action.to} className={`hb-btn hb-btn-sm ${toneClass}`}>
+        <Link /* Đích theo to. E01439. */ to={action.to} className={`hb-btn hb-btn-sm ${toneClass}`}>
           {action.key === 'MISSING_ELECTRICITY' ? (
             <Zap size={13} aria-hidden="true" />
           ) : (
@@ -325,7 +403,7 @@ export default function BillingSeparatedTable({
         type="button"
         className={`hb-btn hb-btn-sm ${toneClass}`}
         disabled={busy}
-        onClick={() => executePrimaryAction(row, action)}
+        /* khóa khi busy · xét action.key. E01440 → H01290. */ onClick={() => executePrimaryAction(row, action)}
       >
         {icon}
         <span>{action.label}</span>
@@ -333,6 +411,14 @@ export default function BillingSeparatedTable({
     );
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «isRentService», «bill», «cov».
+   * Nhận «row» từ bên gọi.
+   * Điểm gọi chính gồm «Boolean», «vndValue», «encodeURIComponent», «formatRoomCode».
+   * Trả về cây giao diện cho React render.
+   * Điểm gọi trong mã gồm «BillingSeparatedTable».
+   * H01292 được tham chiếu từ BillingSeparatedTable.
+   */
   const renderKebabMenu = row => {
     const bill = row.bill;
     const cov = isRentService ? row.coveringBill || null : null;
@@ -351,7 +437,7 @@ export default function BillingSeparatedTable({
           aria-label={`Thêm thao tác cho ${formatRoomCode(row.roomNumber)}`}
           aria-expanded={isOpen}
           aria-haspopup="menu"
-          onClick={() => setOpenMenuKey(isOpen ? null : row.rowKey)}
+          /* cập nhật qua setOpenMenuKey. E01441. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setOpenMenuKey(isOpen ? null : row.rowKey)}
         >
           <MoreVertical size={15} aria-hidden="true" />
         </button>
@@ -362,7 +448,7 @@ export default function BillingSeparatedTable({
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => {
+                /* hiển thị phụ thuộc nhánh của bill · cập nhật qua setOpenMenuKey. E01442. */ onClick={() => {
                   setOpenMenuKey(null);
                   onOpenDetail?.(bill);
                 }}
@@ -374,7 +460,7 @@ export default function BillingSeparatedTable({
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => {
+                /* hiển thị phụ thuộc nhánh của cov · cập nhật qua setOpenMenuKey. E01443. */ onClick={() => {
                   setOpenMenuKey(null);
                   onOpenDetailById?.(cov.id);
                 }}
@@ -388,7 +474,7 @@ export default function BillingSeparatedTable({
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => {
+                /* hiển thị phụ thuộc isRentService · cập nhật qua setOpenMenuKey. E01444. */ onClick={() => {
                   setOpenMenuKey(null);
                   onOpenRentCycle?.(row);
                 }}
@@ -402,7 +488,7 @@ export default function BillingSeparatedTable({
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => {
+                /* hiển thị phụ thuộc !bill && row.canSelectToCreate && c && !c.issue · cập nhật qua setOpenMenuKey. E01445. */ onClick={() => {
                   setOpenMenuKey(null);
                   onOpenDraft?.(c, isUtilities ? 'UTILITIES' : 'MAIN', null);
                 }}
@@ -416,7 +502,7 @@ export default function BillingSeparatedTable({
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => {
+                /* hiển thị phụ thuộc isRentService && c && !c.issue · cập nhật qua setOpenMenuKey. E01446. */ onClick={() => {
                   setOpenMenuKey(null);
                   onOpenSchedule?.(c);
                 }}
@@ -430,7 +516,7 @@ export default function BillingSeparatedTable({
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => {
+                /* hiển thị phụ thuộc isIssued && (!bill.emailStatus || bill.emailStatus === 'NOT_SENT') · cập nhật qua setOpenMenuKey. E01447. */ onClick={() => {
                   setOpenMenuKey(null);
                   onSendEmail?.(bill);
                 }}
@@ -444,7 +530,7 @@ export default function BillingSeparatedTable({
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => {
+                /* hiển thị phụ thuộc isIssued && bill.emailStatus === 'FAILED' · cập nhật qua setOpenMenuKey. E01448. */ onClick={() => {
                   setOpenMenuKey(null);
                   onSendEmail?.(bill);
                 }}
@@ -458,7 +544,7 @@ export default function BillingSeparatedTable({
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => {
+                /* hiển thị phụ thuộc hasDebt && bill.emailStatus === 'SENT' · cập nhật qua setOpenMenuKey. E01449. */ onClick={() => {
                   setOpenMenuKey(null);
                   onRemindEmail?.(bill);
                 }}
@@ -472,7 +558,7 @@ export default function BillingSeparatedTable({
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => {
+                /* hiển thị phụ thuộc hasDebt · cập nhật qua setOpenMenuKey. E01450. */ onClick={() => {
                   setOpenMenuKey(null);
                   onOpenDetail?.(bill);
                 }}
@@ -486,7 +572,7 @@ export default function BillingSeparatedTable({
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => {
+                /* hiển thị phụ thuộc isIssued · cập nhật qua setOpenMenuKey. E01451. */ onClick={() => {
                   setOpenMenuKey(null);
                   onDownloadPdf?.(bill);
                 }}
@@ -496,7 +582,7 @@ export default function BillingSeparatedTable({
               </button>
             )}
 
-            <Link to={contractUrl} role="menuitem" onClick={() => setOpenMenuKey(null)}>
+            <Link /* Đích theo to · hiển thị phụ thuộc isOpen. E01452. */ to={contractUrl} role="menuitem" /* hiển thị phụ thuộc isOpen · cập nhật qua setOpenMenuKey. E01453. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setOpenMenuKey(null)}>
               <ExternalLink size={14} aria-hidden="true" />
               <span>Xem hợp đồng</span>
             </Link>
@@ -506,7 +592,7 @@ export default function BillingSeparatedTable({
                 type="button"
                 role="menuitem"
                 className="is-danger"
-                onClick={() => {
+                /* hiển thị phụ thuộc canCancel · cập nhật qua setOpenMenuKey. E01454. */ onClick={() => {
                   setOpenMenuKey(null);
                   onOpenDetail?.(bill);
                 }}
@@ -543,7 +629,7 @@ export default function BillingSeparatedTable({
         </p>
         {hasActiveFilters && (
           <div className="hb-empty-actions">
-            <button type="button" className="hb-btn hb-btn-secondary" onClick={onClearFilters}>
+            <button type="button" className="hb-btn hb-btn-secondary" /* «Xóa bộ lọc» · hiển thị phụ thuộc hasActiveFilters. E01455. Tra nơi truyền E00700. */ onClick={onClearFilters}>
               Xóa bộ lọc
             </button>
           </div>
@@ -569,7 +655,7 @@ export default function BillingSeparatedTable({
                       if (el) el.indeterminate = somePageSelected;
                     }}
                     disabled={selectablePageKeys.length === 0}
-                    onChange={() => onToggleAll?.(selectablePageKeys, !allPageSelected)}
+                    /* «Chọn tất cả khoản thu đủ điều kiện lập hóa đơn trong trang» · khóa khi selectablePageKeys.length === 0. E01456. Tra nơi truyền E00687. */ onChange={() => onToggleAll?.(selectablePageKeys, !allPageSelected)}
                   />
                 </th>
                 <th scope="col">Phòng / Người thuê</th>
@@ -630,7 +716,7 @@ export default function BillingSeparatedTable({
                                 : 'Chọn để lập hóa đơn hàng loạt'
                               : 'Không đủ điều kiện lập hóa đơn mới'
                           }
-                          onChange={() => onToggleRow?.(row.rowKey)}
+                          /* khóa khi !row.canSelectToCreate. E01457. Tra nơi truyền E00686. */ onChange={() => onToggleRow?.(row.rowKey)}
                         />
                       </td>
 
@@ -645,7 +731,7 @@ export default function BillingSeparatedTable({
                                 style={{ width: 22, height: 22, padding: 0, minHeight: 22 }}
                                 aria-label={isExpanded ? 'Thu gọn các nghĩa vụ' : 'Mở rộng các nghĩa vụ'}
                                 aria-expanded={isExpanded}
-                                onClick={() => toggleExpand(row.rowKey)}
+                                /* hiển thị phụ thuộc multiObligations · xét next.has(rowKey) · cập nhật qua setExpandedKeys. E01458 → H01289. */ onClick={() => toggleExpand(row.rowKey)}
                               >
                                 {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                               </button>
@@ -654,7 +740,7 @@ export default function BillingSeparatedTable({
                               type="button"
                               className="hb-room-trigger"
                               title={row.tenantEmail ? `${row.tenantName} · ${row.tenantEmail}` : row.tenantName}
-                              onClick={() => {
+                              /* onClick của button chuyển tới onOpenRentCycle, onOpenDetail, onOpenMissingUtility. E01459. Tra nơi truyền E00692, E00690. Đích có thể có A00315. */ onClick={() => {
                                 if (isRentService) onOpenRentCycle?.(row);
                                 else if (bill) onOpenDetail?.(bill);
                                 else if (missingUtil && (missingUtil.elecMissing || missingUtil.waterMissing)) {
@@ -757,7 +843,7 @@ export default function BillingSeparatedTable({
                                 <button
                                   type="button"
                                   className="hb-missing-link"
-                                  onClick={() => onOpenRentCycle?.(row)}
+                                  /* «Nợ kỳ trước:» · hiển thị phụ thuộc priorDebtTotal > 0n. E01460. Tra nơi truyền E00692. */ onClick={() => onOpenRentCycle?.(row)}
                                 >
                                   Nợ kỳ trước: {money(priorDebtTotal)}
                                 </button>
@@ -774,7 +860,7 @@ export default function BillingSeparatedTable({
                               {elecNotApplicable ? (
                                 <span className="hb-cell-secondary">Không áp dụng</span>
                               ) : missingUtil?.elecMissing ? (
-                                <Link to={missingUtil.electricityUrl} className="hb-missing-link">
+                                <Link /* Đích theo to · hiển thị phụ thuộc nhánh của missingUtil?.elecMissing. E01461. */ to={missingUtil.electricityUrl} className="hb-missing-link">
                                   <Zap size={12} aria-hidden="true" />
                                   <span>{missingUtil.elecReason}</span>
                                 </Link>
@@ -797,7 +883,7 @@ export default function BillingSeparatedTable({
                               {waterNotApplicable ? (
                                 <span className="hb-cell-secondary">Không áp dụng</span>
                               ) : missingUtil?.waterMissing ? (
-                                <Link to={missingUtil.waterUrl} className="hb-missing-link">
+                                <Link /* Đích theo to · hiển thị phụ thuộc nhánh của missingUtil?.waterMissing. E01462. */ to={missingUtil.waterUrl} className="hb-missing-link">
                                   <Droplets size={12} aria-hidden="true" />
                                   <span>{missingUtil.waterReason}</span>
                                 </Link>
@@ -880,7 +966,7 @@ export default function BillingSeparatedTable({
                                   type="button"
                                   className="hb-btn hb-btn-primary hb-btn-sm"
                                   disabled={busy}
-                                  onClick={() => onOpenConfirmCreate?.([row])}
+                                  /* khóa khi busy · hiển thị phụ thuộc row.canSelectToCreate. E01463. Tra nơi truyền E00689. */ onClick={() => onOpenConfirmCreate?.([row])}
                                 >
                                   <Plus size={13} aria-hidden="true" />
                                   <span>{isServiceOnlyPrepaid ? 'Lập HĐ dịch vụ' : 'Tạo & gửi'}</span>
@@ -899,7 +985,7 @@ export default function BillingSeparatedTable({
                                 <button
                                   type="button"
                                   className="hb-btn hb-btn-secondary hb-btn-sm"
-                                  onClick={() => onOpenDetail?.(bill)}
+                                  /* hiển thị phụ thuộc bill. E01464. Tra nơi truyền E00690. Đích có thể có A00315. */ onClick={() => onOpenDetail?.(bill)}
                                 >
                                   <Eye size={13} aria-hidden="true" />
                                   <span>Xem &amp; thu tiền</span>
@@ -918,7 +1004,7 @@ export default function BillingSeparatedTable({
                                 <button
                                   type="button"
                                   className="hb-btn hb-btn-primary hb-btn-sm"
-                                  onClick={() => onOpenDetailById?.(cov.id)}
+                                  /* hiển thị phụ thuộc !bill && cov && vndValue(cov.outstanding) > 0n. E01465. Tra nơi truyền E00691. Đích có thể có A00315. */ onClick={() => onOpenDetailById?.(cov.id)}
                                 >
                                   <CreditCard size={13} aria-hidden="true" />
                                   <span>Thu tiền HĐ gốc</span>
@@ -937,7 +1023,7 @@ export default function BillingSeparatedTable({
                                 <button
                                   type="button"
                                   className="hb-btn hb-btn-primary hb-btn-sm"
-                                  onClick={() => onOpenDetail?.(oldBill)}
+                                  /* hiển thị phụ thuộc isExpanded. E01466. Tra nơi truyền E00690. Đích có thể có A00315. */ onClick={() => onOpenDetail?.(oldBill)}
                                 >
                                   <CreditCard size={13} aria-hidden="true" />
                                   <span>Thu tiền kỳ trước</span>
@@ -984,14 +1070,14 @@ export default function BillingSeparatedTable({
                         aria-label={`Chọn ${roomLabel}`}
                         checked={checked}
                         style={{ marginTop: 3 }}
-                        onChange={() => onToggleRow?.(row.rowKey)}
+                        /* hiển thị phụ thuộc row.canSelectToCreate. E01467. Tra nơi truyền E00686. */ onChange={() => onToggleRow?.(row.rowKey)}
                       />
                     )}
                     <div className="hb-cell-stack">
                       <button
                         type="button"
                         className="hb-room-trigger"
-                        onClick={() => (isRentService ? onOpenRentCycle?.(row) : bill ? onOpenDetail?.(bill) : onOpenMissingUtility?.(row))}
+                        /* onClick của button chuyển tới onOpenRentCycle, onOpenDetail, onOpenMissingUtility. E01468. Tra nơi truyền E00692, E00690. Đích có thể có A00315. */ onClick={() => (isRentService ? onOpenRentCycle?.(row) : bill ? onOpenDetail?.(bill) : onOpenMissingUtility?.(row))}
                       >
                         {roomLabel}
                       </button>
@@ -1033,7 +1119,7 @@ export default function BillingSeparatedTable({
                 type="button"
                 className="hb-btn hb-btn-secondary hb-btn-sm"
                 disabled={safePage <= 1}
-                onClick={() => onPageChange?.(safePage - 1)}
+                /* khóa khi safePage <= 1 · hiển thị phụ thuộc totalPages > 1. E01469. Tra nơi truyền E00699. */ onClick={() => onPageChange?.(safePage - 1)}
               >
                 <ChevronLeft size={14} aria-hidden="true" />
                 <span>Trước</span>
@@ -1045,7 +1131,7 @@ export default function BillingSeparatedTable({
                 type="button"
                 className="hb-btn hb-btn-secondary hb-btn-sm"
                 disabled={safePage >= totalPages}
-                onClick={() => onPageChange?.(safePage + 1)}
+                /* khóa khi safePage >= totalPages · hiển thị phụ thuộc totalPages > 1. E01470. Tra nơi truyền E00699. */ onClick={() => onPageChange?.(safePage + 1)}
               >
                 <span>Sau</span>
                 <ChevronRight size={14} aria-hidden="true" />
@@ -1063,14 +1149,14 @@ export default function BillingSeparatedTable({
             <strong>{money(selectedTotalValue)}</strong>
           </span>
           <div className="hb-bulk-bar-actions">
-            <button type="button" className="hb-btn hb-btn-sm hb-btn-ghost-dark" onClick={onClearSelection}>
+            <button type="button" className="hb-btn hb-btn-sm hb-btn-ghost-dark" /* «Bỏ chọn» · hiển thị phụ thuộc selectedRows.length > 0. E01471. Tra nơi truyền E00688. */ onClick={onClearSelection}>
               Bỏ chọn
             </button>
             <button
               type="button"
               className="hb-btn hb-btn-sm hb-btn-ghost-dark"
               disabled={busy}
-              onClick={() => onOpenConfirmCreate?.(selectedRows)}
+              /* khóa khi busy · hiển thị phụ thuộc selectedRows.length > 0. E01472. Tra nơi truyền E00689. */ onClick={() => onOpenConfirmCreate?.(selectedRows)}
             >
               <Eye size={13} aria-hidden="true" />
               <span>Xem trước</span>
@@ -1079,7 +1165,7 @@ export default function BillingSeparatedTable({
               type="button"
               className="hb-btn hb-btn-primary hb-btn-sm"
               disabled={busy}
-              onClick={() => onOpenConfirmCreate?.(selectedRows)}
+              /* khóa khi busy · hiển thị phụ thuộc selectedRows.length > 0. E01473. Tra nơi truyền E00689. */ onClick={() => onOpenConfirmCreate?.(selectedRows)}
             >
               <Send size={13} aria-hidden="true" />
               <span>Tạo &amp; gửi hóa đơn ({selectedRows.length})</span>

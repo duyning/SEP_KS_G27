@@ -1,8 +1,21 @@
+/*
+ * Module Tài khoản và phân quyền · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý «hero-illustration».
+ * Phụ thuộc nội bộ gồm «auth-screen-layout.tsx», «tokens.ts».
+ * Điểm đọc đầu tiên gồm «HeroIllustration».
+ * hero-illustration.tsx · F01012 · docs/modules/M06.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import { useIsCompact } from './auth-screen-layout';
 import { authColors, authRadius, authSpacing } from './tokens';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «compact».
+ * Nhận «{ compact: forceCompact }: { compact?: boolean }» từ bên gọi.
+ * Điểm gọi chính gồm «useIsCompact».
+ * Trả về cây giao diện cho React render.
+ */
 export function HeroIllustration({ compact: forceCompact }: { compact?: boolean }) {
   const isScreenCompact = useIsCompact();
   const compact = forceCompact ?? isScreenCompact;

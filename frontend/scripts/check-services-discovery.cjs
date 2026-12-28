@@ -1,10 +1,16 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-services-discovery.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «ok».
+ * check-services-discovery.cjs · F00121 · docs/modules/M04.md.
+ */
 const assert=require('node:assert/strict'),path=require('node:path'),os=require('node:os');const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});try{
  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[],writes=[];page.on('pageerror',error=>errors.push(error.message));
  const categories=[{categoryId:1,name:'Chuyển phòng trọ'},{categoryId:2,name:'Giặt là sinh viên'},{categoryId:3,name:'Dọn dẹp & Vệ sinh'},{categoryId:4,name:'Sửa chữa điện nước, khóa cổng'}];
  const rows=Array.from({length:9},(_,index)=>({serviceId:index+1,providerId:index%4+1,serviceName:['Chuyển trọ gọn nhẹ cùng An','Giặt sấy đồ dùng sinh viên','Dọn phòng trước khi chuyển vào','Sửa chữa điện nước tại nhà'][index%4]+(index>3?` · Cơ sở ${index+1}`:''),categoryId:index%4+1,categoryName:categories[index%4].name,description:'Trao đổi trước với nhà cung cấp để được tư vấn phạm vi công việc. Dịch vụ hỗ trợ người thuê trọ, sinh viên và người đi làm quanh Hòa Lạc.',serviceArea:index%2?'Bình Yên, Thạch Hòa':'Tân Xã, Khu CNC Hòa Lạc',providerName:index%2?'Lê Thị Thảo':'Nguyễn Văn An',contactPhone:'0912345678',contactEmail:'dichvu@example.test',price:index===8?null:150000+index*10000,pricingType:index===8?'NEGOTIABLE':index%2?'FROM':'FIXED',pricingLabel:index===8?'Thỏa thuận':`${index%2?'Từ ':''}${(150000+index*10000).toLocaleString('vi-VN')} VNĐ`,activeState:'ACTIVE',publicEligible:true}));
  let mode='data',registration=null;
- await page.route('**/api/**',async route=>{const req=route.request(),url=new URL(req.url()),p=url.pathname,ok=data=>route.fulfill({json:{success:true,data}});if(req.method()!=='GET')writes.push({method:req.method(),path:p});
+ await page.route('**/api/**',async route=>{/* Điểm gọi chính gồm «route.fulfill». Nhận «data» từ bên gọi. */ const req=route.request(),url=new URL(req.url()),p=url.pathname,ok=data=>route.fulfill({json:{success:true,data}});if(req.method()!=='GET')writes.push({method:req.method(),path:p});
   if(p==='/api/auth/me')return ok({userId:11,role:'USER',fullName:'Người đăng ký kiểm thử',email:'user@test.local',phoneNumber:'0912345678'});
   if(p==='/api/services/categories'||p==='/api/service-registrations/categories')return ok(categories);
   if(p==='/api/services'){if(mode==='error')return route.fulfill({status:500,json:{success:false,message:'Máy chủ kiểm thử tạm ngừng'}});return ok(mode==='empty'?[]:rows)}

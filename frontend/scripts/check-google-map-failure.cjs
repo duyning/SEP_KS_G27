@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-google-map-failure.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «broken», «MapDouble», «constructor», «setCenter», «setZoom», «getZoom», «fitBounds».
+ * check-google-map-failure.cjs · F00051 · docs/modules/M05.md.
+ */
 // Simulate the SDK errors from the user's console on the real host property route.
 // No live Google requests, credentials, or database writes are used.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
@@ -10,27 +16,76 @@ const base=process.env.MAP_FAILURE_TEST_URL||'http://127.0.0.1:5198';
   page.on('pageerror',error=>errors.push(error.message));
   await page.addInitScript(mode=>{
    sessionStorage.setItem('hlrcs_access_token','map-failure-fixture');
+   /*
+    * Xử lý «broken» trong phạm vi Google · bản đồ.
+    * Xử lý lỗi qua «TypeError».
+    * Điểm gọi trong mã gồm «setMapTypeId», «remove», «constructor».
+    * H00114 được tham chiếu từ setMapTypeId, remove.
+    */
    const broken=()=>{throw new TypeError("Cannot read properties of undefined (reading 'get')");};
+   /* Tổ chức phương thức và trạng thái cho bản đồ. */
    class MapDouble{
+    /* Xử lý «constructor» trong phạm vi Google · bản đồ. */
     constructor(){window.__testGoogleMap=this;}
-    setCenter(){}setZoom(){}getZoom(){return 16;}fitBounds(){}
+    /* Đồng bộ hoặc cập nhật «setCenter» trong phạm vi Google · bản đồ. */
+    setCenter(){}/* Đồng bộ hoặc cập nhật «setZoom» trong phạm vi Google · bản đồ. */ setZoom(){}/* Đọc hoặc tra cứu «getZoom» trong phạm vi Google · bản đồ. */ getZoom(){return 16;}/* Xử lý «fitBounds» trong phạm vi Google · bản đồ. */ fitBounds(){}
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «mode==='controls'».
+     * Điểm gọi chính gồm «broken».
+     */
     setMapTypeId(){if(mode==='controls')broken();}
-    addListener(name,fn){if(name==='tilesloaded')queueMicrotask(fn);return {remove(){if(mode==='cleanup')broken();}};}
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «name==='tilesloaded'».
+     * Nhận «name» · tên, «fn» từ bên gọi.
+     * Điểm gọi chính gồm «queueMicrotask».
+     */
+    addListener(name,fn){if(name==='tilesloaded')queueMicrotask(fn);return {/* Các điều kiện ảnh hưởng đến kết quả gồm «mode==='cleanup'». Điểm gọi chính gồm «broken». */ remove(){if(mode==='cleanup')broken();}};}
    }
+   /* Tổ chức phương thức và trạng thái cho nhà trọ, phòng và tìm kiếm. */
    class MarkerDouble extends EventTarget{
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «mode==='constructor'».
+     * Nhận «options» từ bên gọi.
+     * Điểm gọi chính gồm «broken».
+     */
     constructor(options){super();if(mode==='constructor')broken();this.savedPosition=options.position;this.map=options.map;window.__testGoogleMarker=this;}
+    /* Xử lý «position» trong phạm vi Google · bản đồ. */
     get position(){return this.savedPosition;}
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «mode==='position'».
+     * Nhận «value» từ bên gọi.
+     * Điểm gọi chính gồm «broken».
+     */
     set position(value){if(mode==='position')broken();this.savedPosition=value;}
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «mode==='listener'».
+     * Nhận «name» · tên, «fn» từ bên gọi.
+     * Điểm gọi chính gồm «broken», «addEventListener».
+     */
     addEventListener(name,fn){if(mode==='listener')broken();super.addEventListener(name,fn);}
+    /*
+     * Tạo hoặc ghi nhận «addListener» trong phạm vi Google · bản đồ.
+     * Xử lý lỗi qua «Error».
+     */
     addListener(){throw new Error('Deprecated marker.addListener must not be called');}
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «mode==='cleanup'».
+     * Nhận «name» · tên, «fn» từ bên gọi.
+     * Điểm gọi chính gồm «broken», «removeEventListener».
+     */
     removeEventListener(name,fn){if(mode==='cleanup')broken();super.removeEventListener(name,fn);}
    }
-   class InfoDouble{constructor(){}open(){}close(){if(mode==='cleanup')broken();}}
-   window.google={maps:{importLibrary:async name=>name==='maps'?{Map:MapDouble,InfoWindow:InfoDouble}:{AdvancedMarkerElement:MarkerDouble},event:{trigger(){},clearInstanceListeners(){if(mode==='cleanup')broken();}}}};
+   /* Tổ chức phương thức và trạng thái cho nhà trọ, phòng và tìm kiếm. */
+   class InfoDouble{/* Xử lý «constructor» trong phạm vi Google · bản đồ. */ constructor(){}/* Xử lý «open» trong phạm vi Google · bản đồ. */ open(){}/* Các điều kiện ảnh hưởng đến kết quả gồm «mode==='cleanup'». Điểm gọi chính gồm «broken». */ close(){if(mode==='cleanup')broken();}}
+   window.google={maps:{/* Các điều kiện ảnh hưởng đến kết quả gồm «name==='maps'». Nhận «name» · tên từ bên gọi. Trả về Promise khi thao tác bất đồng bộ kết thúc. */ importLibrary:async name=>name==='maps'?{Map:MapDouble,InfoWindow:InfoDouble}:{AdvancedMarkerElement:MarkerDouble},event:{/* Xử lý «trigger» trong phạm vi Google · bản đồ. */ trigger(){},/* Các điều kiện ảnh hưởng đến kết quả gồm «mode==='cleanup'». Điểm gọi chính gồm «broken». */ clearInstanceListeners(){if(mode==='cleanup')broken();}}}};
   },mode);
   await page.route('https://**/*',route=>route.abort());
   await page.route('**/api/**',route=>{
    assert.equal(route.request().method(),'GET','No writes permitted');
+   /*
+    * Điểm gọi chính gồm «route.fulfill».
+    * Nhận «data» từ bên gọi.
+    */
    const p=new URL(route.request().url()).pathname,ok=data=>route.fulfill({json:{success:true,data}});
    if(p==='/api/auth/me')return ok({userId:1,fullName:'Chủ trọ kiểm thử',role:'ROOM_HOST'});
    if(p==='/api/host/property')return ok({records:[{propertyId:3,registrationId:10,name:'Nhà trọ kiểm thử bản đồ',address:'Mục Uyên, Hạ Bằng, Hà Nội',displayStatus:'VISIBLE',verified:true,photos:[],documents:[],amenities:[],selectedRules:[],latitude:21.0196169,longitude:105.5517238,roomTypeCount:1,totalRooms:3,vacantRooms:2,pendingViewingCount:0,reverificationRequired:false}]});

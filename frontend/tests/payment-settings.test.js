@@ -1,3 +1,9 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của thanh toán qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «bank-account-helpers.js», «payment-settings.js».
+ * payment-settings.test.js · F00870 · docs/modules/M02.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

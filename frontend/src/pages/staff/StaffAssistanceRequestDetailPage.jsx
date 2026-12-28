@@ -1,3 +1,12 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Màn hình hoặc route cho vận hành · hỗ trợ.
+ * Phụ thuộc nội bộ gồm «OperationsLink.jsx», «PortalUI.jsx», «DemoNoticeBanner.jsx», «Field.jsx», «Modal.jsx», «StatusBadge.jsx», «MotionUI.jsx».
+ * Được tham chiếu từ «PortalScreens.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «StaffAssistanceRequestDetailPage», «handleSendReply», «handleExecuteAction».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * StaffAssistanceRequestDetailPage.jsx · F00518 · docs/modules/M13.md. Mở qua /staff/assistance/detail, /admin/assistance/detail. STAFF, ADMIN, ADMIN.
+ */
 import Link from '../../components/OperationsLink.jsx';
 import UIField from '../../components/common/Field.jsx';
 import { MotionButton, AnimatePresence } from '../../components/motion/MotionUI.jsx';
@@ -27,6 +36,12 @@ import {
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../components/PortalUI.jsx';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!currentReq», «msg.senderRole === 'STAFF'», «currentReq.status !== 'RESOLVED'».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []».
+ * Điểm gọi chính gồm «useSearchParams», «useNavigate», «useAuth», «useToast», «params.get», «useState».
+ * Trả về cây giao diện cho React render.
+ */
 export default function StaffAssistanceRequestDetailPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -34,25 +49,36 @@ export default function StaffAssistanceRequestDetailPage() {
   const notify = useToast();
   const requestId = params.get('id') || 'REQ-2026-001';
 
+  /* Trạng thái «requests» được cập nhật qua «setRequests». K03122 · Nơi đặt lại gồm handleSendReply, handleExecuteAction. */
   const [requests, setRequests] = useState(() => loadSupportTickets());
+  /* Hiệu ứng liên quan đến «subscribeSupportTickets» với danh sách phụ thuộc rỗng. */
   useEffect(() => subscribeSupportTickets(setRequests), []);
   const currentReq = requests.find(r => r.id === requestId) || requests[0];
 
+  /* Trạng thái «replyText» được cập nhật qua «setReplyText». K03124 · Nơi đặt lại gồm handleSendReply. */
   const [replyText, setReplyText] = useState('');
+  /* Trạng thái «actionModal» được cập nhật qua «setActionModal». K03125 · Nơi đặt lại gồm handleExecuteAction. */
   const [actionModal, setActionModal] = useState(null); // 'IN_PROGRESS' | 'WAITING_FOR_HOST' | 'RESOLVED'
+  /* Trạng thái «actionNote» được cập nhật qua «setActionNote». K03126 · Nơi đặt lại gồm handleExecuteAction. */
   const [actionNote, setActionNote] = useState('');
 
   if (!currentReq) {
     return (
       <div className="portal-page-container staff-content" style={{ textAlign: 'center', padding: '60px 20px' }}>
         <h2>Không tìm thấy yêu cầu hỗ trợ</h2>
-        <Link to="/staff/assistance" className="p-button primary">
+        <Link /* «Quay lại danh sách» · Đích «/staff/assistance». E03455. */ to="/staff/assistance" className="p-button primary">
           Quay lại danh sách
         </Link>
       </div>
     );
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!replyText.trim()».
+   * Điểm gọi chính gồm «replyText.trim», «appendSupportReply», «notify».
+   * Các lời gọi cập nhật gồm «setRequests», «setReplyText».
+   * H02501 nhận thao tác từ E03458.
+   */
   const handleSendReply = () => {
     if (!replyText.trim()) return;
     const { tickets } = appendSupportReply(currentReq.id, {
@@ -65,6 +91,12 @@ export default function StaffAssistanceRequestDetailPage() {
     notify('Đã gửi phản hồi nghiệp vụ tới Chủ trọ!', 'success');
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!actionModal».
+   * Điểm gọi chính gồm «transitionSupportTicketStatus», «notify».
+   * Các lời gọi cập nhật gồm «setRequests», «setActionModal», «setActionNote».
+   * H02502 nhận thao tác từ E03465.
+   */
   const handleExecuteAction = () => {
     if (!actionModal) return;
     const { ticket, tickets } = transitionSupportTicketStatus(currentReq.id, {
@@ -87,7 +119,7 @@ export default function StaffAssistanceRequestDetailPage() {
       {/* Back Link & Header */}
       <div style={{ marginBottom: '16px' }}>
         <Link
-          to="/staff/assistance"
+          /* «Quay lại danh sách yêu cầu» · Đích «/staff/assistance». E03456. */ to="/staff/assistance"
           style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: '#0f766e', fontWeight: '600', textDecoration: 'none', marginBottom: '8px' }}
         >
           <ArrowLeft size={16} /> Quay lại danh sách yêu cầu
@@ -179,7 +211,7 @@ export default function StaffAssistanceRequestDetailPage() {
                     rows={3}
                     placeholder="Nhập hướng dẫn xử lý, yêu cầu thông tin hoặc kết quả kiểm tra..."
                     value={replyText}
-                    onChange={e => setReplyText(e.target.value)}
+                    /* «Nhập hướng dẫn xử lý, yêu cầu thông tin hoặc kết quả kiểm tra...» · hiển thị phụ thuộc currentReq.status !== 'RESOLVED' · cập nhật qua setReplyText. E03457. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setReplyText(e.target.value)}
                     style={{ flex: 1, padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px' }}
                   />
                 </div>
@@ -187,7 +219,7 @@ export default function StaffAssistanceRequestDetailPage() {
                   <MotionButton
                     type="button"
                     className="p-button primary"
-                    onClick={handleSendReply}
+                    /* «Gửi phản hồi» · hiển thị phụ thuộc currentReq.status !== 'RESOLVED' · xét !replyText.trim() · cập nhật qua setRequests, setReplyText. E03458 → H02501. */ onClick={handleSendReply}
                   >
                     <Send size={15} /> Gửi phản hồi
                   </MotionButton>
@@ -255,7 +287,7 @@ export default function StaffAssistanceRequestDetailPage() {
                     type="button"
                     className="p-button primary"
                     style={{ background: '#2563eb', borderColor: '#2563eb', padding: '10px' }}
-                    onClick={() => { setActionModal('IN_PROGRESS'); setActionNote(''); }}
+                    /* «Tiếp nhận xử lý yêu cầu» · hiển thị phụ thuộc currentReq.status === 'PENDING' · cập nhật qua setActionModal, setActionNote. E03459. */ onClick={() => { setActionModal('IN_PROGRESS'); setActionNote(''); }}
                   >
                     Tiếp nhận xử lý yêu cầu
                   </MotionButton>
@@ -264,7 +296,7 @@ export default function StaffAssistanceRequestDetailPage() {
                   type="button"
                   className="p-button"
                   style={{ color: '#d97706', borderColor: '#fde68a', padding: '10px' }}
-                  onClick={() => { setActionModal('WAITING_FOR_HOST'); setActionNote(''); }}
+                  /* «Yêu cầu Host bổ sung thông tin» · hiển thị phụ thuộc nhánh của currentReq.status !== 'RESOLVED' · cập nhật qua setActionModal, setActionNote. E03460. */ onClick={() => { setActionModal('WAITING_FOR_HOST'); setActionNote(''); }}
                 >
                   Yêu cầu Host bổ sung thông tin
                 </MotionButton>
@@ -272,7 +304,7 @@ export default function StaffAssistanceRequestDetailPage() {
                   type="button"
                   className="p-button primary"
                   style={{ background: '#10b981', borderColor: '#10b981', padding: '10px' }}
-                  onClick={() => { setActionModal('RESOLVED'); setActionNote(''); }}
+                  /* «Hoàn tất / Giải quyết yêu cầu» · hiển thị phụ thuộc nhánh của currentReq.status !== 'RESOLVED' · cập nhật qua setActionModal, setActionNote. E03461. */ onClick={() => { setActionModal('RESOLVED'); setActionNote(''); }}
                 >
                   Hoàn tất / Giải quyết yêu cầu
                 </MotionButton>
@@ -295,7 +327,7 @@ export default function StaffAssistanceRequestDetailPage() {
       <AnimatePresence>{actionModal && (
         <Modal
           isOpen={true}
-          onClose={() => setActionModal(null)}
+          /* hiển thị phụ thuộc actionModal · cập nhật qua setActionModal. E03462. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setActionModal(null)}
           title={
             actionModal === 'IN_PROGRESS' ? 'Tiếp nhận xử lý yêu cầu' :
             actionModal === 'WAITING_FOR_HOST' ? 'Yêu cầu Host bổ sung thông tin' :
@@ -317,18 +349,18 @@ export default function StaffAssistanceRequestDetailPage() {
                 rows={3}
                 placeholder="Nhập ghi chú vào nhật ký..."
                 value={actionNote}
-                onChange={e => setActionNote(e.target.value)}
+                /* «Nhập ghi chú vào nhật ký...» · hiển thị phụ thuộc actionModal · cập nhật qua setActionNote. E03463. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setActionNote(e.target.value)}
                 style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px' }}
               />
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <MotionButton type="button" className="p-button" onClick={() => setActionModal(null)}>
+              <MotionButton type="button" className="p-button" /* «Hủy» · hiển thị phụ thuộc actionModal · cập nhật qua setActionModal. E03464. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setActionModal(null)}>
                 Hủy
               </MotionButton>
               <MotionButton
                 type="button"
                 className="p-button primary"
-                onClick={handleExecuteAction}
+                /* «Xác nhận» · hiển thị phụ thuộc actionModal · xét !actionModal · cập nhật qua setRequests, setActionModal, setActionNote. E03465 → H02502. */ onClick={handleExecuteAction}
               >
                 Xác nhận
               </MotionButton>

@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-community.cjs» cho cộng đồng và kiểm duyệt.
+ * Điểm đọc đầu tiên gồm «main», «login», «openForm», «closeButton», «cancelButton».
+ * check-community.cjs · F00045 · docs/modules/M08.md.
+ */
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -9,6 +15,13 @@ if (process.env.COMMUNITY_ISOLATED_TEST !== '1' || !process.env.FRONTEND_URL) {
 const base = process.env.FRONTEND_URL;
 const output = process.env.CHECK_OUTPUT || path.resolve(__dirname, '../../logs');
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «viewport.width === 1366 || viewport.width === 390», «remaining».
+ * Dùng đường dẫn API làm dữ liệu của kịch bản kiểm tra.
+ * Điểm gọi chính gồm «chromium.launch», «Date.now», «Promise.all», «browser.newContext», «contexts.map», «context.newPage».
+ * Các lời gọi cập nhật gồm «setValue.call».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function main() {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   const errors = [];
@@ -17,6 +30,12 @@ async function main() {
     const contexts = await Promise.all([browser.newContext(), browser.newContext(), browser.newContext()]);
     const [author, staff, guest] = await Promise.all(contexts.map(context => context.newPage()));
     for (const page of [author, staff, guest]) page.on('pageerror', error => errors.push(error.message));
+    /*
+     * Điểm gọi chính gồm «page.goto», «fill», «page.locator», «click», «page.waitForURL».
+     * Nhận «page» · trang kết quả, «email» · địa chỉ thư điện tử từ bên gọi.
+     * Điểm gọi trong mã gồm «main».
+     * H00081 được tham chiếu từ main.
+     */
     async function login(page, email) {
       await page.goto(`${base}/login`);
       await page.locator('#loginIdentifier').fill(email);
@@ -26,8 +45,23 @@ async function main() {
     }
     await login(author, 'user@hlrcs.com');
     await author.goto(`${base}/community`);
+    /*
+     * Điểm gọi chính gồm «click», «author.getByRole».
+     * Điểm gọi trong mã gồm «main».
+     * H00082 được tham chiếu từ main.
+     */
     const openForm = () => author.getByRole('button', { name: 'Đăng bài viết mới', exact: true }).click();
+    /*
+     * Điểm gọi chính gồm «getByRole», «author.getByRole».
+     * Điểm gọi trong mã gồm «main».
+     * H00083 được tham chiếu từ main.
+     */
     const closeButton = () => author.getByRole('dialog').getByRole('button', { name: 'Đóng', exact: true });
+    /*
+     * Điểm gọi chính gồm «getByRole», «author.getByRole».
+     * Điểm gọi trong mã gồm «main».
+     * H00084 được tham chiếu từ main.
+     */
     const cancelButton = () => author.getByRole('dialog').getByRole('button', { name: 'Hủy', exact: true });
     for (const viewport of [{ width: 1366, height: 768 }, { width: 1280, height: 720 }, { width: 1024, height: 768 }, { width: 390, height: 844 }]) {
       await author.setViewportSize(viewport);

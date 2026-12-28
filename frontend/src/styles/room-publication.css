@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho phòng với nhóm bộ chọn như «.rp-page», «.rp-icon», «.rp-notice», «.rp-selection».
+ * Được tham chiếu từ «RoomPublicationPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * room-publication.css · F00765 · docs/modules/M05.md.
+ */
 .rp-page{max-width:1100px;margin:auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;color:#0f172a}
 .rp-page>header{display:flex;align-items:center;gap:14px;margin:22px 0 14px}.rp-page h1{font-size:24px;margin:0 0 6px}.rp-page p{color:#475569;line-height:1.65;margin:0 0 14px}.rp-page>header p{margin:0}.rp-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:#f0fdfa;color:#0f766e;flex-shrink:0}
 .rp-notice{display:flex;gap:10px;padding:14px;border:1px solid #fde68a;border-radius:10px;background:#fffbeb;color:#92400e;font-size:13px;line-height:1.6}.rp-notice svg{flex-shrink:0;margin-top:2px}

@@ -1,3 +1,12 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý hợp đồng · quét tài liệu · bảng tính.
+ * Phụ thuộc nội bộ gồm «inline-error.tsx», «primary-button.tsx», «tokens.ts», «animated-pressable.tsx», «motion.ts», «auth.ts», «contract-scan-upload.ts».
+ * Được tham chiếu từ «contract-create.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ContractScanSheet», «ContractScanSheetContent», «handleClose», «addFile», «pickPdfOrFile», «pickImage», «handleRunScan».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * contract-scan-sheet.tsx · F01045 · docs/modules/M03.md.
+ */
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -29,6 +38,11 @@ import {
   validateScanUploadFiles,
 } from '@/services/contract-wizard';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function ContractScanSheet({
   visible,
   roomId,
@@ -55,12 +69,18 @@ export function ContractScanSheet({
       roomId={roomId}
       roomNumber={roomNumber}
       scanAvailable={scanAvailable}
-      onClose={onClose}
-      onApply={onApply}
+      /* onClose của ContractScanSheetContent chuyển tới onClose. E04857. Tra nơi truyền E03988. */ onClose={onClose}
+      /* onApply của ContractScanSheetContent chuyển tới onApply. E04858. Tra nơi truyền E03989. */ onApply={onApply}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced», «!result», «item.mimeType === 'application/pdf'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useState», «files.map», «toFixed», «result.pages.map».
+ * Trả về cây giao diện cho React render.
+ */
 function ContractScanSheetContent({
   roomId,
   roomNumber,
@@ -80,18 +100,38 @@ function ContractScanSheetContent({
   }) => void;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Trạng thái «files» · các tệp được cập nhật qua «setFiles». K04368 · Nơi đặt lại gồm addFile. */
   const [files, setFiles] = useState<ScanLocalFile[]>([]);
+  /* Trạng thái «consent» được cập nhật qua «setConsent». */
   const [consent, setConsent] = useState(false);
+  /* Trạng thái «busy» được cập nhật qua «setBusy». K04370 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm handleRunScan. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError». K04371 · Nơi đặt lại gồm addFile, pickPdfOrFile, pickImage. */
   const [error, setError] = useState<string | null>(null);
+  /* Trạng thái «result» được cập nhật qua «setResult». K04372 · Nơi đặt lại gồm handleRunScan. */
   const [result, setResult] = useState<ContractScanResult | null>(null);
+  /* Trạng thái «editedTexts» được cập nhật qua «setEditedTexts». K04373 · Nơi đặt lại gồm handleRunScan. */
   const [editedTexts, setEditedTexts] = useState<Record<string, string>>({});
+  /* Trạng thái «verified» được cập nhật qua «setVerified». K04374 · Nơi đặt lại gồm handleRunScan. */
   const [verified, setVerified] = useState(false);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!busy».
+   * Điểm gọi chính gồm «onClose».
+   * H04454 nhận thao tác từ E04859, E04860.
+   */
   const handleClose = () => {
     if (!busy) onClose();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «validationErr».
+   * Nhận «next: ScanLocalFile[]» từ bên gọi.
+   * Điểm gọi chính gồm «slice», «validateScanUploadFiles».
+   * Các lời gọi cập nhật gồm «setError», «setFiles».
+   * Điểm gọi trong mã gồm «pickPdfOrFile», «pickImage».
+   * H04455 được tham chiếu từ pickPdfOrFile, pickImage.
+   */
   const addFile = (next: ScanLocalFile[]) => {
     setError(null);
     const merged = [...files, ...next].slice(0, SCAN_MAX_FILES);
@@ -103,6 +143,14 @@ function ContractScanSheetContent({
     setFiles(merged);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy || files.length >= SCAN_MAX_FILES», «res.canceled || !res.assets?.length», «lowerName.endsWith('.docx')».
+   * Điểm gọi chính gồm «DocumentPicker.getDocumentAsync», «res.assets.map», «toLowerCase», «lowerName.endsWith», «Date.now», «addFile».
+   * Các lời gọi cập nhật gồm «setError».
+   * Xử lý lỗi qua «catch».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H04456 nhận thao tác từ E04861.
+   */
   const pickPdfOrFile = async () => {
     if (busy || files.length >= SCAN_MAX_FILES) return;
     setError(null);
@@ -132,6 +180,14 @@ function ContractScanSheetContent({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy || files.length >= SCAN_MAX_FILES», «fromCamera», «!perm.granted».
+   * Nhận «fromCamera: boolean» từ bên gọi.
+   * Điểm gọi chính gồm «ImagePicker.requestCameraPermissionsAsync», «ImagePicker.requestMediaLibraryPermissionsAsync», «ImagePicker.launchCameraAsync», «ImagePicker.launchImageLibraryAsync», «res.assets.map», «Date.now».
+   * Các lời gọi cập nhật gồm «setError».
+   * Xử lý lỗi qua «catch».
+   * H04457 nhận thao tác từ E04862, E04863.
+   */
   const pickImage = async (fromCamera: boolean) => {
     if (busy || files.length >= SCAN_MAX_FILES) return;
     setError(null);
@@ -170,6 +226,13 @@ function ContractScanSheetContent({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «fileErr», «!consent», «controller.signal.aborted».
+   * Điểm gọi chính gồm «validateScanUploadFiles», «controller.abort», «tokenStore.get», «scanContractFilesNative», «triggerHaptic», «clearTimeout».
+   * Các lời gọi cập nhật gồm «setError», «setBusy», «setTimeout», «setResult», «setEditedTexts», «setVerified».
+   * Xử lý lỗi qua «err».
+   * H04458 nhận thao tác từ E04868.
+   */
   const handleRunScan = async () => {
     const fileErr = validateScanUploadFiles(files);
     if (fileErr) {
@@ -211,6 +274,12 @@ function ContractScanSheetContent({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!result || !verified», «!combined.trim()».
+   * Điểm gọi chính gồm «join», «filter», «result.pages.map», «trim», «combined.trim», «slice».
+   * Các lời gọi cập nhật gồm «setError».
+   * H04459 nhận thao tác từ E04870.
+   */
   const handleApplyResult = () => {
     if (!result || !verified) return;
     const combined = result.pages
@@ -235,7 +304,7 @@ function ContractScanSheetContent({
     <Modal
       animationType={reduced ? 'none' : 'slide'}
       presentationStyle="fullScreen"
-      onRequestClose={handleClose}
+      /* xét !busy. E04859 → H04454. */ onRequestClose={handleClose}
     >
       <SafeAreaView style={s.screen} edges={['top', 'bottom', 'left', 'right']}>
         <View style={s.header}>
@@ -243,7 +312,7 @@ function ContractScanSheetContent({
             disabled={busy}
             accessibilityLabel="Đóng quét mẫu hợp đồng"
             style={s.backBtn}
-            onPress={handleClose}
+            /* khóa khi busy · xét !busy. E04860 → H04454. */ onPress={handleClose}
           >
             <Feather name="arrow-left" size={20} color={c.forestInk} />
           </AnimatedPressable>
@@ -282,7 +351,7 @@ function ContractScanSheetContent({
                     scaleTo={0.98}
                     disabled={busy || files.length >= SCAN_MAX_FILES}
                     style={s.pickBtn}
-                    onPress={() => {
+                    /* khóa khi busy || files.length >= SCAN_MAX_FILES · hiển thị phụ thuộc nhánh của !result · xét busy || files.length >= SCAN_MAX_FILES · cập nhật qua setError. E04861 → H04456. */ onPress={() => {
                       void pickPdfOrFile();
                     }}
                   >
@@ -293,7 +362,7 @@ function ContractScanSheetContent({
                     scaleTo={0.98}
                     disabled={busy || files.length >= SCAN_MAX_FILES}
                     style={s.pickBtn}
-                    onPress={() => {
+                    /* khóa khi busy || files.length >= SCAN_MAX_FILES · hiển thị phụ thuộc nhánh của !result · xét busy || files.length >= SCAN_MAX_FILES · cập nhật qua setError. E04862 → H04457. */ onPress={() => {
                       void pickImage(false);
                     }}
                   >
@@ -304,7 +373,7 @@ function ContractScanSheetContent({
                     scaleTo={0.98}
                     disabled={busy || files.length >= SCAN_MAX_FILES}
                     style={s.pickBtn}
-                    onPress={() => {
+                    /* khóa khi busy || files.length >= SCAN_MAX_FILES · hiển thị phụ thuộc nhánh của !result · xét busy || files.length >= SCAN_MAX_FILES · cập nhật qua setError. E04863 → H04457. */ onPress={() => {
                       void pickImage(true);
                     }}
                   >
@@ -334,7 +403,7 @@ function ContractScanSheetContent({
                           disabled={busy}
                           accessibilityLabel={`Xóa tệp ${item.fileName}`}
                           style={s.removeBtn}
-                          onPress={() => setFiles(prev => prev.filter(f => f.id !== item.id))}
+                          /* khóa khi busy · hiển thị phụ thuộc files.length > 0 · cập nhật qua setFiles. E04864. */ onPress={() => setFiles(prev => prev.filter(f => f.id !== item.id))}
                         >
                           <Feather name="trash-2" size={15} color={c.error} />
                         </AnimatedPressable>
@@ -351,7 +420,7 @@ function ContractScanSheetContent({
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: consent }}
                   style={s.checkRow}
-                  onPress={() => setConsent(v => !v)}
+                  /* khóa khi busy · hiển thị phụ thuộc nhánh của !result · cập nhật qua setConsent. E04865. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setConsent(v => !v)}
                 >
                   <View style={[s.checkbox, consent && s.checkboxActive]}>
                     {consent && <Feather name="check" size={13} color="#FFFFFF" />}
@@ -413,7 +482,7 @@ function ContractScanSheetContent({
 
                   <TextInput
                     value={editedTexts[page.pageId] ?? ''}
-                    onChangeText={val =>
+                    /* «Nội dung trang hợp đồng...» · hiển thị phụ thuộc nhánh của !result · cập nhật qua setEditedTexts. E04866. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={val =>
                       setEditedTexts(prev => ({ ...prev, [page.pageId]: val }))
                     }
                     multiline
@@ -431,7 +500,7 @@ function ContractScanSheetContent({
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: verified }}
                   style={s.checkRow}
-                  onPress={() => setVerified(v => !v)}
+                  /* hiển thị phụ thuộc nhánh của !result · cập nhật qua setVerified. E04867. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setVerified(v => !v)}
                 >
                   <View style={[s.checkbox, verified && s.checkboxActive]}>
                     {verified && <Feather name="check" size={13} color="#FFFFFF" />}
@@ -453,7 +522,7 @@ function ContractScanSheetContent({
               title={busy ? 'Đang trích xuất nội dung…' : 'Trích xuất nội dung hợp đồng'}
               loading={busy}
               disabled={busy || files.length === 0 || !consent}
-              onPress={() => {
+              /* khóa khi busy || files.length === 0 || !consent · hiển thị phụ thuộc nhánh của !result · xét fileErr · cập nhật qua setError, setBusy, setTimeout. E04868 → H04458. */ onPress={() => {
                 void handleRunScan();
               }}
             />
@@ -462,7 +531,7 @@ function ContractScanSheetContent({
               <AnimatedPressable
                 scaleTo={0.98}
                 style={s.secondaryBtn}
-                onPress={() => {
+                /* hiển thị phụ thuộc nhánh của !result · cập nhật qua setResult, setVerified. E04869. */ onPress={() => {
                   setResult(null);
                   setVerified(false);
                 }}
@@ -473,7 +542,7 @@ function ContractScanSheetContent({
                 <PrimaryButton
                   title="Áp dụng mẫu đã đối chiếu"
                   disabled={!verified}
-                  onPress={handleApplyResult}
+                  /* «Áp dụng mẫu đã đối chiếu» · khóa khi !verified · hiển thị phụ thuộc nhánh của !result · xét !result || !verified · cập nhật qua setError. E04870 → H04459. */ onPress={handleApplyResult}
                 />
               </View>
             </View>

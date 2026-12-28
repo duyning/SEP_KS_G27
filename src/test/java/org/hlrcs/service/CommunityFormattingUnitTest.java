@@ -1,13 +1,47 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «FieldValidationException.java».
+ * Điểm đọc đầu tiên gồm «CommunityFormattingUnitTest», «doc», «paragraph», «text», «formattingCases».
+ * CommunityFormattingUnitTest.java · F01958 · docs/modules/M08.md.
+ */
 package org.hlrcs.service;
 import org.hlrcs.exception.FieldValidationException;
 import org.junit.jupiter.api.*;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng.
+ * Kế thừa «CommunityUnitSupport».
+ */
 class CommunityFormattingUnitTest extends CommunityUnitSupport {
+    /*
+     * Xử lý «doc» trong phạm vi cộng đồng.
+     * Đầu vào gồm «children» · nội dung lồng bên trong (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CommunityFormattingUnitTest.formattingCases».
+     */
     static String doc(String children){return "{\"type\":\"doc\",\"content\":["+children+"]}";}
+    /*
+     * Xử lý «paragraph» trong phạm vi cộng đồng.
+     * Đầu vào gồm «children» · nội dung lồng bên trong (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CommunityFormattingUnitTest.formattingCases».
+     */
     static String paragraph(String children){return "{\"type\":\"paragraph\",\"content\":["+children+"]}";}
+    /*
+     * Xử lý «text» trong phạm vi cộng đồng.
+     * Đầu vào gồm «value» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CommunityFormattingUnitTest.formattingCases».
+     */
     static String text(String value){return "{\"type\":\"text\",\"text\":\""+value+"\"}";}
+    /*
+     * Thao tác chính đi qua «add», «assertEquals», «value.equals», «CommunityPostFormatting.validate», «assertNull».
+     * Trả về «List<DynamicTest>» với các giá trị trực tiếp như «cases».
+     * T01189 đối chiếu qua assertEquals, assertNull, assertThrows.
+     */
     @TestFactory List<DynamicTest> formattingCases(){
         for(String font:List.of("default","serif","mono"))for(String size:List.of("small","normal","large"))for(String marks:List.of("","b","i","u","biu"))add("CommunityPostFormatting.validate","Normal","legacy="+font+":"+size+":"+marks,"Accept supported font/size/marks; default normal empty marks =>null",()->{
             String value=font+":"+size+":"+marks;assertEquals(value.equals("default:normal:")?null:value,CommunityPostFormatting.validate(JSON,value,"content"));

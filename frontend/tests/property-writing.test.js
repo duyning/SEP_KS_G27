@@ -1,3 +1,10 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của nhà trọ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «property-registration.js», «property-writing.js».
+ * Điểm đọc đầu tiên gồm «getItem», «suggest».
+ * property-writing.test.js · F00878 · docs/modules/M05.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildPropertyDescriptionDraft,descriptionFacts,getPropertyDescriptionSuggestion} from '../src/services/property-writing.js';
@@ -11,8 +18,8 @@ const form = {
   description: 'Mô tả hiện tại.', contactPhone: '0912345678', photos: ['private-image'],
 };
 
-globalThis.sessionStorage = {getItem: () => null};
-globalThis.localStorage = {getItem: () => null};
+globalThis.sessionStorage = {/* Đọc hoặc tra cứu «getItem» trong phạm vi nhà trọ. */ getItem: () => null};
+globalThis.localStorage = {/* Đọc hoặc tra cứu «getItem» trong phạm vi nhà trọ. */ getItem: () => null};
 
 test('local drafts use form facts and work with only a valid name and type', () => {
   const draft = buildPropertyDescriptionDraft(form);
@@ -30,6 +37,7 @@ test('local drafts use form facts and work with only a valid name and type', () 
 test('AI success stays distinct from local drafts used after provider errors or offline', async t => {
   const description = 'Mô tả gợi ý được trả về cho nhà trọ thử nghiệm.';
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({success: true, data: {description}}));
+  /* Điểm gọi chính gồm «getPropertyDescriptionSuggestion». */
   const suggest = () => getPropertyDescriptionSuggestion(form, new AbortController().signal);
   assert.deepEqual(await suggest(), {source: 'ai', description});
 

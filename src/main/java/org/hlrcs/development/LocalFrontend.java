@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho «LocalFrontend».
+ * Được tham chiếu từ «HlRcsApplication.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «LocalFrontend», «start».
+ * LocalFrontend.java · F01407 · docs/modules/M04.md.
+ */
 package org.hlrcs.development;
 
 import org.springframework.context.ConfigurableApplicationContext;
@@ -8,10 +15,19 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+/* Cung cấp «LocalFrontend» trong phạm vi «LocalFrontend». */
 /** Optional development process, enabled only by the IntelliJ Full Stack configuration. */
 public final class LocalFrontend {
+    /* Khởi tạo «LocalFrontend» và nhận cấu hình hoặc phụ thuộc qua tham số. */
     private LocalFrontend() { }
 
+    /*
+     * Thao tác chính đi qua «Path.of», «Files.isRegularFile», «frontend.resolve», «System.getProperty», «System.getenv».
+     * Đầu vào gồm «context» · ngữ cảnh (ConfigurableApplicationContext).
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm dừng trong thân hàm gồm «(!Files.isRegularFile(frontend.resolve(…))) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HlRcsApplication.main».
+     */
     public static void start(ConfigurableApplicationContext context) throws Exception {
         Path frontend = Path.of("frontend").toAbsolutePath().normalize();
         if (!Files.isRegularFile(frontend.resolve("scripts/intellij-dev.mjs"))) {

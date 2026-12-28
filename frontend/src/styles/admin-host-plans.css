@@ -1,3 +1,9 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Định nghĩa kiểu hiển thị cho quản trị · chủ trọ với nhóm bộ chọn như «.ahp-page», «.ahp-modal», «.ahp-drawer», «.ahp-sr-only».
+ * Được tham chiếu từ «AdminHostPlansPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * admin-host-plans.css · F00644 · docs/modules/M07.md.
+ */
 /* ==========================================================================
    NestHub Admin Portal — Host Subscription Management (/admin/host-plans)
    Scoped under .ahp-page, .ahp-modal, .ahp-drawer.

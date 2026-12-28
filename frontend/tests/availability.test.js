@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của «availability» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «availability.js», «host.js».
+ * Điểm đọc đầu tiên gồm «getItem».
+ * availability.test.js · F00824 · docs/modules/M04.md.
+ */
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { availabilityPresentation, roomAvailability } from '../src/services/availability.js';
@@ -25,8 +32,8 @@ test('physical room confirmation handles old Vietnam dates, the 30-day boundary 
 });
 after(()=>Object.assign(globalThis,original));
 test('confirmation uses authenticated POST without trusting client counts and rejects malformed success or server failure', async () => {
-  globalThis.sessionStorage={getItem:()=> 'availability-test-token'};
-  globalThis.localStorage={getItem:()=>null};
+  globalThis.sessionStorage={/* Đọc hoặc tra cứu «getItem» trong phạm vi «availability.test.js». */ getItem:()=> 'availability-test-token'};
+  globalThis.localStorage={/* Đọc hoặc tra cứu «getItem» trong phạm vi «availability.test.js». */ getItem:()=>null};
   const value={roomTypeId:12,totalRooms:5,vacantRooms:2,availabilityConfirmedAt:'2026-11-11T13:00:00Z',availabilityConfirmationStatus:'CURRENT',availabilityStale:false};
   globalThis.fetch=async(url,options)=>{
     assert.equal(url,'/api/host/room-types/12/availability-confirmation');

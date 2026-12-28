@@ -1,3 +1,6 @@
+# Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành. start-public-tunnel.ps1 · F01256 · docs/modules/M04.md.
+# Thực thi tác vụ chạy local hoặc kiểm tra tích hợp cho «start-public-tunnel».
+# Điểm đọc đầu tiên gồm «Confirm-ViewingPage».
 param(
     [ValidateRange(1, 65535)][int]$FrontendPort = 5173
 )
@@ -9,6 +12,7 @@ $frontendEnvPath = Join-Path $projectDirectory 'frontend/.env.local'
 $cloudflared = (Get-Command cloudflared.exe -ErrorAction Stop).Source
 
 # The QR must open the React app. Exposing Spring directly returns JSON/401 for /viewing/...
+# Thao tác «Confirm-ViewingPage» của start-public-tunnel.ps1 dùng «Invoke-WebRequest».
 function Confirm-ViewingPage([string]$Origin) {
     $response = Invoke-WebRequest -Uri "$Origin/viewing/1" -TimeoutSec 10
     if ($response.Headers['Content-Type'] -notmatch 'text/html' -or

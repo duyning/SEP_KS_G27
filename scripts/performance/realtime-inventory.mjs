@@ -1,10 +1,27 @@
+/*
+ * Module Thông báo và realtime · Cấu hình và vận hành.
+ * Cung cấp các định danh và thao tác dùng cho cập nhật thời gian thực.
+ * Phụ thuộc nội bộ gồm «screens.js».
+ * Điểm đọc đầu tiên gồm «files», «csv».
+ * realtime-inventory.mjs · F01247 · docs/modules/M10.md.
+ */
 import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises';
 import path from 'node:path';
 import {screens} from '../../frontend/src/routing/screens.js';
 const root=process.cwd();
 const phase=process.argv.includes('--after')?'after':'before';
 const output=path.join(root,'docs/performance');await mkdir(output,{recursive:true});
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «entry.isDirectory()».
+ * Nhận «dir» từ bên gọi.
+ * Điểm gọi chính gồm «readdir», «path.join», «entry.isDirectory», «result.push», «files».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function files(dir){const result=[];for(const entry of await readdir(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())result.push(...await files(file));else result.push(file);}return result;}
+/*
+ * Điểm gọi chính gồm «join», «rows.map», «row.map», «replaceAll», «String».
+ * Nhận «rows» từ bên gọi.
+ */
 const csv=rows=>rows.map(row=>row.map(value=>'"'+String(value??'NOT_MEASURED').replaceAll('"','""')+'"').join(',')).join('\n')+'\n';
 const mobileRoutes=(await files(path.join(root,'mobile/src/app'))).filter(file=>/\.[jt]sx?$/.test(file));
 const routes=[...screens.map(screen=>['web',screen.path,screen.title,screen.portal,screen.source??'runtime route',null,null,'Browser route request capture NOT_MEASURED']),

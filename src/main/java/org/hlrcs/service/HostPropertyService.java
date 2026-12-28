@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho chủ trọ · nhà trọ · dịch vụ.
+ * Phụ thuộc nội bộ gồm «PropertyRegistrationRequest.java», «HostPropertyResponse.java», «Property.java», «PropertyRegistration.java», «Service.java», «BookingStatus.java», «RegistrationStatus.java».
+ * Được tham chiếu từ «HostOnboardingController.java», «HostPropertyController.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HostPropertyService», «getProperties», «detail», «safeRequested», «Photo», «getPhoto», «registrationId».
+ * HostPropertyService.java · F01780 · docs/modules/M05.md. Bảng liên quan gồm properties, room_types, property_registrations, rooms.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -18,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+/* Cung cấp «HostPropertyService» trong phạm vi chủ trọ · nhà trọ · dịch vụ. */
 @Service
 @RequiredArgsConstructor
 public class HostPropertyService {
@@ -30,6 +39,16 @@ public class HostPropertyService {
     private final ObjectMapper json;
     private final RoomRepository rooms;
 
+    /*
+     * Thao tác chính đi qua «authService.getCurrentUser», «properties.findByOwner_UserIdOrderByPropertyIdAsc», «roomTypes.findByProperty_Owner_UserId», «selectedId.equals», «property.getPropertyId».
+     * Đầu vào gồm «selectedId» (Integer).
+     * Trả về «HostPropertyResponse».
+     * Thực thi trong transaction chỉ đọc.
+     * Có nhánh phát sinh «ResourceNotFoundException».
+     * Điểm dừng trong thân hàm gồm «(selectedId != null && !selectedId.equals(property.getPropertyId())) → bỏ qua lượt này», «(selectedId != null && result.isEmpty()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostPropertyController.getProperty».
+     * H08092 · properties, room_types, property_registrations.
+     */
     @Transactional(readOnly = true)
     public HostPropertyResponse getProperties(Integer selectedId) {
         Integer ownerId = authService.getCurrentUser().getUserId();
@@ -53,6 +72,13 @@ public class HostPropertyService {
         return new HostPropertyResponse(result);
     }
 
+    /*
+     * Thao tác chính đi qua «rooms.inventoryByProperty», «property.getPropertyId», «registration.getRegistrationDetails», «json.readValue», «property.isReverificationRequired».
+     * Đầu vào gồm «property» (Property), «registration» (PropertyRegistration), «typeCount» (int).
+     * Trả về «PropertyDetail».
+     * Điểm gọi trong mã gồm «HostPropertyService.getProperties».
+     * H08093 · rooms, property_documents, bookings.
+     */
     private PropertyDetail detail(Property property, PropertyRegistration registration, int typeCount) {
         var inventory=property==null?null:rooms.inventoryByProperty(property.getPropertyId());
         PropertyRegistrationRequest details = null;
@@ -93,13 +119,30 @@ public class HostPropertyService {
                 property==null?null:registrations.findByUser_UserIdOrderByCreatedAtDesc(property.getOwner().getUserId()).stream().filter(r->property.getPropertyId().equals(r.getTargetPropertyId())&&registrationId(property).equals(r.getBaseRegistrationId())&&r.getStatus()!=RegistrationStatus.APPROVED).findFirst().map(r->new HostPropertyResponse.ChangeRequest(r.getRegistrationId(),r.getStatus().name(),r.getReasonNote(),safeRequested(r),RegistrationEditPolicy.fieldNotes(r,json))).orElse(null),details==null?null:details.latitude(),details==null?null:details.longitude(),property!=null&&property.isReverificationRequired(),property==null?List.of():PropertyReverification.reasons(property.getReverificationReasonsJson(),json),inventory==null?null:Math.toIntExact(inventory.getOccupied()),inventory==null?null:Math.toIntExact(inventory.getDeposited()));
     }
 
+    /*
+     * Thao tác chính đi qua «registration.getStatus», «RegistrationEditPolicy.requested».
+     * Đầu vào gồm «registration» (PropertyRegistration).
+     * Trả về «List<String>».
+     * Điểm dừng trong thân hàm gồm «(registration == null || registration.getStatus() != RegistrationStatus.NEEDS_SUPPLEMENT) → trả về sớm».
+     * Điểm gọi trong mã gồm «HostPropertyService.detail».
+     */
     private List<String> safeRequested(PropertyRegistration registration) {
         if (registration == null || registration.getStatus() != RegistrationStatus.NEEDS_SUPPLEMENT) return List.of();
         try { return RegistrationEditPolicy.requested(registration, json); }
         catch (Exception ignored) { return List.of(); }
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Photo». */
     public record Photo(byte[] content, String contentType) {}
+    /*
+     * Thao tác chính đi qua «documents.findById», «file.getArchivedAt», «authService.getCurrentUser», «file.getRegistration», «file.getDocumentType».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Trả về «Photo».
+     * Thực thi trong transaction chỉ đọc.
+     * Có nhánh phát sinh «ResourceNotFoundException».
+     * Điểm gọi trong mã gồm «HostOnboardingController.photo», «HostPropertyController.photo».
+     * H08095 · property_documents.
+     */
     @Transactional(readOnly = true)
     public Photo getPhoto(Integer id) {
         var file = documents.findById(id).orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ảnh."));
@@ -110,5 +153,11 @@ public class HostPropertyService {
         }
         return new Photo(file.getFileContent(), file.getContentType());
     }
+    /*
+     * Thao tác chính đi qua «property.getRegistration».
+     * Đầu vào gồm «property» (Property).
+     * Trả về «Integer».
+     * Điểm gọi trong mã gồm «HostPropertyService.detail».
+     */
     private Integer registrationId(Property property){return property.getRegistration()==null?-1:property.getRegistration().getRegistrationId();}
 }

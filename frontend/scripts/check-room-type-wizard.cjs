@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-room-type-wizard.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «ok», «btn», «text», «review», «open», «fillType», «typeDraft».
+ * check-room-type-wizard.cjs · F00110 · docs/modules/M05.md.
+ */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -23,6 +29,10 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     await page.route(base + '/api/**', async route => {
       const request = route.request();
       const url = new URL(request.url()).pathname;
+      /*
+       * Điểm gọi chính gồm «route.fulfill».
+       * Nhận «data» từ bên gọi.
+       */
       const ok = data => route.fulfill({json: {success: true, data}});
       if (url === '/api/property-writing/room-type-description') {
         const facts = request.postDataJSON();
@@ -66,17 +76,37 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       return ok({items: [], total: 0, canRegister: false, reason: 'HAS_PROPERTY'});
     });
 
+    /*
+     * Điểm gọi chính gồm «page.getByRole».
+     * Nhận «name» · tên từ bên gọi.
+     * Điểm gọi trong mã gồm «review», «open», «typeDraft».
+     * H00286 được tham chiếu từ review, open.
+     */
     const btn = name => page.getByRole('button', {name, exact: true});
+    /*
+     * Điểm gọi chính gồm «page.getByText».
+     * Nhận «name» · tên từ bên gọi.
+     */
     const text = name => page.getByText(name, {exact: true});
     const nameField = page.locator('#rt-roomType');
     const price = page.locator('#rt-price');
     const storageKey = 'hlrcs:room-layout:1:12';
+    /* Điểm gọi chính gồm «click», «btn». */
     const review = () => btn('Kiểm tra trước khi lưu').click();
+    /* Điểm gọi chính gồm «page.goto», «click», «first», «btn», «waitFor», «page.getByRole». */
     const open = async () => {
       await page.goto(base + '/host/room-types?propertyId=12', {waitUntil: 'domcontentloaded', timeout: 45000});
       await btn('Tạo loại phòng và phòng').first().click();
       await page.getByRole('heading', {name: 'Thiết lập phòng nhiều tầng'}).waitFor();
     };
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «name === 'Studio A'», «name === 'Studio B'», «method === 'FIXED_PER_ROOM'».
+     * Nhận «name» · tên, «amount» · số tiền, «file = photo» từ bên gọi.
+     * Điểm gọi chính gồm «nameField.fill», «fill», «page.locator», «price.pressSequentially», «String», «assert.equal».
+     * Các lời gọi cập nhật gồm «setInputFiles».
+     * Điểm gọi trong mã gồm «typeDraft».
+     * H00290 được tham chiếu từ typeDraft.
+     */
     const fillType = async (name, amount, file = photo) => {
       await nameField.fill(name);
       await page.locator('#rt-areaSqm').fill('25');
@@ -91,6 +121,10 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       assert.equal(await page.locator('.rtc-water-price .rt-input-unit > span').innerText(), unit);
       await page.locator('#rt-waterPrice').fill(method === 'FIXED_PER_ROOM' ? '60000' : method === 'PER_PERSON' ? '25000' : '0');
     };
+    /*
+     * Điểm gọi chính gồm «click», «btn», «fillType», «waitFor», «page.getByRole».
+     * Nhận «name» · tên, «amount» · số tiền, «file = photo» từ bên gọi.
+     */
     const typeDraft = async (name, amount, file = photo) => {
       await btn('Thêm loại phòng').click();
       await fillType(name, amount, file);

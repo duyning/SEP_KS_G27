@@ -1,10 +1,16 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-staff-host-queue.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «ok».
+ * check-staff-host-queue.cjs · F00127 · docs/modules/M04.md.
+ */
 const assert=require('node:assert/strict'),{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.env.STAFF_HOST_TEST_URL||'http://127.0.0.1:5187';
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});try{
  const page=await browser.newPage({reducedMotion:'reduce'}),requests=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>sessionStorage.setItem('hlrcs_access_token','staff-queue-fixture'));
  const row={id:3,userId:21,userName:'Chủ hồ sơ mẫu',userPhone:'0934567812',userEmail:'sample@example.test',status:'PENDING_REVIEW',targetCommune:'Đồng Trúc',expectedScale:'31 - 50 phòng',applicantCapacity:'OWNER',rentalExperience:'TWO_YEARS_OR_MORE',hasIdentityImage:true,submittedAt:'2026-11-13T10:00:00',version:0};
- await page.route('**/api/**',r=>{const url=new URL(r.request().url()),p=url.pathname,ok=data=>r.fulfill({json:{success:true,data}});
+ await page.route('**/api/**',r=>{/* Điểm gọi chính gồm «r.fulfill». Nhận «data» từ bên gọi. */ const url=new URL(r.request().url()),p=url.pathname,ok=data=>r.fulfill({json:{success:true,data}});
   if(p==='/api/auth/me')return ok({userId:22,fullName:'Staff kiểm thử',role:'STAFF',status:'ACTIVE',email:'staff@example.test'});
   if(p==='/api/host-applications'){
    requests.push(Object.fromEntries(url.searchParams));const processed=['APPROVED','PROCESSED'].includes(url.searchParams.get('status'));

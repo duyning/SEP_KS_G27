@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng · bài đăng · kiểm tra dữ liệu qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «CommunityPostRequest.java», «BadRequestException.java».
+ * Điểm đọc đầu tiên gồm «CommunityCreatePostFormValidationTest», «formData», «dto».
+ * CommunityCreatePostFormValidationTest.java · F01954 · docs/modules/M08.md.
+ */
 package org.hlrcs.service;
 
 import jakarta.validation.Validation;
@@ -12,8 +19,17 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng · bài đăng · kiểm tra dữ liệu.
+ * Kế thừa «CommunityUnitSupport».
+ */
 /** Validates the actual request object separately from service-only tests. */
 class CommunityCreatePostFormValidationTest extends CommunityUnitSupport {
+    /*
+     * Thao tác chính đi qua «Validation.buildDefaultValidatorFactory», «Integer.parseInt», «Arrays.asList», «value.strip», «add».
+     * Trả về «List<DynamicTest>» với các giá trị trực tiếp như «cases».
+     * T01186 đối chiếu qua assertEquals, assertSame, assertThrows. Thiết lập phụ thuộc qua when.
+     */
     @TestFactory List<DynamicTest> formData() {
         Validator validator=Validation.buildDefaultValidatorFactory().getValidator();
         for(var spec:List.of(new String[]{"title","10","100"},new String[]{"content","10","2500"},new String[]{"location","5","255"},new String[]{"authorName","2","50"})) {
@@ -44,6 +60,12 @@ class CommunityCreatePostFormValidationTest extends CommunityUnitSupport {
         });
         return cases;
     }
+    /*
+     * Thao tác chính đi qua «v.putAll», «v.get».
+     * Đầu vào gồm «changes» (Map<String, Object>).
+     * Trả về «CommunityPostRequest».
+     * Điểm gọi trong mã gồm «CommunityCreatePostFormValidationTest.formData».
+     */
     static CommunityPostRequest dto(Map<String,Object> changes) {
         Map<String,Object> v=new HashMap<>(Map.of("type","ROOM_TRANSFER","title","Nhượng phòng gần Đại học FPT","content","Phòng khép kín gần Đại học FPT, có điều hòa và chỗ để xe.","price",new BigDecimal("2200000"),"location","Tân Xã (Gần ĐH FPT)","authorName","DuongND","authorPhone","0912345678","facebookUrl","","zaloUrl",""));v.putAll(changes);
         return new CommunityPostRequest((String)v.get("type"),(String)v.get("title"),(String)v.get("content"),(BigDecimal)v.get("price"),(String)v.get("location"),(String)v.get("authorName"),(String)v.get("authorPhone"),(String)v.get("facebookUrl"),(String)v.get("zaloUrl"),null,null,null);

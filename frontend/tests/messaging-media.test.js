@@ -1,3 +1,9 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Kiểm thử.
+ * Bao phủ các hành vi của nhắn tin qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «messaging-media.js».
+ * messaging-media.test.js · F00865 · docs/modules/M13.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateMessageFiles} from '../src/services/messaging-media.js';

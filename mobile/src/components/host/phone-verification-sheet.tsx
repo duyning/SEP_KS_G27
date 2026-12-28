@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý điện thoại · xác minh · bảng tính.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «motion.ts», «auth-context.tsx», «auth.ts», «host-onboarding-upload.ts», «phone-verification.ts».
+ * Được tham chiếu từ «become-host.tsx», «onboarding-phone-sheet.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PhoneVerificationSheetProps», «PhoneVerificationSheet», «PhoneVerificationSheetContent», «triggerErrorShake», «handleSafeClose», «handleBackdropPress», «handleRequestClose».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * phone-verification-sheet.tsx · F01062 · docs/modules/M04.md. Các thao tác có thể đi qua A00260, A00261.
+ */
 import {subscribeUiClock,stopUiClock} from '@/services/ui-clock';
 import { Feather } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
@@ -42,6 +51,7 @@ import {
   type PhoneVerificationStep,
 } from '@/services/phone-verification';
 
+/* Khai báo cấu trúc dữ liệu dùng cho điện thoại · xác minh · bảng tính. */
 export interface PhoneVerificationSheetProps {
   visible: boolean;
   initialPhone?: string;
@@ -54,11 +64,24 @@ export interface PhoneVerificationSheetProps {
 const OTP_LENGTH = 6;
 const OTP_INDICES = [0, 1, 2, 3, 4, 5] as const;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!props.visible».
+ * Nhận «props: PhoneVerificationSheetProps» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function PhoneVerificationSheet(props: PhoneVerificationSheetProps) {
   if (!props.visible) return null;
   return <PhoneVerificationSheetContent {...props} />;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reducedMotion», «shakeTick === 0 || reducedMotion», «!completedSuccess».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [backdropOpacity, reducedMotion, sheetTranslateY]», «useEffect [shakeTick, reducedMotion, errorShakeX]», «useEffect [completedSuccess, reducedMotion, successScale]».
+ * Điểm gọi chính gồm «useAuth», «useSafeAreaInsets», «useWindowDimensions», «useReducedMotionPreference», «useState», «normalizeVietnamPhone».
+ * Các lời gọi cập nhật gồm «setKeyboardHeight», «setNowMs», «setTimeout».
+ * Trả về cây giao diện cho React render.
+ */
 function PhoneVerificationSheetContent({
   initialPhone,
   confirmLabel = 'Xác minh và lưu',
@@ -70,30 +93,52 @@ function PhoneVerificationSheetContent({
   const { height: windowHeight } = useWindowDimensions();
   const reducedMotion = useReducedMotionPreference();
 
+  /* Trạng thái «step» được cập nhật qua «setStep». K04472 · Nơi đặt lại gồm handleChangePhone, handleSendOtp. */
   const [step, setStep] = useState<PhoneVerificationStep>('PHONE_ENTRY');
+  /* Trạng thái «phoneInput» được cập nhật qua «setPhoneInput». K04473 · Nơi đặt lại gồm handleSendOtp. */
   const [phoneInput, setPhoneInput] = useState(() => normalizeVietnamPhone(initialPhone) || '');
+  /* Trạng thái «phoneTouched» được cập nhật qua «setPhoneTouched». K04474 · Nơi đặt lại gồm handleSendOtp. */
   const [phoneTouched, setPhoneTouched] = useState(false);
+  /* Trạng thái «phoneError» được cập nhật qua «setPhoneError». K04475 · Nơi đặt lại gồm handleChangePhone, handleSendOtp. */
   const [phoneError, setPhoneError] = useState<string | null>(null);
+  /* Trạng thái «rateLimitUntilMs» được cập nhật qua «setRateLimitUntilMs». K04476 · Nơi đặt lại gồm handleSendOtp. */
   const [rateLimitUntilMs, setRateLimitUntilMs] = useState<number | null>(null);
 
+  /* Trạng thái «challenge» được cập nhật qua «setChallenge». K04477 · Nơi đặt lại gồm handleSendOtp, handleResendOtp. */
   const [challenge, setChallenge] = useState<PhoneChallenge | null>(null);
+  /* Trạng thái «otpCode» được cập nhật qua «setOtpCode». K04478 · Nơi đặt lại gồm handleChangePhone, handleSendOtp, handleResendOtp. */
   const [otpCode, setOtpCode] = useState('');
+  /* Trạng thái «otpFocused» được cập nhật qua «setOtpFocused». */
   const [otpFocused, setOtpFocused] = useState(false);
+  /* Trạng thái «otpError» được cập nhật qua «setOtpError». K04480 · Nơi đặt lại gồm handleChangePhone, handleSendOtp, handleResendOtp. */
   const [otpError, setOtpError] = useState<string | null>(null);
+  /* Trạng thái «otpNotice» được cập nhật qua «setOtpNotice». K04481 · Nơi đặt lại gồm handleChangePhone, handleSendOtp, handleResendOtp. */
   const [otpNotice, setOtpNotice] = useState<string | null>(null);
+  /* Trạng thái «verifiedOnServer» được cập nhật qua «setVerifiedOnServer». K04482 · Nơi đặt lại gồm handleChangePhone, handleSendOtp, handleResendOtp. */
   const [verifiedOnServer, setVerifiedOnServer] = useState(false);
+  /* Trạng thái «completedSuccess» được cập nhật qua «setCompletedSuccess». K04483 · Nơi đặt lại gồm handleVerifyAndSave. */
   const [completedSuccess, setCompletedSuccess] = useState(false);
 
+  /* Trạng thái «sending» được cập nhật qua «setSending». K04484 · Ban đầu false. true là đang gửi, false là không có lượt gửi đang chạy. Nơi đặt lại gồm handleSendOtp. */
   const [sending, setSending] = useState(false);
+  /* Trạng thái «resending» được cập nhật qua «setResending». K04485 · Nơi đặt lại gồm handleResendOtp. */
   const [resending, setResending] = useState(false);
+  /* Trạng thái «verifying» được cập nhật qua «setVerifying». K04486 · Nơi đặt lại gồm handleVerifyAndSave. */
   const [verifying, setVerifying] = useState(false);
+  /* Trạng thái «nowMs» được cập nhật qua «setNowMs» trong «PhoneVerificationSheetContent». K04487 · Nơi đặt lại gồm handleSendOtp, handleResendOtp. */
   const [nowMs, setNowMs] = useState(() => Date.now());
+  /* Trạng thái «keyboardHeight» được cập nhật qua «setKeyboardHeight» trong «PhoneVerificationSheetContent». */
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
+  /* Giữ «lockRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const lockRef = useRef(false);
+  /* Giữ «mountedRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const mountedRef = useRef(true);
+  /* Giữ «phoneInputRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const phoneInputRef = useRef<TextInputInstance | null>(null);
+  /* Giữ «otpInputRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const otpInputRef = useRef<TextInputInstance | null>(null);
+  /* Giữ «successTimerRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Reanimated shared values (sheet entrance, error shake, success pop)
@@ -101,8 +146,10 @@ function PhoneVerificationSheetContent({
   const backdropOpacity = useSharedValue(reducedMotion ? 1 : 0);
   const errorShakeX = useSharedValue(0);
   const successScale = useSharedValue(reducedMotion ? 1 : 0.7);
+  /* Trạng thái «shakeTick» được cập nhật qua «setShakeTick». K04498 · Nơi đặt lại gồm triggerErrorShake. */
   const [shakeTick, setShakeTick] = useState(0);
 
+  /* Hiệu ứng liên quan đến «backdropOpacity.set», «sheetTranslateY.set», «withTiming» khi phụ thuộc thay đổi, gồm «backdropOpacity», «reducedMotion», «sheetTranslateY». Hàm trả về phụ trách dọn dẹp. K04499 · Có nhánh dọn tài nguyên qua clearTimeout. */
   useEffect(() => {
     mountedRef.current = true;
     if (reducedMotion) {
@@ -118,6 +165,7 @@ function PhoneVerificationSheetContent({
     };
   }, [backdropOpacity, reducedMotion, sheetTranslateY]);
 
+  /* Hiệu ứng liên quan đến «errorShakeX.set», «withSequence», «withTiming» khi phụ thuộc thay đổi, gồm «shakeTick», «reducedMotion», «errorShakeX». */
   useEffect(() => {
     if (shakeTick === 0 || reducedMotion) return;
     errorShakeX.set(
@@ -131,12 +179,14 @@ function PhoneVerificationSheetContent({
     );
   }, [shakeTick, reducedMotion, errorShakeX]);
 
+  /* Hiệu ứng liên quan đến «successScale.set», «withSpring» khi phụ thuộc thay đổi, gồm «completedSuccess», «reducedMotion», «successScale». */
   useEffect(() => {
     if (!completedSuccess) return;
     successScale.set(reducedMotion ? 1 : withSpring(1, MotionTokens.spring.checkPop));
   }, [completedSuccess, reducedMotion, successScale]);
 
   // Track real keyboard height accurately on both iOS and Android
+  /* Hiệu ứng liên quan đến «Keyboard.addListener», «setKeyboardHeight», «showSub.remove» với danh sách phụ thuộc rỗng. Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
@@ -156,6 +206,7 @@ function PhoneVerificationSheetContent({
   }, []);
 
   // 1-second ticker strictly when a countdown or expiry is active
+  /* Hiệu ứng liên quan đến «subscribeUiClock», «setNowMs», «Date.now» khi phụ thuộc thay đổi, gồm «challenge», «rateLimitUntilMs». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     if (!challenge && !rateLimitUntilMs) return;
     const interval = subscribeUiClock(() => {
@@ -165,6 +216,7 @@ function PhoneVerificationSheetContent({
   }, [challenge, rateLimitUntilMs]);
 
   // Focus OTP input gently when entering OTP_VERIFICATION
+  /* Hiệu ứng liên quan đến «setTimeout», «clearTimeout» khi phụ thuộc thay đổi, gồm «step», «completedSuccess», «reducedMotion». Hàm trả về phụ trách dọn dẹp. K04504 · Có nhánh dọn tài nguyên qua clearTimeout. */
   useEffect(() => {
     if (step !== 'OTP_VERIFICATION' || completedSuccess) return;
     const focusTimer = setTimeout(() => {
@@ -173,6 +225,13 @@ function PhoneVerificationSheetContent({
     return () => clearTimeout(focusTimer);
   }, [step, completedSuccess, reducedMotion]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!reducedMotion».
+   * Điểm gọi chính gồm «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setShakeTick».
+   * Điểm gọi trong mã gồm «handleSendOtp», «handleResendOtp», «handleVerifyAndSave».
+   * H04562 được tham chiếu từ handleSendOtp, handleResendOtp.
+   */
   const triggerErrorShake = () => {
     void triggerHaptic('medium');
     if (!reducedMotion) setShakeTick(prev => prev + 1);
@@ -210,12 +269,23 @@ function PhoneVerificationSheetContent({
 
   const timings = computeOtpTimings(challenge, nowMs);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «isBusy».
+   * Điểm gọi chính gồm «Keyboard.dismiss», «onClose».
+   * Điểm gọi trong mã gồm «handleRequestClose».
+   * H04563 nhận thao tác từ E05160.
+   */
   const handleSafeClose = () => {
     if (isBusy) return;
     Keyboard.dismiss();
     onClose();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «isBusy», «keyboardHeight > 0».
+   * Điểm gọi chính gồm «Keyboard.dismiss», «onClose».
+   * H04564 nhận thao tác từ E05159.
+   */
   const handleBackdropPress = () => {
     if (isBusy) return;
     // Do not accidentally close sheet while user has keyboard open typing phone or OTP
@@ -226,6 +296,11 @@ function PhoneVerificationSheetContent({
     onClose();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «isBusy», «step === 'OTP_VERIFICATION' && !verifiedOnServer».
+   * Điểm gọi chính gồm «handleChangePhone», «handleSafeClose».
+   * H04565 nhận thao tác từ E05158.
+   */
   const handleRequestClose = () => {
     if (isBusy) return;
     if (step === 'OTP_VERIFICATION' && !verifiedOnServer) {
@@ -235,6 +310,12 @@ function PhoneVerificationSheetContent({
     handleSafeClose();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «isBusy».
+   * Các lời gọi cập nhật gồm «setStep», «setOtpCode», «setOtpError», «setOtpNotice», «setVerifiedOnServer», «setPhoneError».
+   * Điểm gọi trong mã gồm «handleRequestClose».
+   * H04566 nhận thao tác từ E05166.
+   */
   const handleChangePhone = () => {
     if (isBusy) return;
     setStep('PHONE_ENTRY');
@@ -245,6 +326,13 @@ function PhoneVerificationSheetContent({
     setPhoneError(null);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «lockRef.current || isBusy || isRateLimited», «!phoneIsValid», «!mountedRef.current».
+   * Điểm gọi chính gồm «triggerErrorShake», «sendPhoneOtp», «normalizeVietnamPhone», «Date.now», «triggerHaptic», «extractRateLimitSeconds».
+   * Các lời gọi cập nhật gồm «setPhoneTouched», «setPhoneError», «setSending», «setChallenge», «setPhoneInput», «setOtpCode».
+   * Xử lý lỗi qua «cause».
+   * H04567 nhận thao tác từ E05163, E05165.
+   */
   const handleSendOtp = async () => {
     if (lockRef.current || isBusy || isRateLimited) return;
     setPhoneTouched(true);
@@ -289,6 +377,13 @@ function PhoneVerificationSheetContent({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «lockRef.current || isBusy || !challenge || !timings.canResend», «!mountedRef.current», «cause instanceof Error».
+   * Điểm gọi chính gồm «sendPhoneOtp», «Date.now», «triggerHaptic», «otpInputRef.current.focus», «extractRateLimitSeconds», «toISOString».
+   * Các lời gọi cập nhật gồm «setResending», «setOtpError», «setOtpNotice», «setChallenge», «setOtpCode», «setVerifiedOnServer».
+   * Xử lý lỗi qua «cause».
+   * H04568 nhận thao tác từ E05171.
+   */
   const handleResendOtp = async () => {
     if (lockRef.current || isBusy || !challenge || !timings.canResend) return;
 
@@ -327,6 +422,13 @@ function PhoneVerificationSheetContent({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «lockRef.current || isBusy || !challenge», «!verifiedOnServer», «otpCode.length !== OTP_LENGTH».
+   * Điểm gọi chính gồm «triggerErrorShake», «Keyboard.dismiss», «verifyPhoneOtp», «tokenStore.get», «confirmPhoneVerification», «retry».
+   * Các lời gọi cập nhật gồm «setOtpError», «setVerifying», «setOtpNotice», «setVerifiedOnServer», «setCompletedSuccess», «setTimeout».
+   * Xử lý lỗi qua «Error», «cause».
+   * H04569 nhận thao tác từ E05172.
+   */
   const handleVerifyAndSave = async () => {
     if (lockRef.current || isBusy || !challenge) return;
 
@@ -410,7 +512,7 @@ function PhoneVerificationSheetContent({
       visible
       statusBarTranslucent
       animationType="none"
-      onRequestClose={handleRequestClose}
+      /* xét isBusy. E05158 → H04565. */ onRequestClose={handleRequestClose}
     >
       <View style={s.modalRoot}>
         {/* Backdrop blocks all touches to underlying registration wizard */}
@@ -418,7 +520,7 @@ function PhoneVerificationSheetContent({
           <Pressable
             style={StyleSheet.absoluteFill}
             accessibilityLabel="Đóng hộp thoại xác minh"
-            onPress={handleBackdropPress}
+            /* xét isBusy. E05159 → H04564. */ onPress={handleBackdropPress}
           />
         </Animated.View>
 
@@ -464,7 +566,7 @@ function PhoneVerificationSheetContent({
                 disabled={isBusy}
                 hitSlop={6}
                 style={[s.closeBtn, isBusy && { opacity: 0.45 }]}
-                onPress={handleSafeClose}
+                /* khóa khi isBusy · xét isBusy. E05160 → H04563. */ onPress={handleSafeClose}
               >
                 <Feather name="x" size={19} color={c.forestInk} />
               </AnimatedPressable>
@@ -516,11 +618,11 @@ function PhoneVerificationSheetContent({
                           ref={phoneInputRef}
                           style={s.phoneInput}
                           value={phoneInput}
-                          onChangeText={value => {
+                          /* «Nhập số điện thoại» · hiển thị phụ thuộc nhánh của step === 'PHONE_ENTRY' · cập nhật qua setPhoneInput, setPhoneError. E05161. */ onChangeText={value => {
                             setPhoneInput(value.replace(/[^\d+\s.-]/g, '').slice(0, 16));
                             setPhoneError(null);
                           }}
-                          onBlur={() => setPhoneTouched(true)}
+                          /* «Nhập số điện thoại» · hiển thị phụ thuộc nhánh của step === 'PHONE_ENTRY' · cập nhật qua setPhoneTouched. E05162. Setter cục bộ, xem effect khi giá trị đổi. */ onBlur={() => setPhoneTouched(true)}
                           placeholder="Nhập số điện thoại"
                           placeholderTextColor={c.textMuted}
                           keyboardType="phone-pad"
@@ -528,7 +630,7 @@ function PhoneVerificationSheetContent({
                           textContentType="telephoneNumber"
                           returnKeyType="done"
                           editable={!isBusy}
-                          onSubmitEditing={() => {
+                          /* «Nhập số điện thoại» · hiển thị phụ thuộc nhánh của step === 'PHONE_ENTRY' · xét lockRef.current || isBusy || isRateLimited · có thể gọi POST /api/auth/profile/phone/send-otp · cập nhật qua setPhoneTouched, setPhoneError, setSending. E05163 → H04567. Đích có thể có A00260. */ onSubmitEditing={() => {
                             if (canSubmitPhone) void handleSendOtp();
                           }}
                           accessibilityLabel="Số điện thoại di động"
@@ -538,7 +640,7 @@ function PhoneVerificationSheetContent({
                             accessibilityLabel="Xóa số điện thoại"
                             hitSlop={8}
                             style={s.clearInputBtn}
-                            onPress={() => {
+                            /* hiển thị phụ thuộc nhánh của phoneInput.length > 0 && !isBusy · cập nhật qua setPhoneInput, setPhoneError. E05164. */ onPress={() => {
                               setPhoneInput('');
                               setPhoneError(null);
                               phoneInputRef.current?.focus();
@@ -571,7 +673,7 @@ function PhoneVerificationSheetContent({
                     accessibilityState={{ disabled: !canSubmitPhone, busy: sending }}
                     disabled={!canSubmitPhone}
                     style={[s.primaryBtn, !canSubmitPhone && s.primaryBtnDisabled]}
-                    onPress={() => {
+                    /* khóa khi !canSubmitPhone · hiển thị phụ thuộc nhánh của step === 'PHONE_ENTRY' · xét lockRef.current || isBusy || isRateLimited · có thể gọi POST /api/auth/profile/phone/send-otp · cập nhật qua setPhoneTouched, setPhoneError, setSending. E05165 → H04567. Đích có thể có A00260. */ onPress={() => {
                       void handleSendOtp();
                     }}
                   >
@@ -613,7 +715,7 @@ function PhoneVerificationSheetContent({
                       disabled={isBusy}
                       hitSlop={6}
                       style={[s.changePhoneBtn, isBusy && { opacity: 0.45 }]}
-                      onPress={handleChangePhone}
+                      /* khóa khi isBusy · hiển thị phụ thuộc nhánh của step === 'PHONE_ENTRY' · xét isBusy · cập nhật qua setStep, setOtpCode, setOtpError. E05166 → H04566. */ onPress={handleChangePhone}
                     >
                       <Text style={s.changePhoneText}>Đổi số</Text>
                     </AnimatedPressable>
@@ -624,7 +726,7 @@ function PhoneVerificationSheetContent({
                     <Pressable
                       accessible={false}
                       style={s.otpBoxesRow}
-                      onPress={() => otpInputRef.current?.focus()}
+                      /* hiển thị phụ thuộc nhánh của step === 'PHONE_ENTRY'. E05167. */ onPress={() => otpInputRef.current?.focus()}
                     >
                       {OTP_INDICES.map(index => {
                         const char = otpCode[index] || '';
@@ -656,13 +758,13 @@ function PhoneVerificationSheetContent({
                         ref={otpInputRef}
                         style={s.hiddenOtpInput}
                         value={otpCode}
-                        onChangeText={raw => {
+                        /* hiển thị phụ thuộc nhánh của step === 'PHONE_ENTRY' · cập nhật qua setOtpCode, setOtpError. E05168 → H05431. */ onChangeText={raw => {
                           const sanitized = sanitizeOtpInput(raw, OTP_LENGTH);
                           setOtpCode(sanitized);
                           setOtpError(null);
                         }}
-                        onFocus={() => setOtpFocused(true)}
-                        onBlur={() => setOtpFocused(false)}
+                        /* hiển thị phụ thuộc nhánh của step === 'PHONE_ENTRY' · cập nhật qua setOtpFocused. E05169. Setter cục bộ, xem effect khi giá trị đổi. */ onFocus={() => setOtpFocused(true)}
+                        /* hiển thị phụ thuộc nhánh của step === 'PHONE_ENTRY' · cập nhật qua setOtpFocused. E05170. Setter cục bộ, xem effect khi giá trị đổi. */ onBlur={() => setOtpFocused(false)}
                         keyboardType="number-pad"
                         textContentType="oneTimeCode"
                         autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'}
@@ -717,7 +819,7 @@ function PhoneVerificationSheetContent({
                           disabled={isBusy}
                           hitSlop={8}
                           style={s.resendBtn}
-                          onPress={() => {
+                          /* khóa khi isBusy · hiển thị phụ thuộc nhánh của timings.canResend · xét lockRef.current || isBusy || !challenge || !timings.canResend · có thể gọi POST /api/auth/profile/phone/send-otp · cập nhật qua setResending, setOtpError, setOtpNotice. E05171 → H04568. Đích có thể có A00260. */ onPress={() => {
                             void handleResendOtp();
                           }}
                         >
@@ -739,7 +841,7 @@ function PhoneVerificationSheetContent({
                     accessibilityState={{ disabled: !canSubmitOtp, busy: verifying }}
                     disabled={!canSubmitOtp}
                     style={[s.primaryBtn, !canSubmitOtp && s.primaryBtnDisabled]}
-                    onPress={() => {
+                    /* khóa khi !canSubmitOtp · hiển thị phụ thuộc nhánh của step === 'PHONE_ENTRY' · xét lockRef.current || isBusy || !challenge · có thể gọi POST /api/auth/profile/phone/verify-otp · cập nhật qua setOtpError, setVerifying, setOtpNotice. E05172 → H04569. Đích có thể có A00261. */ onPress={() => {
                       void handleVerifyAndSave();
                     }}
                   >

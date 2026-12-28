@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý hóa đơn và công nợ · hóa đơn.
+ * Phụ thuộc nội bộ gồm «BillingStatusBadge.jsx», «host-management.js», «room-billing.js», «room-types.js», «rooms.js».
+ * Điểm đọc đầu tiên gồm «amountText», «formatShortSentAt», «DispatchCell», «BillingInvoiceTable», «onDown», «onKey».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * BillingInvoiceTable.jsx · F00285 · docs/modules/M02.md.
+ */
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -26,8 +34,22 @@ import { formatFloorHeading } from '../../services/host-management.js';
 import { money } from '../../services/room-types.js';
 import { leaseDateLabel } from '../../services/rooms.js';
 
+/*
+ * Điểm gọi chính gồm «money», «vndValue».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «BillingInvoiceTable».
+ * H01240 được tham chiếu từ BillingInvoiceTable.
+ */
 const amountText = value => money(vndValue(value));
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!iso».
+ * Nhận «iso» từ bên gọi.
+ * Điểm gọi chính gồm «d.toLocaleString».
+ * Xử lý lỗi qua «catch».
+ * Điểm gọi trong mã gồm «DispatchCell».
+ * H01241 được tham chiếu từ DispatchCell.
+ */
 function formatShortSentAt(iso) {
   if (!iso) return '';
   try {
@@ -43,6 +65,12 @@ function formatShortSentAt(iso) {
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «bill.status === 'DRAFT'», «bill.viewedAt», «st === 'SENT'».
+ * Nhận «{ bill }» từ bên gọi.
+ * Điểm gọi chính gồm «formatShortSentAt».
+ * Trả về cây giao diện cho React render.
+ */
 function DispatchCell({ bill }) {
   if (bill.status === 'DRAFT') {
     return <span className="hb-dispatch-pill is-muted">Bản nháp</span>;
@@ -75,6 +103,13 @@ function DispatchCell({ bill }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «openMenuBillId == null», «allFilteredBills.length», «!bills.length».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [openMenuBillId]».
+ * Điểm gọi chính gồm «useState», «useRef», «document.addEventListener», «map», «bills.filter», «selectableIds.every».
+ * Trả về cây giao diện cho React render.
+ */
 export default function BillingInvoiceTable({
   bills,
   allFilteredBills = [],
@@ -94,16 +129,30 @@ export default function BillingInvoiceTable({
   onSwitchToPending,
   onClearFilters,
 }) {
+  /* Trạng thái «openMenuBillId» được cập nhật qua «setOpenMenuBillId». K01361 · Nơi đặt lại gồm onDown, onKey. */
   const [openMenuBillId, setOpenMenuBillId] = useState(null);
+  /* Giữ «menuWrapRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const menuWrapRef = useRef(null);
 
+  /* Hiệu ứng liên quan đến «menuWrapRef.current.contains», «setOpenMenuBillId», «document.addEventListener» khi phụ thuộc thay đổi, gồm «openMenuBillId». Hàm trả về phụ trách dọn dẹp. K01363 · Có nhánh dọn tài nguyên qua document.removeEventListener. */
   useEffect(() => {
     if (openMenuBillId == null) return;
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «menuWrapRef.current && !menuWrapRef.current.contains(e.target)».
+     * Nhận «e» từ bên gọi.
+     * Điểm gọi chính gồm «menuWrapRef.current.contains».
+     * Các lời gọi cập nhật gồm «setOpenMenuBillId».
+     */
     const onDown = e => {
       if (menuWrapRef.current && !menuWrapRef.current.contains(e.target)) {
         setOpenMenuBillId(null);
       }
     };
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «e.key === 'Escape'».
+     * Nhận «e» từ bên gọi.
+     * Các lời gọi cập nhật gồm «setOpenMenuBillId».
+     */
     const onKey = e => {
       if (e.key === 'Escape') setOpenMenuBillId(null);
     };
@@ -145,11 +194,11 @@ export default function BillingInvoiceTable({
         </p>
         <div className="hb-empty-actions">
           {hasActiveFilters ? (
-            <button type="button" className="hb-btn hb-btn-secondary" onClick={onClearFilters}>
+            <button type="button" className="hb-btn hb-btn-secondary" /* «Đặt lại bộ lọc» · hiển thị phụ thuộc nhánh của hasActiveFilters. E01357. */ onClick={onClearFilters}>
               Đặt lại bộ lọc
             </button>
           ) : (
-            <button type="button" className="hb-btn hb-btn-primary" onClick={onSwitchToPending}>
+            <button type="button" className="hb-btn hb-btn-primary" /* hiển thị phụ thuộc nhánh của hasActiveFilters. E01358. */ onClick={onSwitchToPending}>
               <Plus size={15} aria-hidden="true" />
               <span>Xem đợt thuê cần lập phiếu</span>
             </button>
@@ -168,13 +217,13 @@ export default function BillingInvoiceTable({
             {selectedOutstanding > 0n ? ` · Tổng còn thu ${money(selectedOutstanding)}` : ''}
           </span>
           <div className="hb-bulk-send-actions">
-            <button type="button" className="hb-btn hb-btn-secondary hb-btn-sm" onClick={onClearSelection}>
+            <button type="button" className="hb-btn hb-btn-secondary hb-btn-sm" /* «Bỏ chọn» · hiển thị phụ thuộc selectedSet.size > 0. E01359. */ onClick={onClearSelection}>
               Bỏ chọn
             </button>
             <button
               type="button"
               className="hb-btn hb-btn-primary hb-btn-sm"
-              onClick={() => onOpenBatchSend?.([...selectedSet])}
+              /* hiển thị phụ thuộc selectedSet.size > 0. E01360. */ onClick={() => onOpenBatchSend?.([...selectedSet])}
             >
               <Send size={13} aria-hidden="true" />
               <span>Gửi hàng loạt ({selectedSet.size})</span>
@@ -196,7 +245,7 @@ export default function BillingInvoiceTable({
                     if (el) el.indeterminate = somePageSelected;
                   }}
                   disabled={selectableIds.length === 0}
-                  onChange={() => onToggleAllBills?.(selectableIds, !allPageSelected)}
+                  /* «Chọn tất cả phiếu đã phát hành trong trang» · khóa khi selectableIds.length === 0. E01361. */ onChange={() => onToggleAllBills?.(selectableIds, !allPageSelected)}
                 />
               </th>
               <th scope="col">Phòng / Người thuê</th>
@@ -231,7 +280,7 @@ export default function BillingInvoiceTable({
                       aria-label={`Chọn phiếu ${formatBillCode(bill.id)} ${roomLabel}`}
                       checked={checked}
                       disabled={isDraft}
-                      onChange={() => onToggleBill?.(bill.id)}
+                      /* khóa khi isDraft. E01362. */ onChange={() => onToggleBill?.(bill.id)}
                     />
                   </td>
                   <td data-label="Phòng / Người thuê">
@@ -321,7 +370,7 @@ export default function BillingInvoiceTable({
                         <button
                           type="button"
                           className={`hb-btn hb-btn-sm ${alreadySent || isPaid ? 'hb-btn-secondary' : 'hb-btn-tonal'}`}
-                          onClick={() => onOpenSend(bill)}
+                          /* hiển thị phụ thuộc !isDraft && onOpenSend. E01363. */ onClick={() => onOpenSend(bill)}
                         >
                           {alreadySent ? <RefreshCw size={13} aria-hidden="true" /> : <Send size={13} aria-hidden="true" />}
                           <span>
@@ -332,7 +381,7 @@ export default function BillingInvoiceTable({
                       <button
                         type="button"
                         className="hb-btn hb-btn-secondary hb-btn-sm"
-                        onClick={() => onOpenDetail(bill)}
+                        /* onClick của button chuyển tới onOpenDetail. E01364. */ onClick={() => onOpenDetail(bill)}
                       >
                         <Eye size={13} aria-hidden="true" />
                         <span>{isDraft ? 'Kiểm tra nháp' : 'Xem chi tiết'}</span>
@@ -345,7 +394,7 @@ export default function BillingInvoiceTable({
                             className="hb-btn hb-btn-ghost hb-btn-sm"
                             aria-label={`Thêm thao tác phiếu ${formatBillCode(bill.id)}`}
                             aria-expanded={menuOpen}
-                            onClick={() => setOpenMenuBillId(menuOpen ? null : bill.id)}
+                            /* hiển thị phụ thuộc !isDraft · cập nhật qua setOpenMenuBillId. E01365. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setOpenMenuBillId(menuOpen ? null : bill.id)}
                           >
                             <MoreHorizontal size={15} aria-hidden="true" />
                           </button>
@@ -354,7 +403,7 @@ export default function BillingInvoiceTable({
                               <button
                                 type="button"
                                 role="menuitem"
-                                onClick={() => {
+                                /* hiển thị phụ thuộc menuOpen · cập nhật qua setOpenMenuBillId. E01366. */ onClick={() => {
                                   setOpenMenuBillId(null);
                                   onOpenDetail(bill);
                                 }}
@@ -366,7 +415,7 @@ export default function BillingInvoiceTable({
                                 <button
                                   type="button"
                                   role="menuitem"
-                                  onClick={() => {
+                                  /* hiển thị phụ thuộc onOpenSend · cập nhật qua setOpenMenuBillId. E01367. */ onClick={() => {
                                     setOpenMenuBillId(null);
                                     onOpenSend(bill);
                                   }}
@@ -399,7 +448,7 @@ export default function BillingInvoiceTable({
               type="button"
               className="hb-btn hb-btn-secondary hb-btn-sm"
               disabled={safePage <= 1}
-              onClick={() => onPageChange(Math.max(1, safePage - 1))}
+              /* khóa khi safePage <= 1 · hiển thị phụ thuộc totalPages > 1. E01368. */ onClick={() => onPageChange(Math.max(1, safePage - 1))}
             >
               <ChevronLeft size={14} aria-hidden="true" />
               <span>Trang trước</span>
@@ -411,7 +460,7 @@ export default function BillingInvoiceTable({
               type="button"
               className="hb-btn hb-btn-secondary hb-btn-sm"
               disabled={safePage >= totalPages}
-              onClick={() => onPageChange(Math.min(totalPages, safePage + 1))}
+              /* khóa khi safePage >= totalPages · hiển thị phụ thuộc totalPages > 1. E01369. */ onClick={() => onPageChange(Math.min(totalPages, safePage + 1))}
             >
               <span>Trang sau</span>
               <ChevronRight size={14} aria-hidden="true" />

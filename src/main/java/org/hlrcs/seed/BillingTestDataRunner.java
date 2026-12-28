@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho hóa đơn và công nợ.
+ * Phụ thuộc nội bộ gồm «BillingTestDataService.java».
+ * Điểm đọc đầu tiên gồm «BillingTestDataRunner», «run».
+ * BillingTestDataRunner.java · F01720 · docs/modules/M02.md.
+ */
 package org.hlrcs.seed;
 
 import lombok.RequiredArgsConstructor;
@@ -12,6 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 
+/* Cung cấp «BillingTestDataRunner» trong phạm vi hóa đơn và công nợ. */
 /**
  * Explicit opt-in runner for NestHub Billing Test Data Reset & Seeding.
  * NEVER executes on normal application startup: only activates when
@@ -37,6 +45,11 @@ public class BillingTestDataRunner implements CommandLineRunner {
     @Value("${app.seed.billing.exit-after-run:true}")
     private boolean exitAfterRun;
 
+    /*
+     * Thao tác chính đi qua «modeRaw.isBlank», «BillingTestDataService.Mode.valueOf», «modeRaw.trim», «referenceDateRaw.isBlank», «LocalDate.parse».
+     * Đầu vào gồm «args» (String[]).
+     * Điểm dừng trong thân hàm gồm «(modeRaw == null || modeRaw.isBlank()) → trả về sớm».
+     */
     @Override
     public void run(String... args) throws Exception {
         if (modeRaw == null || modeRaw.isBlank()) {

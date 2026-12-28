@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho nhà trọ · thanh toán · cấu hình · dịch vụ.
+ * Phụ thuộc nội bộ gồm «Service.java», «AppException.java», «BadRequestException.java», «ResourceNotFoundException.java», «BankAccountRepository.java», «PropertyPaymentSettingRepository.java», «RoomRepository.java».
+ * Được tham chiếu từ «HostPropertyPaymentSettingsController.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PropertyPaymentSettingsService», «EffectiveAccountBrief», «PropertyPaymentItem», «ActiveAccountOption», «OverviewResponse», «UpdateSingleRequest», «BulkUpdateRequest».
+ * PropertyPaymentSettingsService.java · F01814 · docs/modules/M02.md. Bảng liên quan gồm property_payment_settings, bank_accounts, banks, sepay_connections.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -15,6 +23,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
 
+/* Cung cấp «PropertyPaymentSettingsService» trong phạm vi nhà trọ · thanh toán · cấu hình · dịch vụ. */
 @Service
 @RequiredArgsConstructor
 public class PropertyPaymentSettingsService {
@@ -30,6 +39,7 @@ public class PropertyPaymentSettingsService {
     private final PaymentAccountResolver resolver;
     private final PaymentAuditService audit;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý tài khoản. */
     public record EffectiveAccountBrief(
             Long bankAccountId,
             BankAccount.SetupMethod setupMethod,
@@ -45,6 +55,7 @@ public class PropertyPaymentSettingsService {
             boolean sepaySupported
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý nhà trọ · thanh toán. */
     public record PropertyPaymentItem(
             Integer propertyId,
             String propertyName,
@@ -58,6 +69,7 @@ public class PropertyPaymentSettingsService {
             EffectiveAccountBrief effectiveAccount
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý tài khoản. */
     public record ActiveAccountOption(
             Long id,
             BankAccount.SetupMethod setupMethod,
@@ -72,23 +84,33 @@ public class PropertyPaymentSettingsService {
             boolean sepaySupported
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «OverviewResponse». */
     public record OverviewResponse(
             List<PropertyPaymentItem> properties,
             List<ActiveAccountOption> activeAccounts,
             ActiveAccountOption defaultAccount
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «UpdateSingleRequest». */
     public record UpdateSingleRequest(
             boolean useDefaultAccount,
             Long bankAccountId
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «BulkUpdateRequest». */
     public record BulkUpdateRequest(
             List<Integer> propertyIds,
             boolean useDefaultAccount,
             Long bankAccountId
     ) {}
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «properties.findByOwner_UserIdOrderByPropertyIdAsc», «propertySettings.findByLandlordId», «Collectors.toMap», «bankAccounts.findByLandlordIdAndStatusOrderByDefaultAccountDescCreatedAtDesc».
+     * Trả về «OverviewResponse».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «HostPropertyPaymentSettingsController.list», «PropertyPaymentSettingsService.getSingleForLandlord», «PropertyPaymentSettingsService.updateSingle».
+     * H08424 · property_payment_settings, bank_accounts, banks.
+     */
     @Transactional(readOnly = true)
     public OverviewResponse listForLandlord() {
         Integer landlordId = auth.getCurrentUser().getUserId();
@@ -151,6 +173,13 @@ public class PropertyPaymentSettingsService {
         return new OverviewResponse(items, options, defaultOpt);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «properties.findById», «p.getOwner», «listForLandlord», «item.propertyId».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer).
+     * Trả về «PropertyPaymentItem».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «HostPropertyPaymentSettingsController.getPaymentAccount».
+     */
     @Transactional(readOnly = true)
     public PropertyPaymentItem getSingleForLandlord(Integer propertyId) {
         Integer landlordId = auth.getCurrentUser().getUserId();
@@ -163,6 +192,16 @@ public class PropertyPaymentSettingsService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhà trọ thuộc quyền quản lý của bạn."));
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «properties.findById», «p.getOwner», «validateTargetAccount», «req.useDefaultAccount».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «req» (UpdateSingleRequest).
+     * Trả về «PropertyPaymentItem» với các giá trị trực tiếp như «created».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(req == null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostPropertyPaymentSettingsController.updateSingle», «HostPropertyPaymentSettingsController.updatePaymentAccount».
+     * H08426 · property_payment_settings.
+     */
     @Transactional
     public PropertyPaymentItem updateSingle(Integer propertyId, UpdateSingleRequest req) {
         if (req == null) throw new BadRequestException("Thiếu cấu hình nhận tiền cho nhà trọ.");
@@ -199,6 +238,16 @@ public class PropertyPaymentSettingsService {
                 .orElseThrow();
     }
 
+    /*
+     * Thao tác chính đi qua «req.propertyIds», «auth.getCurrentUser», «validateTargetAccount», «req.useDefaultAccount», «req.bankAccountId».
+     * Đầu vào gồm «req» (BulkUpdateRequest).
+     * Trả về «OverviewResponse» với các giá trị trực tiếp như «created».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(req == null || req.propertyIds() == null || req.propertyIds().isEmpty()) → dừng bằng ngoại lệ», «(!ownedMap.containsKey(pid)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostPropertyPaymentSettingsController.updateBulk».
+     * H08427 · property_payment_settings.
+     */
     @Transactional
     public OverviewResponse updateBulk(BulkUpdateRequest req) {
         if (req == null || req.propertyIds() == null || req.propertyIds().isEmpty()) {
@@ -243,6 +292,15 @@ public class PropertyPaymentSettingsService {
         return listForLandlord();
     }
 
+    /*
+     * Thao tác chính đi qua «bankAccounts.findByIdAndLandlordId», «acc.isActive».
+     * Đầu vào gồm «landlordId» (Integer), «useDefault» (boolean), «bankAccountId» (Long).
+     * Trả về «BankAccount» với các giá trị trực tiếp như «null», «acc».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(useDefault) → trả về sớm», «(bankAccountId == null) → dừng bằng ngoại lệ», «(!acc.isActive()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «PropertyPaymentSettingsService.updateSingle», «PropertyPaymentSettingsService.updateBulk».
+     * H08428 · bank_accounts.
+     */
     private BankAccount validateTargetAccount(Integer landlordId, boolean useDefault, Long bankAccountId) {
         if (useDefault) return null;
         if (bankAccountId == null) {
@@ -256,6 +314,13 @@ public class PropertyPaymentSettingsService {
         return acc;
     }
 
+    /*
+     * Thao tác chính đi qua «roomTypeImages.findFirstByRoomType_Property_PropertyIdOrderByImageIdAsc», «img.getRoomType», «img.getImageId».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer).
+     * Trả về «String» với các giá trị trực tiếp như «null».
+     * Điểm gọi trong mã gồm «PropertyPaymentSettingsService.listForLandlord».
+     * H08429 · room_type_images.
+     */
     private String resolveCoverImage(Integer propertyId) {
         try {
             return roomTypeImages.findFirstByRoomType_Property_PropertyIdOrderByImageIdAsc(propertyId)
@@ -266,6 +331,12 @@ public class PropertyPaymentSettingsService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «bank.getBankCode», «acc.getBankCode», «bank.getShortName», «acc.getBankName», «acc.isUploadedQr».
+     * Đầu vào gồm «acc» (BankAccount), «bank» (Bank), «sepayConn» (SepayConnection).
+     * Trả về «ActiveAccountOption».
+     * Điểm gọi trong mã gồm «PropertyPaymentSettingsService.listForLandlord».
+     */
     private ActiveAccountOption toOption(BankAccount acc, Bank bank, SepayConnection sepayConn) {
         String bankCode = bank != null ? bank.getBankCode() : acc.getBankCode();
         String shortName = bank != null ? bank.getShortName()

@@ -1,3 +1,9 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Định nghĩa kiểu hiển thị cho ngân hàng · tài khoản với nhóm bộ chọn như «.bad-dialog», «.bad-header», «.bad-header-lead», «.bad-header-icon».
+ * Được tham chiếu từ «BankAccountDialog.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * bank-account-dialog.css · F00648 · docs/modules/M02.md.
+ */
 /* NestHub Host Portal — BankAccountDialog (Modern Fintech Dashboard + SaaS Property Management) */
 
 .bad-dialog {

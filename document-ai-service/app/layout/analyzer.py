@@ -1,3 +1,7 @@
+# Module Hợp đồng, thuê phòng và định danh · Dịch vụ xử lý tài liệu. analyzer.py · F00012 · docs/modules/M03.md.
+# Cung cấp các định danh và thao tác dùng cho «analyzer».
+# Được tham chiếu từ «routes.py», «test_pipeline.py». Tra cứu thêm trong tài liệu đường gọi hàm.
+# Điểm đọc đầu tiên gồm «_strip_accents», «_norm», «ContractSection», «classify_section_heading», «analyze_contract_layout», «to_dict».
 from __future__ import annotations
 
 import re
@@ -6,11 +10,19 @@ from dataclasses import dataclass, field
 from typing import Any
 
 
+# Xử lý «_strip_accents» trong phạm vi «analyzer.py».
+# Đầu vào gồm «value».
+# Điểm gọi trong thân hàm gồm «unicodedata.normalize», «replace», «join», «unicodedata.category».
+# Kết quả theo kiểu «str».
 def _strip_accents(value: str) -> str:
     nfkd = unicodedata.normalize("NFD", value)
     return "".join(ch for ch in nfkd if unicodedata.category(ch) != "Mn").replace("đ", "d").replace("Đ", "D")
 
 
+# Xử lý «_norm» trong phạm vi «analyzer.py».
+# Đầu vào gồm «value».
+# Điểm gọi trong thân hàm gồm «strip», «re.sub», «upper», «_strip_accents».
+# Kết quả theo kiểu «str».
 def _norm(value: str) -> str:
     return re.sub(r"\s+", " ", _strip_accents(value).upper()).strip()
 
@@ -30,6 +42,8 @@ SECTION_PATTERNS: list[tuple[str, list[str]]] = [
 ]
 
 
+# Tổ chức dữ liệu và phương thức cho hợp đồng.
+# Decorator áp dụng gồm «dataclass».
 @dataclass
 class ContractSection:
     section_type: str
@@ -39,6 +53,8 @@ class ContractSection:
     tables: list[dict[str, Any]] = field(default_factory=list)
     text: str = ""
 
+    # Chuẩn hóa hoặc chuyển đổi «to_dict» trong phạm vi «analyzer.py».
+    # Điểm gọi trong thân hàm gồm «len».
     def to_dict(self) -> dict[str, Any]:
         return {
             "sectionType": self.section_type,
@@ -51,6 +67,9 @@ class ContractSection:
         }
 
 
+# Xử lý «classify_section_heading» trong phạm vi «analyzer.py».
+# Đầu vào gồm «text».
+# Điểm gọi trong thân hàm gồm «_norm», «len», «re.match».
 def classify_section_heading(text: str) -> str | None:
     normalized = _norm(text)
     if not normalized or len(normalized) > 160:
@@ -64,6 +83,9 @@ def classify_section_heading(text: str) -> str | None:
     return None
 
 
+# Xử lý «analyze_contract_layout» trong phạm vi hợp đồng · bố cục.
+# Đầu vào gồm «pages_ocr».
+# Điểm gọi trong thân hàm gồm «ContractSection», «enumerate», «page.get», «lower», «str», «block.get».
 def analyze_contract_layout(
     pages_ocr: list[dict[str, Any]],
 ) -> dict[str, Any]:

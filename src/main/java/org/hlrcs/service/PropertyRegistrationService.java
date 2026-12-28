@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho nhà trọ · đăng ký · dịch vụ.
+ * Phụ thuộc nội bộ gồm «PropertyRegistrationRequest.java», «PropertyRegistrationResponse.java», «PropertyDocument.java», «PropertyRegistration.java», «Service.java», «RegistrationStatus.java», «AppException.java».
+ * Được tham chiếu từ «PropertyRegistrationController.java», «HostOnboardingService.java», «PropertyEditService.java», «PropertyIdentityReuseTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PropertyRegistrationService», «Eligibility», «eligibility», «current», «submit», «submitOnboarding», «submitInternal».
+ * PropertyRegistrationService.java · F01815 · docs/modules/M05.md. Bảng liên quan gồm host_application_identity, property_registrations, users, host_applications.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -17,6 +25,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.*;
 
+/* Cung cấp «PropertyRegistrationService» trong phạm vi nhà trọ · đăng ký · dịch vụ. */
 @Service
 @RequiredArgsConstructor
 public class PropertyRegistrationService {
@@ -34,8 +43,16 @@ public class PropertyRegistrationService {
     private static final Set<String> AMENITIES = Set.of("parking", "fingerprint", "camera", "flexibleHours", "fireSafety", "separateOwner", "wifi", "laundry", "drying", "cleaning", "water", "elevator", "security", "emergencyExit", "emergencyLighting", "wasteCollection", "bicycleParking", "commonArea");
     private static final Set<String> RULES = Set.of("quietHours", "noSmoking", "noUnsafeStoves", "residenceRegistration", "cleanliness", "pets", "guestRegistration", "noBlockedExits", "safeCharging", "wasteSorting", "noSubletting", "reportIncidents");
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Eligibility». */
     public record Eligibility(boolean canRegister, String reason, Integer identityApplicationId, boolean hasIdentityBackImage) {}
 
+    /*
+     * Thao tác chính đi qua «authService.getCurrentUser», «approvedIdentityId», «owner.getUserId», «hostPlans.canCreateProperty», «hostIdentities.existsByApplicationIdAndBackContentIsNotNull».
+     * Trả về «Eligibility».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «PropertyRegistrationController.eligibility», «PropertyIdentityReuseTests.copiesOnlyAuthenticatedOwnersApprovedIdentityAsPrivateRegistrationSnapshot», «PropertyIdentityReuseTests.unapprovedOrMissingIdentityStillRequiresAnUpload».
+     * H08431 · host_application_identity.
+     */
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public Eligibility eligibility() {
         var owner=authService.getCurrentUser();
@@ -45,6 +62,13 @@ public class PropertyRegistrationService {
                 identityId != null && hostIdentities.existsByApplicationIdAndBackContentIsNotNull(identityId));
     }
 
+    /*
+     * Thao tác chính đi qua «registrations.findByUser_UserIdOrderByCreatedAtDesc», «authService.getCurrentUser», «row.getStatus».
+     * Trả về «PropertyRegistrationResponse».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «PropertyRegistrationController.current».
+     * H08432 · property_registrations.
+     */
     @Transactional(readOnly = true)
     public PropertyRegistrationResponse current() {
         return registrations.findByUser_UserIdOrderByCreatedAtDesc(authService.getCurrentUser().getUserId()).stream()
@@ -52,15 +76,38 @@ public class PropertyRegistrationService {
                 .map(PropertyRegistrationResponse::from).orElse(null);
     }
 
+    /*
+     * Thao tác chính đi qua «submitInternal».
+     * Đầu vào gồm «request» · yêu cầu (PropertyRegistrationRequest), «photos» (List<MultipartFile>), «ownership» (MultipartFile), «idCard» (MultipartFile), «fireSafety» (MultipartFile).
+     * Trả về «PropertyRegistrationResponse».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «PropertyRegistrationController.submit», «PropertyIdentityReuseTests.copiesOnlyAuthenticatedOwnersApprovedIdentityAsPrivateRegistrationSnapshot», «PropertyIdentityReuseTests.unapprovedOrMissingIdentityStillRequiresAnUpload».
+     */
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public PropertyRegistrationResponse submit(PropertyRegistrationRequest request, List<MultipartFile> photos,
                                                 MultipartFile ownership, MultipartFile idCard, MultipartFile fireSafety) throws IOException {
         return submitInternal(request,photos,ownership,idCard,fireSafety,false);
     }
+    /*
+     * Thao tác chính đi qua «submitInternal».
+     * Đầu vào gồm «request» · yêu cầu (PropertyRegistrationRequest), «photos» (List<MultipartFile>), «ownership» (MultipartFile), «fireSafety» (MultipartFile).
+     * Trả về «PropertyRegistrationResponse».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «HostOnboardingService.submit».
+     */
     @Transactional(rollbackFor = Exception.class)
     public PropertyRegistrationResponse submitOnboarding(PropertyRegistrationRequest request,List<MultipartFile> photos,MultipartFile ownership,MultipartFile fireSafety) throws IOException {
         return submitInternal(request,photos,ownership,null,fireSafety,true);
     }
+    /*
+     * Thao tác chính đi qua «validate», «photos.isEmpty», «photos.size», «ownership.isEmpty», «fireSafety.isEmpty».
+     * Đầu vào gồm «request» · yêu cầu (PropertyRegistrationRequest), «photos» (List<MultipartFile>), «ownership» (MultipartFile), «idCard» (MultipartFile), «fireSafety» (MultipartFile), «onboarding» (boolean).
+     * Trả về «PropertyRegistrationResponse».
+     * Có nhánh phát sinh «BadRequestException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(photos == null || photos.isEmpty() || photos.size() > 10) → dừng bằng ngoại lệ», «(ownership == null || ownership.isEmpty() || fireSafety == null || fireSafety.isEmpty()) → dừng bằng ngoại lệ», «(savedIdentity == null || savedIdentity.getContent() == null || savedIdentity.getContent().length == 0) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «PropertyRegistrationService.submit», «PropertyRegistrationService.submitOnboarding».
+     * H08435 · users, host_applications, host_application_identity.
+     */
     private PropertyRegistrationResponse submitInternal(PropertyRegistrationRequest request,List<MultipartFile> photos,MultipartFile ownership,MultipartFile idCard,MultipartFile fireSafety,boolean onboarding) throws IOException {
         validate(request);
         if (photos == null || photos.isEmpty() || photos.size() > 10) throw new BadRequestException("Cần từ 1 đến 10 ảnh nhà trọ.");
@@ -103,11 +150,25 @@ public class PropertyRegistrationService {
         return PropertyRegistrationResponse.from(registration);
     }
 
+    /*
+     * Thao tác chính đi qua «hostApplications.findByUser_UserId», «application.getStatus».
+     * Đầu vào gồm «ownerId» · chủ sở hữu (Integer).
+     * Trả về «Integer».
+     * Điểm gọi trong mã gồm «PropertyRegistrationService.eligibility», «PropertyRegistrationService.submitInternal».
+     * H08436 · host_applications.
+     */
     private Integer approvedIdentityId(Integer ownerId){
         return hostApplications.findByUser_UserId(ownerId).filter(application->"APPROVED".equals(application.getStatus()))
                 .map(org.hlrcs.entity.HostApplication::getId).filter(hostIdentities::existsById).orElse(null);
     }
 
+    /*
+     * Thao tác chính đi qua «validPropertyType», «value.propertyType», «AREAS.contains», «value.commune», «value.name».
+     * Đầu vào gồm «value» (PropertyRegistrationRequest).
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(!validPropertyType(value.propertyType()) || !AREAS.contains(value.commune())) → dừng bằng ngoại lệ», «(hasLatitude != hasLongitude) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «PropertyEditService.submit», «PropertyRegistrationService.submitInternal».
+     */
     void validate(PropertyRegistrationRequest value) {
         if (!validPropertyType(value.propertyType()) || !AREAS.contains(value.commune())) throw new BadRequestException("Loại hình hoặc khu vực nhà trọ không hợp lệ.");
         if (value.name().trim().length() < 3 || value.description().trim().length() < 30 || value.managerName().trim().length() < 2 || value.addressDetail().trim().length() < 10) throw new BadRequestException("Vui lòng điền đầy đủ thông tin nhà trọ.");
@@ -118,11 +179,30 @@ public class PropertyRegistrationService {
         if(hasLatitude){coordinate(value.latitude(),90);coordinate(value.longitude(),180);}
         if (value.amenities().stream().anyMatch(key -> key == null || !AMENITIES.contains(key)) || !validRules(value.selectedRules())) throw new BadRequestException("Tiện ích hoặc quy định không hợp lệ.");
     }
+    /*
+     * Thao tác chính đi qua «value.latitude», «value.longitude».
+     * Đầu vào gồm «value» (PropertyRegistrationRequest).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «PropertyRegistrationService.submitInternal».
+     */
     static String mapLink(PropertyRegistrationRequest value) {
         return value.latitude()==null||value.latitude().isBlank()||value.longitude()==null||value.longitude().isBlank()
             ? null : "https://www.google.com/maps?q="+value.latitude().trim()+","+value.longitude().trim();
     }
+    /*
+     * Thao tác chính đi qua «value.strip», «value.matches».
+     * Đầu vào gồm «value» (String).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «PropertyRegistrationService.validate».
+     */
     static boolean validPropertyType(String value){return value!=null&&value.strip().length()>=2&&value.strip().length()<=100&&!value.matches("(?s).*\\p{Cntrl}.*");}
+    /*
+     * Thao tác chính đi qua «key.equals», «key.matches», «RULES.contains».
+     * Đầu vào gồm «selectedRules» (List<String>).
+     * Trả về «boolean» với các giá trị trực tiếp như «false», «true».
+     * Điểm dừng trong thân hàm gồm «(selectedRules == null) → trả về sớm», «(key == null) → trả về sớm», «(++quietCount > 1) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyRegistrationService.validate».
+     */
     private boolean validRules(List<String> selectedRules) {
         if (selectedRules == null) return false;
         long quietCount = 0;
@@ -136,12 +216,33 @@ public class PropertyRegistrationService {
         }
         return true;
     }
+    /*
+     * Thao tác chính đi qua «value.replaceAll».
+     * Đầu vào gồm «value» (String).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «PropertyRegistrationService.validate».
+     */
     private boolean phone(String value) { return value.replaceAll("[\\s.-]", "").matches("(?:0|\\+84)[35789]\\d{8}"); }
+    /*
+     * Thao tác chính đi qua «value.trim», «Double.parseDouble», «Double.isFinite».
+     * Đầu vào gồm «value» (String), «limit» (double).
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(!value.trim().matches(…)) → dừng bằng ngoại lệ», «(!Double.isFinite(number) || Math.abs(number) > limit) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «PropertyRegistrationService.validate».
+     */
     private void coordinate(String value, double limit) {
         if (!value.trim().matches("[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)")) throw new BadRequestException("Tọa độ không hợp lệ.");
         double number = Double.parseDouble(value);
         if (!Double.isFinite(number) || Math.abs(number) > limit) throw new BadRequestException("Tọa độ không hợp lệ.");
     }
+    /*
+     * Thao tác chính đi qua «file.isEmpty», «file.getSize», «file.getBytes», «file.getContentType», «Arrays.equals».
+     * Đầu vào gồm «registration» (PropertyRegistration), «type» · loại (String), «file» · tệp (MultipartFile), «document» (boolean).
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(file.isEmpty() || file.getSize() > (document ? 10L : 5L) * 1024 * 1024) → dừng bằng ngoại lệ», «(!valid) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «PropertyEditService.submit», «PropertyRegistrationService.submitInternal».
+     * H08443 · property_documents.
+     */
     void saveFile(PropertyRegistration registration, String type, MultipartFile file, boolean document) throws IOException {
         if (file.isEmpty() || file.getSize() > (document ? 10L : 5L) * 1024 * 1024) throw new BadRequestException("Tệp rỗng hoặc vượt dung lượng cho phép.");
         byte[] content = file.getBytes();

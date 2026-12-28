@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho tìm kiếm · bản đồ.
+ * Được tham chiếu từ «mobile-search-map.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * mobile-search-map.css · F00733 · docs/modules/M05.md.
+ */
   #root .mobile-search-map { margin: 0; padding: 0; width: 100%; height: 100%; flex: 1; min-height: 0; background: #EEF4F1; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
   #root .mobile-search-map .leaflet-control-attribution { margin: 58px 0 0; font-size: 10px; background: rgba(255,255,255,0.88); color: #4A5D57; padding: 2px 6px; border-bottom-right-radius: 6px; }
   #root .mobile-search-map .nh-pin-wrap { background: transparent; border: none; }

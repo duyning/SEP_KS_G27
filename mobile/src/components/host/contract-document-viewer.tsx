@@ -1,3 +1,12 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý hợp đồng · tài liệu.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «motion.ts», «rental-contracts.ts».
+ * Được tham chiếu từ «contract-create.tsx», «contract.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ContractDocumentViewer», «tocItems», «html».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * contract-document-viewer.tsx · F01043 · docs/modules/M03.md.
+ */
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -16,6 +25,13 @@ const MIN_ZOOM = 85;
 const MAX_ZOOM = 160;
 const ZOOM_STEP = 15;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!jumpAnchor || jumpNonce <= 0», «reducedMotion», «exportingPdf».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [contract]», «useMemo [contract, zoom]», «useEffect [jumpAnchor, jumpNonce, reducedMotion]».
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useRef», «useState», «extractContractToc», «buildContractHtmlDocument», «jumpAnchor.replace».
+ * Trả về cây giao diện cho React render.
+ */
 export function ContractDocumentViewer({
   contract,
   exportingPdf,
@@ -32,19 +48,29 @@ export function ContractDocumentViewer({
   jumpNonce: number;
 }) {
   const reducedMotion = useReducedMotionPreference();
+  /* Giữ «webViewRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const webViewRef = useRef<ComponentRef<typeof WebView> | null>(null);
+  /* Trạng thái «zoom» được cập nhật qua «setZoom». */
   const [zoom, setZoom] = useState(100);
+  /* Trạng thái «loading» được cập nhật qua «setLoading». K04356 · Ban đầu true. true là đang chờ dữ liệu, false là đã ra khỏi trạng thái chờ. */
   const [loading, setLoading] = useState(true);
+  /* Trạng thái «renderError» được cập nhật qua «setRenderError». */
   const [renderError, setRenderError] = useState(false);
+  /* Trạng thái «reloadKey» được cập nhật qua «setReloadKey». */
   const [reloadKey, setReloadKey] = useState(0);
 
+  /* Tính lại «tocItems» khi phụ thuộc thay đổi, gồm «contract». */
+  /* Điểm gọi chính gồm «extractContractToc». */
   const tocItems = useMemo(() => extractContractToc(contract), [contract]);
+  /* Tính lại «html» khi phụ thuộc thay đổi, gồm «contract», «zoom». */
+  /* Điểm gọi chính gồm «buildContractHtmlDocument». */
   const html = useMemo(
     () => buildContractHtmlDocument(contract, { fontScalePercent: zoom }),
     [contract, zoom]
   );
 
   // Jump to selected TOC anchor when requested
+  /* Hiệu ứng liên quan đến «jumpAnchor.replace», «JSON.stringify» khi phụ thuộc thay đổi, gồm «jumpAnchor», «jumpNonce», «reducedMotion». */
   useEffect(() => {
     if (!jumpAnchor || jumpNonce <= 0) return;
     const safeId = jumpAnchor.replace(/[^a-zA-Z0-9_-]/g, '');
@@ -66,7 +92,7 @@ export function ContractDocumentViewer({
           scaleTo={0.97}
           accessibilityLabel="Mở mục lục điều khoản hợp đồng"
           style={s.tocBtn}
-          onPress={() => onOpenToc(tocItems)}
+          /* onPress của AnimatedPressable chuyển tới onOpenToc. E04843. Tra nơi truyền E03992, E04024. */ onPress={() => onOpenToc(tocItems)}
         >
           <Feather name="list" size={15} color={c.primaryDark} />
           <Text style={s.tocBtnText}>Mục lục</Text>
@@ -78,7 +104,7 @@ export function ContractDocumentViewer({
             disabled={zoom <= MIN_ZOOM}
             accessibilityLabel="Thu nhỏ cỡ chữ hợp đồng"
             style={[s.zoomBtn, zoom <= MIN_ZOOM && { opacity: 0.4 }]}
-            onPress={() => setZoom(z => Math.max(MIN_ZOOM, z - ZOOM_STEP))}
+            /* khóa khi zoom <= MIN_ZOOM · cập nhật qua setZoom. E04844. */ onPress={() => setZoom(z => Math.max(MIN_ZOOM, z - ZOOM_STEP))}
           >
             <Text style={s.zoomBtnText}>A-</Text>
           </AnimatedPressable>
@@ -88,7 +114,7 @@ export function ContractDocumentViewer({
             disabled={zoom >= MAX_ZOOM}
             accessibilityLabel="Phóng to cỡ chữ hợp đồng"
             style={[s.zoomBtn, zoom >= MAX_ZOOM && { opacity: 0.4 }]}
-            onPress={() => setZoom(z => Math.min(MAX_ZOOM, z + ZOOM_STEP))}
+            /* khóa khi zoom >= MAX_ZOOM · cập nhật qua setZoom. E04845. */ onPress={() => setZoom(z => Math.min(MAX_ZOOM, z + ZOOM_STEP))}
           >
             <Text style={s.zoomBtnText}>A+</Text>
           </AnimatedPressable>
@@ -99,7 +125,7 @@ export function ContractDocumentViewer({
           disabled={exportingPdf}
           accessibilityLabel="Tải hoặc chia sẻ bản PDF hợp đồng"
           style={[s.pdfBtn, exportingPdf && { opacity: 0.6 }]}
-          onPress={onExportPdf}
+          /* khóa khi exportingPdf. E04846. Tra nơi truyền E03993, E04025. */ onPress={onExportPdf}
         >
           {exportingPdf ? (
             <ActivityIndicator size="small" color="#FFFFFF" />
@@ -122,7 +148,7 @@ export function ContractDocumentViewer({
             <AnimatedPressable
               scaleTo={0.97}
               style={s.retryBtn}
-              onPress={() => {
+              /* hiển thị phụ thuộc nhánh của renderError · cập nhật qua setRenderError, setLoading, setReloadKey. E04847. */ onPress={() => {
                 setRenderError(false);
                 setLoading(true);
                 setReloadKey(k => k + 1);
@@ -146,17 +172,17 @@ export function ContractDocumentViewer({
               setDisplayZoomControls={false}
               showsVerticalScrollIndicator
               nestedScrollEnabled
-              onLoadStart={() => setLoading(true)}
-              onLoadEnd={() => setLoading(false)}
-              onError={() => {
+              /* hiển thị phụ thuộc nhánh của renderError · cập nhật qua setLoading. E04848. Setter cục bộ, xem effect khi giá trị đổi. */ onLoadStart={() => setLoading(true)}
+              /* hiển thị phụ thuộc nhánh của renderError · cập nhật qua setLoading. E04849. Setter cục bộ, xem effect khi giá trị đổi. */ onLoadEnd={() => setLoading(false)}
+              /* hiển thị phụ thuộc nhánh của renderError · cập nhật qua setLoading, setRenderError. E04850. */ onError={() => {
                 setLoading(false);
                 setRenderError(true);
               }}
-              onRenderProcessGone={() => {
+              /* hiển thị phụ thuộc nhánh của renderError · cập nhật qua setLoading, setRenderError. E04851. */ onRenderProcessGone={() => {
                 setLoading(false);
                 setRenderError(true);
               }}
-              onShouldStartLoadWithRequest={(req: { url: string }) =>
+              /* hiển thị phụ thuộc nhánh của renderError. E04852. */ onShouldStartLoadWithRequest={(req: { url: string }) =>
                 req.url === 'about:blank' || req.url === ''
               }
             />

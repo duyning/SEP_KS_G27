@@ -1,3 +1,9 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Web React.
+ * Định nghĩa kiểu hiển thị cho phòng · đợt thuê với nhóm bộ chọn như «.ht-lease-nav», «.ht-lease-panel», «.ht-lease-card», «.ht-lease-current».
+ * Được tham chiếu từ «RoomTenancyPanel.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * room-tenancy.css · F00767 · docs/modules/M03.md.
+ */
 .ht-lease-nav,
 .ht-lease-panel {
   --ht-primary: var(--hm-primary, #0f766e);

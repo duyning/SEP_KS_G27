@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-community-prototype.cjs» cho cộng đồng và kiểm duyệt.
+ * Điểm đọc đầu tiên gồm «success», «geometry».
+ * check-community-prototype.cjs · F00044 · docs/modules/M08.md.
+ */
 const assert=require('node:assert/strict'),os=require('node:os'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});try{
@@ -6,6 +12,10 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
  const user={userId:9,fullName:'Người dùng kiểm thử',email:'browser@test.local',phoneNumber:'0912345678',role:'USER'};
  const posts=Array.from({length:10},(_,i)=>({id:i+1,type:['ROOM_TRANSFER','ROOMMATE','SECOND_HAND'][i%3],status:'APPROVED',title:`Bài viết dữ liệu ${i+1} tại Hòa Lạc`,content:'Thông tin thật từ API kiểm thử. Phòng thoáng mát và đầy đủ tiện nghi, vui lòng liên hệ trực tiếp.',price:i%3===2?0:2000000+i*100000,location:i%2?'Bình Yên, Hòa Lạc':'Tân Xã, Hòa Lạc',authorName:'Nguyễn An',authorPhone:'0912345678',createdAt:`2026-10-${String(10+i).padStart(2,'0')}T10:00:00`,images:i===9?[{id:110,fileName:'photo.png'}]:[],videos:[],commentCount:0}));
  let own=[{...posts[0],id:42,status:'NEED_CHANGES',decisionNote:'Bổ sung thông tin chính xác.',images:[]},{...posts[1],id:43,status:'PENDING',images:[]}],mode='data';
+ /*
+  * Điểm gọi chính gồm «route.fulfill».
+  * Nhận «route», «data» từ bên gọi.
+  */
  const success=(route,data)=>route.fulfill({json:{success:true,data}});
  const image=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aNPsAAAAASUVORK5CYII=','base64');
  await page.route('**/api/**',async route=>{const req=route.request(),url=new URL(req.url()),p=url.pathname;
@@ -21,7 +31,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   throw Error('Unexpected fixture endpoint '+req.method()+' '+p);
  });
  const base='http://127.0.0.1:5173/community';await page.goto(base);await page.locator('.post-card').first().waitFor();assert.equal(await page.locator('.post-card').count(),8);assert.equal(await page.locator('.navbar-wrapper').count(),1);assert.equal(await page.locator('.footer-wrapper').count(),1);
- let referenceCompared=false;if(process.env.PROTOTYPE_URL){const ref=await browser.newPage({viewport:{width:1440,height:1000}});await ref.goto(process.env.PROTOTYPE_URL);await ref.locator('.post-card').first().waitFor();await ref.evaluate(()=>document.fonts.ready);await page.evaluate(()=>document.fonts.ready);for(const selector of ['.community-layout-grid','.community-filters-card']){const geometry=async p=>p.locator(selector).evaluate(e=>({width:e.offsetWidth,columns:getComputedStyle(e).gridTemplateColumns}));assert.deepEqual(await geometry(page),await geometry(ref),selector+' differs from original')}await ref.screenshot({path:path.join(os.tmpdir(),'hlrcs-community-reference-1440.png'),fullPage:true});await ref.close();referenceCompared=true;}
+ let referenceCompared=false;if(process.env.PROTOTYPE_URL){const ref=await browser.newPage({viewport:{width:1440,height:1000}});await ref.goto(process.env.PROTOTYPE_URL);await ref.locator('.post-card').first().waitFor();await ref.evaluate(()=>document.fonts.ready);await page.evaluate(()=>document.fonts.ready);for(const selector of ['.community-layout-grid','.community-filters-card']){/* Điểm gọi chính gồm «evaluate», «p.locator», «getComputedStyle». Nhận «p» từ bên gọi. Trả về Promise khi thao tác bất đồng bộ kết thúc. */ const geometry=async p=>p.locator(selector).evaluate(e=>({width:e.offsetWidth,columns:getComputedStyle(e).gridTemplateColumns}));assert.deepEqual(await geometry(page),await geometry(ref),selector+' differs from original')}await ref.screenshot({path:path.join(os.tmpdir(),'hlrcs-community-reference-1440.png'),fullPage:true});await ref.close();referenceCompared=true;}
  for(const width of [1440,1280,1024,768,390,375]){await page.setViewportSize({width,height:1000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Overflow '+width);if(width===390)await page.screenshot({path:path.join(os.tmpdir(),'hlrcs-community-mobile-viewport.png')});if([1440,390].includes(width))await page.screenshot({path:path.join(os.tmpdir(),`hlrcs-community-prototype-${width}.png`),fullPage:true});}
  await page.setViewportSize({width:1440,height:1000});await page.getByRole('button',{name:'Xem thêm bài viết cũ hơn',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('.post-card').length===10);
  await page.getByLabel('Tìm kiếm bài viết',{exact:true}).fill('nguyen');await page.waitForFunction(()=>document.querySelectorAll('.post-card').length===8);await page.getByLabel('Khu vực',{exact:true}).selectOption('tan-xa');await page.waitForFunction(()=>document.querySelectorAll('.post-card').length===5);await page.reload();await page.locator('.post-card').first().waitFor();assert.equal(await page.getByLabel('Tìm kiếm bài viết').inputValue(),'nguyen');assert.equal(await page.getByLabel('Khu vực',{exact:true}).inputValue(),'tan-xa');

@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ · phòng với nhóm bộ chọn như «.host-rooms-page», «.hr-property», «.hr-address», «.hr-metrics».
+ * Được tham chiếu từ «HostRoomsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-rooms-page.css · F00711 · docs/modules/M05.md.
+ */
 .host-rooms-page{min-width:0}
 .host-rooms-page .hr-room-card h3{max-width:100%;min-width:0;overflow-wrap:anywhere}
 .host-rooms-page{color:#0f172a;font-size:13px}

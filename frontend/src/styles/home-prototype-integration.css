@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho «home-prototype-integration» với nhóm bộ chọn như «.prototype-home», «.hl-property-modal».
+ * Được tham chiếu từ «ServicesCatalog.jsx», «BecomeHostPage.jsx», «HostOnboardingPage.jsx», «ProfilePage.jsx», «BookingsPage.jsx», «CollectedPostsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * home-prototype-integration.css · F00680 · docs/modules/M04.md.
+ */
 /* React/DB bindings only; visual rules remain in the scoped prototype stylesheet. */
 .prototype-home { min-height:100vh; }
 .prototype-home button,.prototype-home select { font-family:inherit; }

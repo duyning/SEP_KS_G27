@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho chủ trọ · phòng · dịch vụ.
+ * Phụ thuộc nội bộ gồm «RoomLayoutRequest.java», «RoomRequest.java», «RoomSetupRequest.java», «RoomTenancyRequest.java», «RoomVisibilityRequest.java», «HostRoomsResponse.java», «Room.java».
+ * Được tham chiếu từ «HostRoomsController.java», «RoomSheetSyncService.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HostRoomsService», «SetupResult», «TenancyResult», «tenancyProfile», «startTenancy», «addOccupant», «markOccupantLeft».
+ * HostRoomsService.java · F01782 · docs/modules/M05.md. Bảng liên quan gồm users, room_types, properties, deposit_logs.
+ */
 package org.hlrcs.service;
 import lombok.RequiredArgsConstructor;
 import org.hlrcs.dto.request.RoomRequest;
@@ -22,6 +30,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
+/* Cung cấp «HostRoomsService» trong phạm vi chủ trọ · phòng · dịch vụ. */
 @Service @RequiredArgsConstructor
 public class HostRoomsService {
     @org.springframework.beans.factory.annotation.Autowired private ContractRenewals renewals;
@@ -73,14 +82,30 @@ public class HostRoomsService {
         return ids.size();
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «SetupResult». */
     public record SetupResult(Map<Integer, Integer> createdTypes, List<HostRoomsResponse.RoomSummary> rooms) { }
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý đợt thuê. */
     public record TenancyResult(HostRoomsResponse.RoomSummary room, RoomTenancyService.Profile profile) { }
 
+    /*
+     * Thao tác chính đi qua «tenancies.profile», «owned».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Trả về «RoomTenancyService.Profile».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «HostRoomsController.tenancyProfile».
+     */
     @Transactional(readOnly = true)
     public RoomTenancyService.Profile tenancyProfile(Integer id) {
         return tenancies.profile(owned(id));
     }
 
+    /*
+     * Thao tác chính đi qua «ownedForTenancyUpdate», «applyLease», «request.startDate», «request.endDate», «tenancies.start».
+     * Đầu vào gồm «id» · định danh (Integer), «request» · yêu cầu (RoomTenancyRequest).
+     * Trả về «TenancyResult».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «HostRoomsController.startTenancy».
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public TenancyResult startTenancy(Integer id, RoomTenancyRequest request) {
         var room = ownedForTenancyUpdate(id);
@@ -95,6 +120,13 @@ public class HostRoomsService {
         return new TenancyResult(mapper.summary(room), tenancies.profile(room));
     }
 
+    /*
+     * Thao tác chính đi qua «ownedForTenancyUpdate», «tenancies.addOccupant», «realtime.room», «tenancies.profile».
+     * Đầu vào gồm «id» · định danh (Integer), «key» (String), «request» · yêu cầu (RoomTenancyRequest.Occupant).
+     * Trả về «RoomTenancyService.Profile».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «HostRoomsController.addOccupant».
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public RoomTenancyService.Profile addOccupant(Integer id, String key, RoomTenancyRequest.Occupant request) {
         var room = ownedForTenancyUpdate(id);
@@ -103,6 +135,13 @@ public class HostRoomsService {
         return tenancies.profile(room);
     }
 
+    /*
+     * Thao tác chính đi qua «ownedForTenancyUpdate», «tenancies.markLeft», «request.date», «realtime.room», «tenancies.profile».
+     * Đầu vào gồm «id» · định danh (Integer), «key» (String), «occupantId» (Long), «request» · yêu cầu (RoomTenancyRequest.Dated).
+     * Trả về «RoomTenancyService.Profile».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «HostRoomsController.markOccupantLeft».
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public RoomTenancyService.Profile markOccupantLeft(Integer id, String key, Long occupantId, RoomTenancyRequest.Dated request) {
         var room = ownedForTenancyUpdate(id);
@@ -111,6 +150,13 @@ public class HostRoomsService {
         return tenancies.profile(room);
     }
 
+    /*
+     * Kiểm tra khóa đợt thuê và ngày đóng trước khi chốt chỉ số. Trạng thái sau trả phòng còn phụ thuộc giữ chỗ, nên không phải lúc nào cũng là VACANT. Thao tác chính đi qua «ownedForTenancyUpdate», «tenancies.checkClose», «request.date», «finishLease», «request.finalElectricityReading».
+     * Đầu vào gồm «id» · định danh (Integer), «key» (String), «request» · yêu cầu (RoomTenancyRequest.Dated).
+     * Trả về «TenancyResult».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «HostRoomsController.closeTenancy».
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public TenancyResult closeTenancy(Integer id, String key, RoomTenancyRequest.Dated request) {
         var room = ownedForTenancyUpdate(id);
@@ -129,6 +175,13 @@ public class HostRoomsService {
         return new TenancyResult(mapper.summary(room), tenancies.profile(room));
     }
 
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate», «auth.getCurrentUser», «owned», «active», «room.getProperty».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Trả về «Room» với các giá trị trực tiếp như «room».
+     * Điểm gọi trong mã gồm «HostRoomsService.startTenancy», «HostRoomsService.addOccupant», «HostRoomsService.markOccupantLeft».
+     * H08114 · users.
+     */
     private Room ownedForTenancyUpdate(Integer id) {
         users.findForRegistrationUpdate(auth.getCurrentUser().getUserId()).orElseThrow();
         var room = owned(id);
@@ -150,6 +203,15 @@ public class HostRoomsService {
                 date == null ? RoomTenancyService.today() : date);
     }
 
+    /*
+     * Thao tác chính đi qua «request.types», «photos.size», «photos.stream», «localIds.add», «draft.localId».
+     * Đầu vào gồm «request» · yêu cầu (RoomSetupRequest), «photos» (List<MultipartFile>).
+     * Trả về «SetupResult».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(!localIds.add(draft.localId()) || !request.propertyId().equals(draft.details().propertyId())) → dừng bằng ngoại lệ», «(draft.roomTypeId() == 0 || (draft.roomTypeId() < 0 && !localIds.contains(draft.roomTypeId()))) → dừng bằng ngoại lệ», «(request.rooms().isEmpty()) → trả về sớm».
+     * Điểm gọi trong mã gồm «HostRoomsController.setup».
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
     public SetupResult createSetup(RoomSetupRequest request, List<MultipartFile> photos) {
         int photoCount = request.types().stream().mapToInt(RoomSetupRequest.NewType::photoCount).sum();
@@ -188,10 +250,26 @@ public class HostRoomsService {
         return new SetupResult(createdTypes, layout(new RoomLayoutRequest(request.propertyId(), roomDrafts)));
     }
 
+    /*
+     * Thao tác chính đi qua «list».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «typeId» (Integer).
+     * Trả về «HostRoomsResponse».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «HostRoomsController.list», «HostRoomsService.list».
+     */
     @Transactional(readOnly=true)
     public HostRoomsResponse list(Integer propertyId,Integer typeId) {
         return list(propertyId,typeId,false);
     }
+    /*
+     * Thao tác chính đi qua «typeService.getRoomTypes», «data.roomTypes», «type.roomTypeId», «type.rooms», «java.util.Comparator.comparing».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «typeId» (Integer), «compact» (boolean).
+     * Trả về «HostRoomsResponse».
+     * Thực thi trong transaction chỉ đọc.
+     * Có nhánh phát sinh «ResourceNotFoundException».
+     * Điểm dừng trong thân hàm gồm «(typeId != null && data.roomTypes().stream().noneMatch((type)->type.roomTypeId().equals(typeId))) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostRoomsController.list», «HostRoomsService.list».
+     */
     @Transactional(readOnly=true)
     public HostRoomsResponse list(Integer propertyId,Integer typeId,boolean compact) {
         var data=typeService.getRoomTypes(propertyId);
@@ -199,10 +277,26 @@ public class HostRoomsService {
         var rows=data.roomTypes().stream().flatMap(type->type.rooms().stream()).sorted(java.util.Comparator.comparing(org.hlrcs.dto.response.HostRoomsResponse.RoomSummary::roomNumber)).toList();
         return new HostRoomsResponse(data.properties(),data.pendingRegistrationCount(),compact?data.roomTypes().stream().map(org.hlrcs.dto.response.HostRoomTypesResponse.RoomTypeSummary::withoutNestedRooms).toList():data.roomTypes(),rows);
     }
+    /*
+     * Thao tác chính đi qua «rooms.findById», «room.getProperty», «auth.getCurrentUser».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Trả về «Room».
+     * Điểm gọi trong mã gồm «HostRoomsService.tenancyProfile», «HostRoomsService.ownedForTenancyUpdate», «HostRoomsService.save».
+     */
     private Room owned(Integer id) {
         return rooms.findById(id).filter(room->room.getProperty().getOwner().getUserId().equals(auth.getCurrentUser().getUserId()))
                 .orElseThrow(()->new ResourceNotFoundException("Không tìm thấy phòng trong nhà trọ của bạn."));
     }
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate», «auth.getCurrentUser», «types.findById», «value.roomTypeId», «row.getProperty».
+     * Đầu vào gồm «id» · định danh (Integer), «value» (RoomRequest).
+     * Trả về «HostRoomsResponse.RoomSummary».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(value.customPrice() == null && (type.getPrice() == null || type.getPrice().signum() <= 0)) → dừng bằng ngoại lệ», «(!room.getProperty().getPropertyId().equals(property.getPropertyId())) → dừng bằng ngoại lệ», «(….equals(value.status()) && id == null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostRoomsController.create», «HostRoomsController.update».
+     * H08121 · users, room_types.
+     */
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public HostRoomsResponse.RoomSummary save(Integer id,RoomRequest value) {
         var owner=users.findForRegistrationUpdate(auth.getCurrentUser().getUserId()).orElseThrow();
@@ -252,14 +346,32 @@ public class HostRoomsService {
         realtime.room(room);
         return mapper.summary(room);
     }
+    /*
+     * Thao tác chính đi qua «type.setAvailabilityConfirmedAt», «type.setAvailabilityConfirmedBy».
+     * Đầu vào gồm «type» · loại (org.hlrcs.entity.RoomType).
+     * Điểm gọi trong mã gồm «HostRoomsService.startTenancy», «HostRoomsService.closeTenancy», «HostRoomsService.save».
+     */
     private void invalidate(org.hlrcs.entity.RoomType type) {
         type.setAvailabilityConfirmedAt(null);
         type.setAvailabilityConfirmedBy(null);
     }
+    /*
+     * Thao tác chính đi qua «property.getStatus», «property.getRegistration».
+     * Đầu vào gồm «property» (org.hlrcs.entity.Property).
+     * Có nhánh phát sinh «AppException».
+     * Điểm gọi trong mã gồm «HostRoomsService.ownedForTenancyUpdate», «HostRoomsService.checkSheetStatusChange», «HostRoomsService.updateStatuses».
+     */
     void active(org.hlrcs.entity.Property property){
         if(!"ACTIVE".equalsIgnoreCase(property.getStatus())||(property.getRegistration()!=null&&property.getRegistration().getStatus()!=RegistrationStatus.APPROVED))
             throw new AppException("Nhà trọ chưa được phê duyệt hoặc chưa hoạt động.",HttpStatus.CONFLICT);
     }
+    /*
+     * Thao tác chính đi qua «room.setLeaseStartDate», «room.setLeaseEndDate», «room.getStatus», «start.getYear», «end.getYear».
+     * Đầu vào gồm «room» (Room), «status» · trạng thái (String), «start» (java.time.LocalDate), «end» (java.time.LocalDate), «requireDates» (boolean).
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(!….equals(status)) → dừng bằng ngoại lệ», «(!requireDates && ….equals(room.getStatus()) && start == null && end == null) → trả về sớm», «(start == null || end == null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostRoomsService.startTenancy», «HostRoomsService.closeTenancy», «HostRoomsService.save».
+     */
     static void applyLease(Room room,String status,java.time.LocalDate start,java.time.LocalDate end,boolean requireDates){
         if("VACANT".equals(status)||"DEPOSITED".equals(status)){room.setLeaseStartDate(null);room.setLeaseEndDate(null);return;}
         if(!"OCCUPIED".equals(status))throw new BadRequestException("Trạng thái phòng không hợp lệ.");
@@ -373,6 +485,16 @@ public class HostRoomsService {
         selected.forEach(realtime::room);
         return mapper.summaries(owner.getUserId(), selected);
     }
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate», «auth.getCurrentUser», «properties.findById», «request.propertyId», «p.getOwner».
+     * Đầu vào gồm «request» · yêu cầu (org.hlrcs.dto.request.RoomLayoutRequest).
+     * Trả về «java.util.List<HostRoomsResponse.RoomSummary>».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «ResourceNotFoundException», «BadRequestException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(type == null) → dừng bằng ngoại lệ», «(type.getPrice() == null || type.getPrice().signum() <= 0) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostRoomsController.layout», «HostRoomsService.createSetup».
+     * H08128 · users, properties, room_types.
+     */
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public java.util.List<HostRoomsResponse.RoomSummary> layout(org.hlrcs.dto.request.RoomLayoutRequest request) {
         var owner=users.findForRegistrationUpdate(auth.getCurrentUser().getUserId()).orElseThrow();
@@ -397,6 +519,16 @@ public class HostRoomsService {
         created.forEach(realtime::room);
         return mapper.summaries(owner.getUserId(), created);
     }
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate», «auth.getCurrentUser», «properties.findById», «request.propertyId», «p.getOwner».
+     * Đầu vào gồm «request» · yêu cầu (org.hlrcs.dto.request.RoomPublicationRequest).
+     * Trả về «java.util.List<HostRoomsResponse.RoomSummary>».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException», «ResourceNotFoundException».
+     * Điểm dừng trong thân hàm gồm «(ids.size() != request.roomIds().size()) → dừng bằng ngoại lệ», «(!inventory.stream().map(Room::getRoomId).collect(java.util.stream.Collectors.toSet()).containsAll(ids)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostRoomsController.publish».
+     * H08129 · users, properties.
+     */
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public java.util.List<HostRoomsResponse.RoomSummary> publish(org.hlrcs.dto.request.RoomPublicationRequest request) {
         var owner=users.findForRegistrationUpdate(auth.getCurrentUser().getUserId()).orElseThrow();
@@ -415,6 +547,16 @@ public class HostRoomsService {
         return mapper.summaries(owner.getUserId(), inventory);
     }
 
+    /*
+     * Loại yêu cầu lặp ID và kiểm tra đủ số phòng thuộc cùng chủ, cùng nhà trước khi cập nhật mức hiển thị. Trạng thái sử dụng phòng được quản lý riêng. Thao tác chính đi qua «users.findForRegistrationUpdate», «auth.getCurrentUser», «request.roomIds», «ids.size», «rooms.findForStatusUpdate».
+     * Đầu vào gồm «request» · yêu cầu (RoomVisibilityRequest).
+     * Trả về «List<HostRoomsResponse.RoomSummary>».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException», «ResourceNotFoundException».
+     * Điểm dừng trong thân hàm gồm «(ids.size() != request.roomIds().size()) → dừng bằng ngoại lệ», «(selected.size() != ids.size()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostRoomsController.updateVisibility».
+     * H08130 · users.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public List<HostRoomsResponse.RoomSummary> updateVisibility(RoomVisibilityRequest request) {
         var owner = users.findForRegistrationUpdate(auth.getCurrentUser().getUserId()).orElseThrow();
@@ -432,6 +574,11 @@ public class HostRoomsService {
         return mapper.summaries(owner.getUserId(), selected);
     }
 
+    /*
+     * Thao tác chính đi qua «room.isPublicVisible», «invalidate», «room.getRoomType», «realtime.room», «room.setPublicVisible».
+     * Đầu vào gồm «room» (Room), «visible» (boolean).
+     * Điểm gọi trong mã gồm «HostRoomsService.publish», «HostRoomsService.updateVisibility».
+     */
     private void setRoomVisibility(Room room, boolean visible) {
         if(visible)renewals.requirePublicationAllowed(room);
         if (room.isPublicVisible() != visible) {
@@ -442,6 +589,15 @@ public class HostRoomsService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate», «auth.getCurrentUser», «owned», «room.getStatus», «deposits.existsByActiveRoomId».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(….equals(room.getStatus()) || ….equals(room.getStatus()) || deposits != null && deposits.existsByActiveRoomId(id)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostRoomsController.delete».
+     * H08132 · users, deposit_logs.
+     */
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public void delete(Integer id) {
         var owner = users.findForRegistrationUpdate(auth.getCurrentUser().getUserId()).orElseThrow();var room=owned(id);

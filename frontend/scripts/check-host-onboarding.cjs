@@ -1,7 +1,17 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-host-onboarding.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «image», «ok», «next».
+ * check-host-onboarding.cjs · F00061 · docs/modules/M04.md.
+ */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.env.ONBOARDING_TEST_URL||'http://127.0.0.1:5198';
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=','base64');
+/*
+ * Xử lý «image» trong phạm vi chủ trọ · đăng ký mới.
+ * Nhận «name» · tên từ bên gọi.
+ */
 const image=name=>({name,mimeType:'image/png',buffer:png});
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});try{
  const output=path.resolve(__dirname,'../../target/host-onboarding-ui');fs.mkdirSync(output,{recursive:true});
@@ -10,6 +20,10 @@ const image=name=>({name,mimeType:'image/png',buffer:png});
   page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(()=>sessionStorage.setItem('hlrcs_access_token','onboarding-fixture'));
   await page.route('https://**/*',r=>r.abort());
   await page.route(base+'/api/**',r=>{
+   /*
+    * Điểm gọi chính gồm «r.fulfill».
+    * Nhận «data» từ bên gọi.
+    */
    const p=new URL(r.request().url()).pathname,ok=data=>r.fulfill({json:{success:true,data}});
    if(p==='/api/auth/me')return ok({userId:1,fullName:'Người đăng ký',phoneNumber:'0934567812',phoneVerifiedAt:'2026-11-14T10:00:00Z',email:'fixture@example.test',role:host?'ROOM_HOST':'USER'});
    if(p==='/api/host-onboarding/current')return ok({account,registration});
@@ -25,6 +39,7 @@ const image=name=>({name,mimeType:'image/png',buffer:png});
   await page.screenshot({path:path.join(output,`account-${width}.png`),fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),JSON.stringify(await page.evaluate(()=>[...document.querySelectorAll('body *')].filter(el=>el.getBoundingClientRect().right>innerWidth+2).slice(0,12).map(el=>({tag:el.tagName,cls:el.className,width:el.getBoundingClientRect().width})))));
   await nextAccount.focus();await page.keyboard.press('Enter');const form=page.locator('.property-registration');await form.waitFor();assert.equal(posts,0);
   await form.locator('#name').fill('Nhà trọ kiểm thử');await form.locator('#description').fill('Nhà trọ kiểm thử có thông tin đầy đủ và không gian thoáng mát.');
+  /* Điểm gọi chính gồm «click», «form.getByRole». */
   const next=()=>form.getByRole('button',{name:'Tiếp tục',exact:true}).click();await next();await form.locator('#addressDetail').fill('Số 18 ngõ 12 thôn 2');await form.locator('#commune').selectOption('Tân Xã');await next();await next();
   await form.locator('#photos').setInputFiles(image('property.png'));await next();
   for(const name of ['ownership','fireSafety'])await form.locator('#'+name).setInputFiles({name:name+'.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-test')});

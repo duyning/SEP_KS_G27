@@ -1,3 +1,8 @@
+# Module Hợp đồng, thuê phòng và định danh · Dịch vụ xử lý tài liệu. checker.py · F00019 · docs/modules/M03.md.
+# Cung cấp các định danh và thao tác dùng cho «checker».
+# Phụ thuộc nội bộ gồm «config.py».
+# Được tham chiếu từ «routes.py», «test_pipeline.py». Tra cứu thêm trong tài liệu đường gọi hàm.
+# Điểm đọc đầu tiên gồm «QualityReport», «assess_image_quality», «to_dict».
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -8,6 +13,8 @@ import numpy as np
 from app.core.config import settings
 
 
+# Tổ chức dữ liệu và phương thức cho báo cáo.
+# Decorator áp dụng gồm «dataclass».
 @dataclass
 class QualityReport:
     passed: bool
@@ -19,6 +26,9 @@ class QualityReport:
     issues: List[str] = field(default_factory=list)
     recommendations: List[str] = field(default_factory=list)
 
+    # Chuẩn hóa hoặc chuyển đổi «to_dict» trong phạm vi «checker.py».
+    # Điểm gọi trong thân hàm gồm «round».
+    # Kết quả theo kiểu «dict».
     def to_dict(self) -> dict:
         return {
             "passed": self.passed,
@@ -32,6 +42,10 @@ class QualityReport:
         }
 
 
+# Xử lý «assess_image_quality» trong phạm vi «checker.py».
+# Đầu vào gồm «image_bgr», «is_identity_card», «rendered_pdf».
+# Điểm gọi trong thân hàm gồm «QualityReport», «cv2.cvtColor», «float», «var», «cv2.Laplacian», «np.mean».
+# Kết quả theo kiểu «QualityReport».
 def assess_image_quality(image_bgr: np.ndarray, is_identity_card: bool = False, *, rendered_pdf: bool = False) -> QualityReport:
     """Evaluates resolution, blur (Laplacian variance), glare ratio, and brightness."""
     if image_bgr is None or image_bgr.size == 0:

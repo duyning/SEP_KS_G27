@@ -1,3 +1,15 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý «KpiCard».
+ * Điểm đọc đầu tiên gồm «KpiCard».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ */
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «onClick», «active».
+ * Nhận «{ title, value, subtext, icon: Icon, tone = 'teal', onClick, active = false }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ * KpiCard.jsx · F00315 · docs/modules/M04.md.
+ */
 export default function KpiCard({ title, value, subtext, icon: Icon, tone = 'teal', onClick, active = false }) {
   const tones = {
     teal: { bar: '#0f766e', iconBg: '#f0fdfa', iconColor: '#0f766e' },
@@ -12,10 +24,10 @@ export default function KpiCard({ title, value, subtext, icon: Icon, tone = 'tea
 
   return (
     <div
-      onClick={onClick}
+      /* onClick của div chuyển tới onClick. E01535. */ onClick={onClick}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
-      onKeyDown={onClick ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onClick(event); } } : undefined}
+      /* onKeyDown của div chuyển tới biểu thức tại chỗ. E01536. */ onKeyDown={onClick ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onClick(event); } } : undefined}
       className={`kpi-card ${tone} ${active ? 'active' : ''}`}
       style={{
         backgroundColor: '#ffffff',

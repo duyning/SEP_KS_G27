@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho thanh toán · tài khoản.
+ * Phụ thuộc nội bộ gồm «BankAccount.java», «Service.java», «BankAccountRepository.java», «BankRepository.java», «PropertyBillingConfigRepository.java», «PropertyPaymentSettingRepository.java», «VietmapLocationService.java».
+ * Được tham chiếu từ «BillingTestDataService.java», «BankAccountService.java», «BillingNotificationService.java», «InvoicePaymentService.java», «PropertyBillingConfigService.java», «PropertyPaymentSettingsService.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PaymentAccountResolver», «ResolutionStatus», «ResolvedAccount», «isValid», «isUploadedQr», «effectiveSetupMethod», «resolveForProperty».
+ * PaymentAccountResolver.java · F01800 · docs/modules/M02.md. Bảng liên quan gồm property_payment_settings, bank_accounts, property_billing_configs, banks.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -10,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
+/* Cung cấp «PaymentAccountResolver» trong phạm vi thanh toán · tài khoản. */
 /**
  * Resolves the effective receiving payment account for a property strictly enforcing multi-tenant & fallback rules:
  * 1. If property uses a custom payment account -> use it ONLY if ACTIVE & owned by same landlord; if INACTIVE, report INVALID_CUSTOM_INACTIVE (NEVER silently fall back!).
@@ -21,14 +30,21 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class PaymentAccountResolver {
 
+    /* Tập giá trị được dùng cho «ResolutionStatus» trong các phép so sánh hoặc chuyển trạng thái. */
     public enum ResolutionStatus {
+        /* VALID_CUSTOM — tài khoản riêng hợp lệ. */
         VALID_CUSTOM,
+        /* VALID_DEFAULT — dùng mặc định hợp lệ. */
         VALID_DEFAULT,
+        /* VALID_LEGACY — cấu hình cũ hợp lệ. */
         VALID_LEGACY,
+        /* INVALID_CUSTOM_INACTIVE — tài khoản riêng ngưng dùng. */
         INVALID_CUSTOM_INACTIVE,
+        /* MISSING_ACCOUNT — chưa có tài khoản. */
         MISSING_ACCOUNT
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý tài khoản. */
     public record ResolvedAccount(
             ResolutionStatus status,
             Long bankAccountId,
@@ -49,16 +65,28 @@ public class PaymentAccountResolver {
             String sepayAccountId,
             String message
     ) {
+        /*
+         * Kiểm tra điều kiện «isValid» trong phạm vi tài khoản.
+         * Trả về «boolean».
+         */
         public boolean isValid() {
             return status == ResolutionStatus.VALID_CUSTOM
                     || status == ResolutionStatus.VALID_DEFAULT
                     || status == ResolutionStatus.VALID_LEGACY;
         }
 
+        /*
+         * Kiểm tra điều kiện «isUploadedQr» trong phạm vi mã QR.
+         * Trả về «boolean».
+         */
         public boolean isUploadedQr() {
             return setupMethod == SetupMethod.UPLOADED_QR;
         }
 
+        /*
+         * Xử lý «effectiveSetupMethod» trong phạm vi tài khoản.
+         * Trả về «SetupMethod».
+         */
         public SetupMethod effectiveSetupMethod() {
             return setupMethod != null ? setupMethod : SetupMethod.MANUAL_ACCOUNT;
         }
@@ -70,6 +98,15 @@ public class PaymentAccountResolver {
     private final BankRepository banks;
     private final PropertyBillingConfigRepository legacyConfigs;
 
+    /*
+     * Thao tác chính đi qua «propertySettings.findByPropertyId», «settingOpt.isPresent», «settingOpt.get», «setting.getLandlordId», «missing».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «landlordId» (Integer).
+     * Trả về «ResolvedAccount».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm dừng trong thân hàm gồm «(!setting.getLandlordId().equals(landlordId)) → trả về sớm», «(setting.getBankAccountId() == null) → trả về sớm», «(customOpt.isEmpty() || !customOpt.get().isActive()) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingTestDataService.createIssuedRentServiceBill», «BillingTestDataService.createIssuedUtilityBill», «BankAccountService.listMyAccounts».
+     * H08266 · property_payment_settings, bank_accounts, property_billing_configs.
+     */
     @Transactional(readOnly = true)
     public ResolvedAccount resolveForProperty(Integer propertyId, Integer landlordId) {
         Optional<PropertyPaymentSetting> settingOpt = propertySettings.findByPropertyId(propertyId);
@@ -138,6 +175,13 @@ public class PaymentAccountResolver {
         return missing("Chưa thiết lập thông tin nhận tiền cho nhà trọ này.");
     }
 
+    /*
+     * Thao tác chính đi qua «acc.getBankBin», «banks.findByBin», «bank.getBankCode», «acc.getBankCode», «bank.getName».
+     * Đầu vào gồm «status» · trạng thái (ResolutionStatus), «acc» (BankAccount).
+     * Trả về «ResolvedAccount».
+     * Điểm gọi trong mã gồm «PaymentAccountResolver.resolveForProperty».
+     * H08267 · banks, sepay_connections.
+     */
     private ResolvedAccount fromAccount(ResolutionStatus status, BankAccount acc) {
         Bank bank = acc.getBankBin() != null ? banks.findByBin(acc.getBankBin()).orElse(null) : null;
         String bankCode = bank != null ? bank.getBankCode() : acc.getBankCode();
@@ -180,11 +224,23 @@ public class PaymentAccountResolver {
         );
     }
 
+    /*
+     * Xử lý «invalidCustom» trong phạm vi thanh toán · tài khoản.
+     * Đầu vào gồm «message» (String).
+     * Trả về «ResolvedAccount».
+     * Điểm gọi trong mã gồm «PaymentAccountResolver.resolveForProperty».
+     */
     private static ResolvedAccount invalidCustom(String message) {
         return new ResolvedAccount(ResolutionStatus.INVALID_CUSTOM_INACTIVE,
                 null, null, null, null, null, null, null, null, null, null, null, null, null, false, false, null, message);
     }
 
+    /*
+     * Xử lý «missing» trong phạm vi thanh toán · tài khoản.
+     * Đầu vào gồm «message» (String).
+     * Trả về «ResolvedAccount».
+     * Điểm gọi trong mã gồm «PaymentAccountResolver.resolveForProperty».
+     */
     private static ResolvedAccount missing(String message) {
         return new ResolvedAccount(ResolutionStatus.MISSING_ACCOUNT,
                 null, null, null, null, null, null, null, null, null, null, null, null, null, false, false, null, message);

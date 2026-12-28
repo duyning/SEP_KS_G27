@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý phòng.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «favorite-toggle-button.tsx», «animated-pressable.tsx», «motion.ts», «accommodations.ts», «favorites.ts».
+ * Được tham chiếu từ «favorites.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SavedRoomCardProps», «SavedRoomCardInner», «handleCardPress».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * saved-room-card.tsx · F01028 · docs/modules/M05.md.
+ */
 import { memo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -15,6 +24,7 @@ import { FavoriteToggleButton } from './favorite-toggle-button';
 
 const FALLBACK_IMAGE = require('@/assets/images/room-fallback.jpg');
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng. */
 export interface SavedRoomCardProps {
   item: FavoriteItem;
   pending: boolean;
@@ -26,6 +36,12 @@ export interface SavedRoomCardProps {
   onOpenDetail: (room: AccommodationSummary) => void;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!item.available || !item.accommodation», «pending», «selectionMode».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «resolveImageUrl», «join», «slice», «filter», «map».
+ * Trả về cây giao diện cho React render.
+ */
 function SavedRoomCardInner({
   item,
   pending,
@@ -36,6 +52,7 @@ function SavedRoomCardInner({
   onUnsave,
   onOpenDetail,
 }: SavedRoomCardProps) {
+  /* Trạng thái «imgError» được cập nhật qua «setImgError». */
   const [imgError, setImgError] = useState(false);
 
   // Unavailable / withdrawn saved room
@@ -57,7 +74,7 @@ function SavedRoomCardInner({
             disabled={pending}
             style={s.unsaveTextBtn}
             accessibilityLabel="Bỏ lưu phòng không còn khả dụng"
-            onPress={() => onUnsave(item)}
+            /* khóa khi pending. E04710. */ onPress={() => onUnsave(item)}
           >
             {pending ? (
               <ActivityIndicator size="small" color={c.primary} />
@@ -87,6 +104,11 @@ function SavedRoomCardInner({
 
   const disabledForSelect = selectionMode && !selected && selectionDisabled;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «selectionMode», «disabledForSelect».
+   * Điểm gọi chính gồm «triggerHaptic», «onToggleSelect», «onOpenDetail».
+   * H04381 nhận thao tác từ E04711.
+   */
   const handleCardPress = () => {
     if (selectionMode) {
       if (disabledForSelect) return;
@@ -117,7 +139,7 @@ function SavedRoomCardInner({
         selectionMode && selected && s.cardSelected,
         disabledForSelect && s.cardDisabled,
       ]}
-      onPress={handleCardPress}
+      /* khóa khi disabledForSelect · xét selectionMode. E04711 → H04381. */ onPress={handleCardPress}
     >
       {/* Left: Compact 104x104 Room Photo */}
       <View style={s.thumbWrap}>
@@ -126,7 +148,7 @@ function SavedRoomCardInner({
           style={s.thumb}
           contentFit="cover"
           recyclingKey={`saved-${room.roomTypeId}`}
-          onError={() => setImgError(true)}
+          /* cập nhật qua setImgError. E04712. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setImgError(true)}
         />
         {selectionMode && (
           <View style={[s.checkOverlay, selected && s.checkOverlayActive]}>
@@ -159,7 +181,7 @@ function SavedRoomCardInner({
               variant="plain"
               roomLabel={room.roomTypeName}
               style={s.heartInline}
-              onToggle={() => onUnsave(item)}
+              /* hiển thị phụ thuộc !selectionMode. E04713. */ onToggle={() => onUnsave(item)}
             />
           )}
         </View>

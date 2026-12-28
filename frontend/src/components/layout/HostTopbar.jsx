@@ -1,17 +1,42 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý chủ trọ.
+ * Phụ thuộc nội bộ gồm «Button.jsx», «AuthContext.jsx».
+ * Điểm đọc đầu tiên gồm «HostTopbar», «handleClickOutside», «handleLogout».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * HostTopbar.jsx · F00328 · docs/modules/M04.md.
+ */
 import UIButton from '../common/Button.jsx';
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bell, ChevronDown, ExternalLink, LogOut, Menu, User, UserRound } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «leaving».
+ * Nhận «{ title = 'Bảng điều khiển', onToggleSidebar }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []».
+ * Điểm gọi chính gồm «useAuth», «useNavigate», «useState», «useRef», «document.addEventListener», «toUpperCase».
+ * Trả về cây giao diện cho React render.
+ */
 export default function HostTopbar({ title = 'Bảng điều khiển', onToggleSidebar }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  /* Trạng thái «userMenuOpen» được cập nhật qua «setUserMenuOpen». K01469 · Nơi đặt lại gồm handleClickOutside. */
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  /* Trạng thái «leaving» được cập nhật qua «setLeaving». K01470 · Nơi đặt lại gồm handleLogout. */
   const [leaving, setLeaving] = useState(false);
+  /* Giữ «popoverRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const popoverRef = useRef(null);
 
+  /* Hiệu ứng liên quan đến «popoverRef.current.contains», «setUserMenuOpen», «document.addEventListener» với danh sách phụ thuộc rỗng. Hàm trả về phụ trách dọn dẹp. K01472 · Có nhánh dọn tài nguyên qua document.removeEventListener. */
   useEffect(() => {
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «popoverRef.current && !popoverRef.current.contains(event.target)».
+     * Nhận «event» · sự kiện từ bên gọi.
+     * Điểm gọi chính gồm «popoverRef.current.contains».
+     * Các lời gọi cập nhật gồm «setUserMenuOpen».
+     */
     const handleClickOutside = (event) => {
       if (popoverRef.current && !popoverRef.current.contains(event.target)) {
         setUserMenuOpen(false);
@@ -21,6 +46,13 @@ export default function HostTopbar({ title = 'Bảng điều khiển', onToggleS
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «leaving», «await logout() === false».
+   * Điểm gọi chính gồm «logout», «navigate».
+   * Các lời gọi cập nhật gồm «setLeaving».
+   * Xử lý lỗi qua «catch».
+   * H01388 nhận thao tác từ E01630, E01636.
+   */
   const handleLogout = async () => {
     if (leaving) return;
     setLeaving(true);
@@ -42,7 +74,7 @@ export default function HostTopbar({ title = 'Bảng điều khiển', onToggleS
           id="btnToggleSidebarMobile"
           className="btn-toggle-sidebar"
           aria-label="Mở menu quản lý"
-          onClick={onToggleSidebar}
+          /* «Mở menu quản lý» · điểm xử lý onToggleSidebar. E01627. */ onClick={onToggleSidebar}
         >
           <Menu size={22} />
         </UIButton>
@@ -57,14 +89,14 @@ export default function HostTopbar({ title = 'Bảng điều khiển', onToggleS
 
       <div className="topbar-right">
         {/* View Public Site CTA */}
-        <Link to="/" className="btn-view-public-site" title="Xem giao diện tìm kiếm phòng của người thuê">
+        <Link /* «Xem giao diện tìm kiếm phòng của người thuê» · Đích «/». E01628. */ to="/" className="btn-view-public-site" title="Xem giao diện tìm kiếm phòng của người thuê">
           <ExternalLink size={15} />
           <span className="hide-mobile">Trang người thuê</span>
         </Link>
 
         {/* Topbar Notification Bell */}
         <Link
-          to="/host/notifications"
+          /* «Thông báo» · Đích «/host/notifications». E01629. */ to="/host/notifications"
           className="p-icon"
           title="Thông báo"
           aria-label="Thông báo"
@@ -91,7 +123,7 @@ export default function HostTopbar({ title = 'Bảng điều khiển', onToggleS
             className="btn-host-topbar-logout"
             title="Đăng xuất khỏi tài khoản Chủ trọ"
             aria-label="Đăng xuất"
-            onClick={handleLogout}
+            /* «Đăng xuất» · khóa khi leaving · hiển thị phụ thuộc user · xét leaving · cập nhật qua setLeaving. E01630 → H01388. */ onClick={handleLogout}
             disabled={leaving}
             style={{
               display: 'inline-flex',
@@ -121,7 +153,7 @@ export default function HostTopbar({ title = 'Bảng điều khiển', onToggleS
               id="btnHostUserDropdown"
               aria-expanded={userMenuOpen}
               aria-haspopup="true"
-              onClick={() => setUserMenuOpen(!userMenuOpen)}
+              /* hiển thị phụ thuộc user · cập nhật qua setUserMenuOpen. E01631. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setUserMenuOpen(!userMenuOpen)}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -193,8 +225,8 @@ export default function HostTopbar({ title = 'Bảng điều khiển', onToggleS
                 <ul className="popover-links" style={{ listStyle: 'none', padding: '6px 0 0', margin: 0 }}>
                   <li>
                     <Link
-                      to="/profile"
-                      onClick={() => setUserMenuOpen(false)}
+                      /* «Hồ sơ cá nhân» · Đích «/profile» · hiển thị phụ thuộc userMenuOpen. E01632. */ to="/profile"
+                      /* «Hồ sơ cá nhân» · hiển thị phụ thuộc userMenuOpen · cập nhật qua setUserMenuOpen. E01633. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setUserMenuOpen(false)}
                       style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', padding: 'var(--space-2) 14px', fontSize: '13px', color: '#0f172a', textDecoration: 'none' }}
                     >
                       <UserRound size={15} /> Hồ sơ cá nhân
@@ -202,8 +234,8 @@ export default function HostTopbar({ title = 'Bảng điều khiển', onToggleS
                   </li>
                   <li>
                     <Link
-                      to="/"
-                      onClick={() => setUserMenuOpen(false)}
+                      /* «Xem trang công khai» · Đích «/» · hiển thị phụ thuộc userMenuOpen. E01634. */ to="/"
+                      /* «Xem trang công khai» · hiển thị phụ thuộc userMenuOpen · cập nhật qua setUserMenuOpen. E01635. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setUserMenuOpen(false)}
                       style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', padding: 'var(--space-2) 14px', fontSize: '13px', color: '#0f172a', textDecoration: 'none' }}
                     >
                       <ExternalLink size={15} /> Xem trang công khai
@@ -215,7 +247,7 @@ export default function HostTopbar({ title = 'Bảng điều khiển', onToggleS
                       type="button"
                       id="btnPopoverLogout"
                       className="btn-popover-logout"
-                      onClick={() => {
+                      /* khóa khi leaving · hiển thị phụ thuộc userMenuOpen · xét leaving · cập nhật qua setUserMenuOpen, setLeaving. E01636 → H01388. */ onClick={() => {
                         setUserMenuOpen(false);
                         handleLogout();
                       }}

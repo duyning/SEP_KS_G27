@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của hóa đơn qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «RealtimeController.java», «UserRole.java», «UserStatus.java», «QrImageRenderer.java», «VietQrPayloadGenerator.java», «RoomBillNotificationLogRepository.java», «JwtTokenProvider.java».
+ * Điểm đọc đầu tiên gồm «InvoiceAndDebtRedesignE2ETests», «setupMailMock», «createUser», «data», «tKey», «callJson», «uploadQrImage».
+ * InvoiceAndDebtRedesignE2ETests.java · F01915 · docs/modules/M02.md. Bảng liên quan gồm users, room_tenancies, room_utility_readings, properties.
+ */
 package org.hlrcs;
 
 import jakarta.mail.BodyPart;
@@ -49,6 +56,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+/* Kiểm thử các trường hợp của hóa đơn. */
 /**
  * End-to-End integration tests for NestHub Redesign Invoice & Debt Management:
  * 1. Auto-aggregation from Contract, Electricity, Water (METER / PER_PERSON / FIXED / NOT_APPLICABLE / MISSING_DATA)
@@ -99,12 +107,20 @@ class InvoiceAndDebtRedesignE2ETests {
 
     private final HttpClient http = HttpClient.newHttpClient();
 
+    /* Thao tác chính đi qua «reset», «when», «mailSender.createMimeMessage». */
     @BeforeEach
     void setupMailMock() {
         reset(mailSender);
         when(mailSender.createMimeMessage()).thenAnswer(inv -> new MimeMessage((Session) null));
     }
 
+    /*
+     * Thao tác chính đi qua «users.save», «User.builder», «passwordEncoder.encode».
+     * Đầu vào gồm «role» (UserRole), «name» · tên (String), «phone» · điện thoại (String), «email» · địa chỉ thư điện tử (String).
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «InvoiceAndDebtRedesignE2ETests.aggregationUtilityModesCyclesMissingDataBlockingAndBatchCreationWorkEndToEnd», «InvoiceAndDebtRedesignE2ETests.emailFailureResilienceResendUploadedQrReminderInvalidEmailAndSnapshotImmutabilityWork», «InvoiceAndDebtRedesignE2ETests.partialOverdueConcurrentPaymentsCancelUnpaidAndSeparatePriorDebtWorkAccurately».
+     * H09743 · users.
+     */
     private User createUser(UserRole role, String name, String phone, String email) {
         return users.save(User.builder()
                 .email(email)
@@ -116,6 +132,12 @@ class InvoiceAndDebtRedesignE2ETests {
                 .build());
     }
 
+    /*
+     * Thao tác chính đi qua «json.readTree», «res.body», «root.has», «root.path».
+     * Đầu vào gồm «res» (HttpResponse<String>).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «InvoiceAndDebtRedesignE2ETests.aggregationUtilityModesCyclesMissingDataBlockingAndBatchCreationWorkEndToEnd», «InvoiceAndDebtRedesignE2ETests.emailFailureResilienceResendUploadedQrReminderInvalidEmailAndSnapshotImmutabilityWork», «InvoiceAndDebtRedesignE2ETests.partialOverdueConcurrentPaymentsCancelUnpaidAndSeparatePriorDebtWorkAccurately».
+     */
     private JsonNode data(HttpResponse<String> res) {
         JsonNode root = json.readTree(res.body());
         return root.has("data") && !root.path("data").isMissingNode() && !root.path("data").isNull()
@@ -123,10 +145,22 @@ class InvoiceAndDebtRedesignE2ETests {
                 : root;
     }
 
+    /*
+     * Thao tác chính đi qua «t.getId».
+     * Đầu vào gồm «t» (RoomTenancy).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «InvoiceAndDebtRedesignE2ETests.aggregationUtilityModesCyclesMissingDataBlockingAndBatchCreationWorkEndToEnd», «InvoiceAndDebtRedesignE2ETests.emailFailureResilienceResendUploadedQrReminderInvalidEmailAndSnapshotImmutabilityWork», «InvoiceAndDebtRedesignE2ETests.partialOverdueConcurrentPaymentsCancelUnpaidAndSeparatePriorDebtWorkAccurately».
+     */
     private String tKey(RoomTenancy t) {
         return "t-" + t.getId();
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «env.getProperty», «req.header», «http.send».
+     * Đầu vào gồm «token» (String), «method» (String), «path» (String), «body» · nội dung gửi (Object).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «InvoiceAndDebtRedesignE2ETests.aggregationUtilityModesCyclesMissingDataBlockingAndBatchCreationWorkEndToEnd», «InvoiceAndDebtRedesignE2ETests.emailFailureResilienceResendUploadedQrReminderInvalidEmailAndSnapshotImmutabilityWork», «InvoiceAndDebtRedesignE2ETests.partialOverdueConcurrentPaymentsCancelUnpaidAndSeparatePriorDebtWorkAccurately».
+     */
     private HttpResponse<String> callJson(String token, String method, String path, Object body) throws Exception {
         var req = HttpRequest.newBuilder(URI.create("http://localhost:" + env.getProperty("local.server.port") + path));
         if (token != null) req.header("Authorization", "Bearer " + token);
@@ -138,6 +172,12 @@ class InvoiceAndDebtRedesignE2ETests {
                 HttpResponse.BodyHandlers.ofString());
     }
 
+    /*
+     * Thao tác chính đi qua «UUID.randomUUID», «out.write», «HttpRequest.newBuilder», «URI.create», «env.getProperty».
+     * Đầu vào gồm «token» (String), «bytes» (byte[]), «filename» (String), «contentType» (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «InvoiceAndDebtRedesignE2ETests.emailFailureResilienceResendUploadedQrReminderInvalidEmailAndSnapshotImmutabilityWork».
+     */
     private HttpResponse<String> uploadQrImage(String token, byte[] bytes, String filename, String contentType) throws Exception {
         String boundary = "----NestHubInvoiceTestBoundary" + UUID.randomUUID().toString().replace("-", "");
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -155,6 +195,12 @@ class InvoiceAndDebtRedesignE2ETests {
         return http.send(req, HttpResponse.BodyHandlers.ofString());
     }
 
+    /*
+     * Thao tác chính đi qua «image.createGraphics», «g.setColor», «g.fillRect», «qrImageRenderer.renderPngBytes», «g.drawImage».
+     * Đầu vào gồm «payload» (String).
+     * Trả về «byte[]».
+     * Điểm gọi trong mã gồm «InvoiceAndDebtRedesignE2ETests.emailFailureResilienceResendUploadedQrReminderInvalidEmailAndSnapshotImmutabilityWork».
+     */
     private byte[] makeQrScreenshot(String payload) throws Exception {
         BufferedImage image = new BufferedImage(360, 480, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics();
@@ -168,8 +214,15 @@ class InvoiceAndDebtRedesignE2ETests {
         return out.toByteArray();
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ParsedMime». */
     private record ParsedMime(String subject, String to, String htmlBody, byte[] inlineQrBytes, String inlineQrContentType) {}
 
+    /*
+     * Thao tác chính đi qua «msg.saveChanges», «msg.getSubject», «msg.getAllRecipients», «extractParts», «msg.getContent».
+     * Đầu vào gồm «msg» (MimeMessage).
+     * Trả về «ParsedMime».
+     * Điểm gọi trong mã gồm «InvoiceAndDebtRedesignE2ETests.aggregationUtilityModesCyclesMissingDataBlockingAndBatchCreationWorkEndToEnd», «InvoiceAndDebtRedesignE2ETests.emailFailureResilienceResendUploadedQrReminderInvalidEmailAndSnapshotImmutabilityWork».
+     */
     private ParsedMime parseMimeMessage(MimeMessage msg) throws Exception {
         msg.saveChanges();
         String subject = msg.getSubject();
@@ -182,6 +235,11 @@ class InvoiceAndDebtRedesignE2ETests {
         return new ParsedMime(subject, to, html.toString(), qrBytes[0], qrType[0]);
     }
 
+    /*
+     * Thao tác chính đi qua «html.append», «mp.getCount», «mp.getBodyPart», «part.getContentType», «part.getHeader».
+     * Đầu vào gồm «content» (Object), «html» (StringBuilder), «qrBytes» (byte[][]), «qrType» (String[]).
+     * Điểm gọi trong mã gồm «InvoiceAndDebtRedesignE2ETests.parseMimeMessage», «InvoiceAndDebtRedesignE2ETests.extractParts».
+     */
     private void extractParts(Object content, StringBuilder html, byte[][] qrBytes, String[] qrType) throws Exception {
         if (content instanceof String s) {
             html.append(s);
@@ -202,6 +260,13 @@ class InvoiceAndDebtRedesignE2ETests {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «tenancy.setRoomId», «room.getRoomId», «tenancy.setOwnerId», «owner.getUserId», «tenancy.setActiveRoomId».
+     * Đầu vào gồm «owner» (User), «room» (Room), «startDate» · ngày bắt đầu (LocalDate), «endDate» · ngày kết thúc (LocalDate), «rent» (BigDecimal), «cycleMonths» (int), «dueDay» (int), «tenantName» (String), «tenantPhone» (String), «billingEmail» (String).
+     * Trả về «RoomTenancy».
+     * Điểm gọi trong mã gồm «InvoiceAndDebtRedesignE2ETests.aggregationUtilityModesCyclesMissingDataBlockingAndBatchCreationWorkEndToEnd», «InvoiceAndDebtRedesignE2ETests.emailFailureResilienceResendUploadedQrReminderInvalidEmailAndSnapshotImmutabilityWork», «InvoiceAndDebtRedesignE2ETests.partialOverdueConcurrentPaymentsCancelUnpaidAndSeparatePriorDebtWorkAccurately».
+     * H09751 · room_tenancies.
+     */
     private RoomTenancy createTenancy(User owner, Room room, LocalDate startDate, LocalDate endDate,
                                       BigDecimal rent, int cycleMonths, int dueDay,
                                       String tenantName, String tenantPhone, String billingEmail) {
@@ -220,6 +285,13 @@ class InvoiceAndDebtRedesignE2ETests {
         return tenancies.save(tenancy);
     }
 
+    /*
+     * Thao tác chính đi qua «r.setTenancyId», «tenancy.getId», «r.setRoomId», «room.getRoomId», «r.setOwnerId».
+     * Đầu vào gồm «owner» (User), «room» (Room), «tenancy» (RoomTenancy), «ym» (YearMonth), «elecStart» (BigDecimal), «elecEnd» (BigDecimal), «elecRate» (BigDecimal), «waterMode» (RoomUtilityReading.WaterMode), «waterStart» (BigDecimal), «waterEnd» (BigDecimal), «waterRate» (BigDecimal), «occupants» (Integer), «waterAmount» (BigDecimal), «elecStatus» (RoomUtilityReading.ReadingStatus), «waterStatus» (RoomUtilityReading.ReadingStatus).
+     * Trả về «RoomUtilityReading».
+     * Điểm gọi trong mã gồm «InvoiceAndDebtRedesignE2ETests.aggregationUtilityModesCyclesMissingDataBlockingAndBatchCreationWorkEndToEnd».
+     * H09752 · room_utility_readings.
+     */
     private RoomUtilityReading saveFinalizedUtility(User owner, Room room, RoomTenancy tenancy, YearMonth ym,
                                                     BigDecimal elecStart, BigDecimal elecEnd, BigDecimal elecRate,
                                                     RoomUtilityReading.WaterMode waterMode,
@@ -262,6 +334,7 @@ class InvoiceAndDebtRedesignE2ETests {
         return utilityReadings.save(r);
     }
 
+    /* Thao tác chính đi qua «YearMonth.now», «ZoneId.of», «ym.atDay», «createUser», «UUID.randomUUID». H09753 · properties, property_utility_configs, room_types. T00960 đối chiếu qua assertEquals, assertTrue, assertNull. */
     @Test
     void aggregationUtilityModesCyclesMissingDataBlockingAndBatchCreationWorkEndToEnd() throws Exception {
         YearMonth ym = YearMonth.now(ZoneId.of("Asia/Ho_Chi_Minh"));
@@ -494,6 +567,7 @@ class InvoiceAndDebtRedesignE2ETests {
         assertNotNull(guestInvoice.inlineQrBytes());
     }
 
+    /* Thao tác chính đi qua «YearMonth.now», «ZoneId.of», «ym.atDay», «createUser», «UUID.randomUUID». H09754 · properties, room_types, rooms. T00961 đối chiếu qua assertEquals, assertNotNull, assertFalse. */
     @Test
     void emailFailureResilienceResendUploadedQrReminderInvalidEmailAndSnapshotImmutabilityWork() throws Exception {
         YearMonth ym = YearMonth.now(ZoneId.of("Asia/Ho_Chi_Minh"));
@@ -660,6 +734,7 @@ class InvoiceAndDebtRedesignE2ETests {
         assertTrue(actions.contains("INVOICE_EMAIL_REMINDER_SENT"));
     }
 
+    /* Thao tác chính đi qua «LocalDate.now», «ZoneId.of», «YearMonth.from», «currentYm.minusMonths», «createUser». H09755 · properties, room_types, rooms. T00962 đối chiếu qua assertEquals, assertTrue, assertNotNull. */
     @Test
     void partialOverdueConcurrentPaymentsCancelUnpaidAndSeparatePriorDebtWorkAccurately() throws Exception {
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));

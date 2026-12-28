@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «MediaType.java», «FieldValidationException.java», «AuthService.java», «RoomSheetManagementData.java».
+ * Điểm đọc đầu tiên gồm «CommunityMediaUnitTest», «image», «video», «F», «mediaCases».
+ * CommunityMediaUnitTest.java · F01959 · docs/modules/M08.md. Bảng liên quan gồm posts, post_media.
+ */
 package org.hlrcs.service;
 import org.hlrcs.entity.*;
 import org.hlrcs.entity.enums.*;
@@ -23,16 +30,43 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng.
+ * Kế thừa «CommunityUnitSupport».
+ */
 class CommunityMediaUnitTest extends CommunityUnitSupport {
+    /*
+     * Thao tác chính đi qua «ImageIO.write», «o.toByteArray».
+     * Đầu vào gồm «format» (String), «w» (int), «h» (int).
+     * Trả về «byte[]».
+     * Điểm gọi trong mã gồm «CommunityMediaUnitTest.mediaCases».
+     */
     static byte[] image(String format,int w,int h)throws IOException {var o=new ByteArrayOutputStream();ImageIO.write(new BufferedImage(w,h,BufferedImage.TYPE_INT_RGB),format,o);return o.toByteArray();}
+    /*
+     * Thao tác chính đi qua «ByteBufferSeekableByteChannel.writeToByteBuffer», «ByteBuffer.allocate», «SequenceEncoder.createWithFps», «Rational.R», «encoder.encodeNativeFrame».
+     * Đầu vào gồm «w» (int), «h» (int), «seconds» (int).
+     * Trả về «byte[]» với các giá trị trực tiếp như «b».
+     * Điểm gọi trong mã gồm «CommunityMediaUnitTest.mediaCases».
+     */
     static byte[] video(int w,int h,int seconds)throws Exception{var channel=ByteBufferSeekableByteChannel.writeToByteBuffer(ByteBuffer.allocate(1024*1024));var encoder=SequenceEncoder.createWithFps(channel,Rational.R(1,seconds));encoder.encodeNativeFrame(Picture.create(w,h,ColorSpace.RGB));encoder.finish();var data=channel.getContents();byte[] b=new byte[data.remaining()];data.get(b);return b;}
+    /* Cung cấp «F» trong phạm vi «F». */
     static class F {
         PostMediaRepository media=mock(PostMediaRepository.class);PostRepository posts=mock(PostRepository.class);AuthService auth=mock(AuthService.class);
         CommunityImageService images=new CommunityImageService(media,posts,auth);CommunityVideoService videos=new CommunityVideoService(media);Post p=post();
         PostMedia row=PostMedia.builder().mediaId(8).post(p).mediaType(MediaType.IMAGE).fileName("a.png").contentType("image/png").fileContent(new byte[]{1,2}).build();
         PostMediaRepository.Metadata meta=mock(PostMediaRepository.Metadata.class);
+        /*
+         * Khởi tạo «F» và nhận cấu hình hoặc phụ thuộc qua tham số.
+         * Thao tác chính đi qua «when», «meta.getMediaId», «meta.getFileName», «posts.findById», «Optional.of».
+         * H10221 · posts, post_media.
+         */
         F(){when(meta.getMediaId()).thenReturn(8);when(meta.getFileName()).thenReturn("a.png");when(posts.findById(10)).thenReturn(Optional.of(p));when(media.findById(8)).thenReturn(Optional.of(row));when(auth.getCurrentUser()).thenReturn(p.getAuthor());}
     }
+    /*
+     * Thao tác chính đi qua «add», «CommunityImageService.validate», «format.toUpperCase», «format.equals», «image».
+     * Trả về «List<DynamicTest>» với các giá trị trực tiếp như «cases».
+     * T01190 đối chiếu qua assertTrue, assertFalse, assertEquals. Thiết lập phụ thuộc qua spy, when.
+     */
     @TestFactory List<DynamicTest> mediaCases(){
         for(String format:List.of("png","jpg","jpeg"))add("CommunityImageService.validate","Normal","valid "+format+" 1x1 image; uppercase MIME/extension; unsafe filename","Accept real bytes, normalize MIME and sanitize filename",()->{
             var r=CommunityImageService.validate(new MockMultipartFile("images","folder/evil\\A."+format.toUpperCase(),format.equals("png")?"IMAGE/PNG":"IMAGE/JPEG",image(format.equals("png")?"png":"jpg",1,1)),"images");assertTrue(r.bytes().length>0);assertFalse(r.fileName().contains("/"));assertEquals(format.equals("png")?"image/png":"image/jpeg",r.contentType());

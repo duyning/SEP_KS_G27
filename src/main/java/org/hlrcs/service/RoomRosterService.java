@@ -62,7 +62,7 @@ public class RoomRosterService {
         if(!result.issues().isEmpty())throw new BadRequestException("File có "+result.issues().size()+" lỗi. "+result.issues().get(0).message()+" (dòng "+result.issues().get(0).row()+"). Chưa tạo hợp đồng nào.");
         if(result.groups().isEmpty())throw new BadRequestException("File chưa có thông tin người thuê để tạo hợp đồng.");
         if(owner.getPhoneNumber()==null||owner.getPhoneNumber().isBlank())throw new BadRequestException("Chủ trọ cần bổ sung số điện thoại trong hồ sơ trước khi tạo hợp đồng.");
-        var landlord=landlordIdentities.readApprovedIdentity(owner.getUserId()).orElse(null);
+        var landlord=landlordIdentities.readApprovedIdentity(owner.getUserId(), null);
         var ids=new ArrayList<Long>();var createdRooms=new ArrayList<ImportedRoom>();int created=0,skipped=0;
         for(var group:result.groups()){
             if(group.existing()!=null){ids.add(group.existing());skipped++;continue;}

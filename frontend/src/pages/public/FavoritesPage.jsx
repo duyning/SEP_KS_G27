@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Màn hình hoặc route cho yêu thích.
+ * Phụ thuộc nội bộ gồm «ComparisonBar.jsx», «FavoriteNotice.jsx», «PortalUI.jsx», «Button.jsx», «DetailPrototypeShell.jsx», «RoomFavoriteCard.jsx», «FavoritesContext.jsx».
+ * Được tham chiếu từ «PortalScreens.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «FavoritesSkeletonGrid», «fetchAllFavorites», «FavoritesPage», «updateCompareIds», «updateToolbarParam», «changePage», «handleToggleCompare».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * FavoritesPage.jsx · F00506 · docs/modules/M05.md. Mở qua /favorites. USER, ROOM_HOST. Khi effect chạy, đối chiếu A00089.
+ */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -47,6 +56,10 @@ const SORT_OPTIONS = [
   ['area-desc', 'Diện tích lớn nhất'],
 ];
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ count = 6 }» từ bên gọi.
+ */
 function FavoritesSkeletonGrid({ count = 6 }) {
   return (
     <div className="nh-fav-grid" role="status" aria-label="Đang tải danh sách phòng yêu thích">
@@ -74,6 +87,14 @@ function FavoritesSkeletonGrid({ count = 6 }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «first.totalPages <= 1».
+ * Nhận «signal» · tín hiệu hủy từ bên gọi.
+ * Điểm gọi chính gồm «favoritesApi.list», «Promise.all», «remainingPages.map», «flatMap».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * Điểm gọi trong mã gồm «FavoritesPage».
+ * H02382 được tham chiếu từ FavoritesPage.
+ */
 async function fetchAllFavorites(signal) {
   const first = await favoritesApi.list(0, BATCH_SIZE, signal);
   if (first.totalPages <= 1) return first.items;
@@ -82,6 +103,13 @@ async function fetchAllFavorites(signal) {
   return [first, ...rest].flatMap(page => page.items);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «AVAILABILITY_FILTERS.some(([key]) => key === rawAvail)», «SORT_OPTIONS.some(([key]) => key === rawSort)», «Number.isSafeInteger(rawPage) && rawPage > 0».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []», «useEffect [favorites.revision, reload]», «useMemo [state.items]».
+ * Điểm gọi chính gồm «useSearchParams», «useToast», «readSearchOrigin», «parseComparisonIds», «params.get», «AVAILABILITY_FILTERS.some».
+ * Các lời gọi cập nhật gồm «setState».
+ * Trả về cây giao diện cho React render.
+ */
 export default function FavoritesPage() {
   const [params, setParams] = useSearchParams();
   const notify = useToast();
@@ -99,9 +127,12 @@ export default function FavoritesPage() {
   const rawPage = Number(params.get('page') || 1);
   const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1;
 
+  /* Trạng thái «state» được cập nhật qua «setState» trong «FavoritesPage». K02932 · Nơi đặt lại gồm handleRemoveFavorite. */
   const [state, setState] = useState({ loading: true, error: '', items: [] });
+  /* Trạng thái «reload» được cập nhật qua «setReload». K02933 · Nơi đặt lại gồm onClick. */
   const [reload, setReload] = useState(0);
   const favorites = useFavoriteActions(state.items.map(item => item.roomTypeId));
+  /* Giữ «paramsRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const paramsRef = useRef({ setParams });
   paramsRef.current.setParams = setParams;
 
@@ -109,6 +140,7 @@ export default function FavoritesPage() {
     document.title = 'Phòng yêu thích | NestHub';
   }, []);
 
+  /* Hiệu ứng liên quan đến «setState», «catch», «then» khi phụ thuộc thay đổi, gồm «favorites.revision», «reload». Hàm trả về phụ trách dọn dẹp. K02937 · Có nhánh dọn tài nguyên qua controller.abort. Đường gọi có thể tới A00089. */
   useEffect(() => {
     const controller = new AbortController();
     setState(prev => ({ loading: true, error: '', items: prev.items }));
@@ -126,6 +158,14 @@ export default function FavoritesPage() {
     return () => controller.abort();
   }, [favorites.revision, reload]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «typeof updater === 'function'», «ids.length».
+   * Nhận «updater» từ bên gọi.
+   * Điểm gọi chính gồm «parseComparisonIds», «previous.get», «updater», «next.set», «ids.join», «next.delete».
+   * Các lời gọi cập nhật gồm «setParams».
+   * Điểm gọi trong mã gồm «handleToggleCompare», «handleRemoveFavorite», «onClick».
+   * H02384 nhận thao tác từ E03257, E03269, E03270.
+   */
   function updateCompareIds(updater) {
     setParams(
       previous => {
@@ -140,6 +180,13 @@ export default function FavoritesPage() {
     );
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!value || value === defaultValue».
+   * Nhận «key», «value», «defaultValue» từ bên gọi.
+   * Điểm gọi chính gồm «next.delete», «next.set».
+   * Các lời gọi cập nhật gồm «setParams».
+   * H02385 nhận thao tác từ E03258, E03259, E03262.
+   */
   function updateToolbarParam(key, value, defaultValue) {
     setParams(
       previous => {
@@ -153,6 +200,13 @@ export default function FavoritesPage() {
     );
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «nextPage <= 1».
+   * Nhận «nextPage» từ bên gọi.
+   * Điểm gọi chính gồm «next.delete», «next.set», «String».
+   * Các lời gọi cập nhật gồm «setParams».
+   * H02386 nhận thao tác từ E03266, E03267, E03268.
+   */
   function changePage(nextPage) {
     setParams(previous => {
       const next = new URLSearchParams(previous);
@@ -162,6 +216,12 @@ export default function FavoritesPage() {
     });
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «selected.includes(favId)», «selected.length >= MAX_COMPARE_ROOMS».
+   * Nhận «favorite» từ bên gọi.
+   * Điểm gọi chính gồm «selected.includes», «updateCompareIds», «ids.filter», «notify».
+   * H02387 nhận thao tác từ E03264.
+   */
   function handleToggleCompare(favorite) {
     const favId = favorite.favoriteId;
     if (selected.includes(favId)) {
@@ -175,6 +235,13 @@ export default function FavoritesPage() {
     updateCompareIds(ids => [...ids, favId]);
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!removed», «wasSelected», «favorite.available».
+   * Nhận «favorite» từ bên gọi.
+   * Điểm gọi chính gồm «selected.includes», «favorites.remove», «notify», «prev.items.filter», «updateCompareIds», «ids.filter».
+   * Các lời gọi cập nhật gồm «setState».
+   * H02388 nhận thao tác từ E03263, E03265.
+   */
   async function handleRemoveFavorite(favorite) {
     const label = favorite.accommodation?.roomTypeName || 'loại phòng đã lưu';
     const wasSelected = selected.includes(favorite.favoriteId);
@@ -193,6 +260,11 @@ export default function FavoritesPage() {
     if (favorite.available) {
       notify(`Đã bỏ lưu "${label}".`, 'success', {
         label: 'Hoàn tác',
+        /*
+         * Các điều kiện ảnh hưởng đến kết quả gồm «restored», «wasSelected && selected.length < MAX_COMPARE_ROOMS», «ids.includes(restored.favoriteId)».
+         * Điểm gọi chính gồm «favorites.restore», «notify», «updateCompareIds», «ids.includes».
+         * Các lời gọi cập nhật gồm «setReload».
+         */
         onClick: async () => {
           const restored = await favorites.restore(favorite.roomTypeId);
           if (restored) {
@@ -211,7 +283,11 @@ export default function FavoritesPage() {
     }
   }
 
+  /* Tính lại «counts» khi phụ thuộc thay đổi, gồm «state.items». */
+  /* Điểm gọi chính gồm «countFavoriteStatuses». */
   const counts = useMemo(() => countFavoriteStatuses(state.items), [state.items]);
+  /* Tính lại «filteredItems» khi phụ thuộc thay đổi, gồm «state.items», «availabilityFilter», «sortBy». */
+  /* Điểm gọi chính gồm «filterAndSortFavorites». */
   const filteredItems = useMemo(
     () => filterAndSortFavorites(state.items, { availabilityFilter, sortBy }),
     [state.items, availabilityFilter, sortBy]
@@ -219,11 +295,14 @@ export default function FavoritesPage() {
 
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
+  /* Tính lại «pageItems» khi phụ thuộc thay đổi, gồm «filteredItems», «safePage». */
+  /* Điểm gọi chính gồm «filteredItems.slice». */
   const pageItems = useMemo(
     () => filteredItems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
     [filteredItems, safePage]
   );
 
+  /* Hiệu ứng liên quan đến «paramsRef.current.setParams», «next.delete», «next.set» khi phụ thuộc thay đổi, gồm «state.loading», «page», «totalPages». */
   useEffect(() => {
     if (!state.loading && page > totalPages) {
       paramsRef.current.setParams(
@@ -258,7 +337,7 @@ export default function FavoritesPage() {
               Lưu lại các phòng bạn quan tâm và chọn 2–4 phòng để đối chiếu chi phí, diện tích và tiện nghi.
             </p>
           </div>
-          <Link className="nh-fav-explore-btn" to={withSearchOrigin('/search', origin)}>
+          <Link className="nh-fav-explore-btn" /* Đích theo to. E03256 → H03382. */ to={withSearchOrigin('/search', origin)}>
             <Search size={15} aria-hidden="true" />
             <span>Tìm thêm phòng</span>
           </Link>
@@ -269,7 +348,7 @@ export default function FavoritesPage() {
         {selection.error && (
           <div className="favorite-notice" role="alert">
             <span>{selection.error}</span>
-            <UIButton type="button" className="p-button" onClick={() => updateCompareIds([])}>
+            <UIButton type="button" className="p-button" /* «Đặt lại lựa chọn» · hiển thị phụ thuộc selection.error · xét typeof updater === 'function' · cập nhật qua setParams. E03257 → H02384. */ onClick={() => updateCompareIds([])}>
               Đặt lại lựa chọn
             </UIButton>
           </div>
@@ -288,7 +367,7 @@ export default function FavoritesPage() {
                     type="button"
                     className={`nh-fav-filter-pill${active ? ' is-active' : ''}`}
                     aria-pressed={active}
-                    onClick={() => updateToolbarParam('availability', key, 'all')}
+                    /* hiển thị phụ thuộc !state.loading && !state.error && state.items.length > 0 · xét !value || value === defaultValue · cập nhật qua setParams. E03258 → H02385. */ onClick={() => updateToolbarParam('availability', key, 'all')}
                   >
                     <span>{label}</span>
                     <span className="nh-fav-pill-count">{count}</span>
@@ -306,7 +385,7 @@ export default function FavoritesPage() {
                 id="favoritesSortSelect"
                 className="nh-fav-sort-select"
                 value={sortBy}
-                onChange={event => updateToolbarParam('sort', event.target.value, 'newest')}
+                /* hiển thị phụ thuộc !state.loading && !state.error && state.items.length > 0 · xét !value || value === defaultValue · cập nhật qua setParams. E03259 → H02385. */ onChange={event => updateToolbarParam('sort', event.target.value, 'newest')}
               >
                 {SORT_OPTIONS.map(([key, label]) => (
                   <option key={key} value={key}>
@@ -325,7 +404,7 @@ export default function FavoritesPage() {
           <section className="nh-fav-state" role="alert">
             <h2>Không thể tải danh sách phòng yêu thích</h2>
             <p>{state.error}</p>
-            <button type="button" className="nh-fav-primary-btn" onClick={() => setReload(v => v + 1)}>
+            <button type="button" className="nh-fav-primary-btn" /* hiển thị phụ thuộc nhánh của state.error · cập nhật qua setReload. E03260. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setReload(v => v + 1)}>
               <RotateCcw size={15} aria-hidden="true" />
               <span>Thử lại</span>
             </button>
@@ -339,7 +418,7 @@ export default function FavoritesPage() {
             <p>
               Nhấn biểu tượng trái tim trên các phòng trọ phù hợp để lưu lại, theo dõi giá và dễ dàng so sánh trước khi đi xem phòng.
             </p>
-            <Link className="nh-fav-primary-btn" to={withSearchOrigin('/search', origin)}>
+            <Link className="nh-fav-primary-btn" /* Đích theo to · hiển thị phụ thuộc nhánh của !state.items.length. E03261 → H03382. */ to={withSearchOrigin('/search', origin)}>
               <Compass size={16} aria-hidden="true" />
               <span>Khám phá phòng</span>
             </Link>
@@ -357,7 +436,7 @@ export default function FavoritesPage() {
             <button
               type="button"
               className="nh-fav-secondary-btn"
-              onClick={() => updateToolbarParam('availability', 'all', 'all')}
+              /* hiển thị phụ thuộc nhánh của !filteredItems.length · xét !value || value === defaultValue · cập nhật qua setParams. E03262 → H02385. */ onClick={() => updateToolbarParam('availability', 'all', 'all')}
             >
               <RotateCcw size={15} aria-hidden="true" />
               <span>Xem tất cả phòng đã lưu</span>
@@ -375,8 +454,8 @@ export default function FavoritesPage() {
                     compareSelected={selected.includes(favorite.favoriteId)}
                     compareLimitReached={compareLimitReached}
                     removeBusy={favorites.pending.has(favorite.roomTypeId)}
-                    onRemoveFavorite={handleRemoveFavorite}
-                    onToggleCompare={handleToggleCompare}
+                    /* hiển thị phụ thuộc nhánh của favorite.available && favorite.accommodation · xét !removed · cập nhật qua setState. E03263 → H02388. */ onRemoveFavorite={handleRemoveFavorite}
+                    /* hiển thị phụ thuộc nhánh của favorite.available && favorite.accommodation · xét selected.includes(favId). E03264 → H02387. */ onToggleCompare={handleToggleCompare}
                   />
                 ) : (
                   <article
@@ -398,7 +477,7 @@ export default function FavoritesPage() {
                       type="button"
                       className="nh-fav-secondary-btn"
                       disabled={favorites.pending.has(favorite.roomTypeId)}
-                      onClick={() => handleRemoveFavorite(favorite)}
+                      /* khóa khi favorites.pending.has(favorite.roomTypeId) · hiển thị phụ thuộc nhánh của favorite.available && favorite.accommodation · xét !removed · cập nhật qua setState. E03265 → H02388. */ onClick={() => handleRemoveFavorite(favorite)}
                     >
                       {favorites.pending.has(favorite.roomTypeId) ? 'Đang xóa...' : 'Bỏ khỏi yêu thích'}
                     </button>
@@ -416,7 +495,7 @@ export default function FavoritesPage() {
               type="button"
               className="nh-fav-page-btn"
               disabled={safePage <= 1}
-              onClick={() => changePage(safePage - 1)}
+              /* «← Trước» · khóa khi safePage <= 1 · hiển thị phụ thuộc !state.loading && !state.error && totalPages > 1 · xét nextPage <= 1 · cập nhật qua setParams. E03266 → H02386. */ onClick={() => changePage(safePage - 1)}
             >
               ← Trước
             </button>
@@ -427,7 +506,7 @@ export default function FavoritesPage() {
                   key={val}
                   className={`nh-fav-page-btn${safePage === val ? ' is-current' : ''}`}
                   aria-current={safePage === val ? 'page' : undefined}
-                  onClick={() => changePage(val)}
+                  /* hiển thị phụ thuộc nhánh của typeof val === 'number' · xét nextPage <= 1 · cập nhật qua setParams. E03267 → H02386. */ onClick={() => changePage(val)}
                 >
                   {val}
                 </button>
@@ -441,7 +520,7 @@ export default function FavoritesPage() {
               type="button"
               className="nh-fav-page-btn"
               disabled={safePage >= totalPages}
-              onClick={() => changePage(safePage + 1)}
+              /* «Sau →» · khóa khi safePage >= totalPages · hiển thị phụ thuộc !state.loading && !state.error && totalPages > 1 · xét nextPage <= 1 · cập nhật qua setParams. E03268 → H02386. */ onClick={() => changePage(safePage + 1)}
             >
               Sau →
             </button>
@@ -453,8 +532,8 @@ export default function FavoritesPage() {
           ids={selected}
           items={state.items}
           origin={origin}
-          onRemove={favId => updateCompareIds(ids => ids.filter(value => value !== favId))}
-          onClear={() => updateCompareIds([])}
+          /* xét typeof updater === 'function' · cập nhật qua setParams. E03269 → H02384. */ onRemove={favId => updateCompareIds(ids => ids.filter(value => value !== favId))}
+          /* xét typeof updater === 'function' · cập nhật qua setParams. E03270 → H02384. */ onClear={() => updateCompareIds([])}
         />
       </main>
     </DetailPrototypeShell>

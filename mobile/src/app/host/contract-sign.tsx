@@ -1,3 +1,11 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Mobile Expo.
+ * Màn hình hoặc route cho hợp đồng.
+ * Phụ thuộc nội bộ gồm «inline-error.tsx», «primary-button.tsx», «tokens.ts», «animated-pressable.tsx», «contract-sheets.tsx», «signature-pad.tsx», «motion.ts».
+ * Điểm đọc đầu tiên gồm «ContractSignRoute», «ContractSignContent», «reload», «sigProgress», «mgmtMeta», «handleConfirmOwnerSign», «handleCreateInvite».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * contract-sign.tsx · F00970 · docs/modules/M03.md. Mở qua /host/contract-sign. Kiểm tra layout và phiên theo màn hình.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -36,6 +44,11 @@ import {
   type SignaturePoint,
 } from '@/services/rental-contracts';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «params.roomId && /^\d+$/.test(params.roomId)», «params.contractId && /^\d+$/.test(params.contractId)».
+ * Điểm gọi chính gồm «useLocalSearchParams», «useAuth», «test», «Number».
+ * Trả về cây giao diện cho React render.
+ */
 export default function ContractSignRoute() {
   const params = useLocalSearchParams<{ roomId?: string; contractId?: string }>();
   const { user } = useAuth();
@@ -52,6 +65,15 @@ export default function ContractSignRoute() {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!host.allowed || roomId == null», «!active || !token», «!active».
+ * Nhận «{ roomId, contractId, }: { roomId: number | null contractId: number | null }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []», «useEffect [contractId, host.allowed, reloadTick, roomId]», «useCallback []».
+ * Điểm gọi chính gồm «useHost», «useReducedMotionPreference», «useState», «useRef», «controller.abort», «tokenStore.get».
+ * Các lời gọi cập nhật gồm «setTimeout», «setContract», «setLoadError», «setLoading», «setRefreshing», «setReloadTick».
+ * Xử lý lỗi qua «HostError», «err».
+ * Trả về cây giao diện cho React render.
+ */
 function ContractSignContent({
   roomId,
   contractId,
@@ -62,30 +84,49 @@ function ContractSignContent({
   const host = useHost();
   const reducedMotion = useReducedMotionPreference();
 
+  /* Trạng thái «contract» được cập nhật qua «setContract» trong «ContractSignContent». K03635 · Nơi đặt lại gồm handleConfirmOwnerSign, handleCreateInvite. */
   const [contract, setContract] = useState<RentalContractRecord | null>(null);
+  /* Trạng thái «loading» được cập nhật qua «setLoading» trong «ContractSignContent». K03636 · Ban đầu true. true là đang chờ dữ liệu, false là đã ra khỏi trạng thái chờ. */
   const [loading, setLoading] = useState(true);
+  /* Trạng thái «refreshing» được cập nhật qua «setRefreshing» trong «ContractSignContent». K03637 · Ban đầu false. true là đang làm mới, false là đã ra khỏi lượt làm mới. */
   const [refreshing, setRefreshing] = useState(false);
+  /* Trạng thái «loadError» được cập nhật qua «setLoadError» trong «ContractSignContent». */
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // Signing method state (TYPED vs DRAWN)
+  /* Trạng thái «method» được cập nhật qua «setMethod». */
   const [method, setMethod] = useState<'TYPED' | 'DRAWN'>('TYPED');
+  /* Trạng thái «strokes» được cập nhật qua «setStrokes». K03640 · Nơi đặt lại gồm handleConfirmOwnerSign. */
   const [strokes, setStrokes] = useState<SignaturePoint[][]>([]);
+  /* Trạng thái «isDrawing» được cập nhật qua «setIsDrawing». */
   const [isDrawing, setIsDrawing] = useState(false);
+  /* Trạng thái «confirmed» được cập nhật qua «setConfirmed». K03642 · Nơi đặt lại gồm handleConfirmOwnerSign. */
   const [confirmed, setConfirmed] = useState(false);
+  /* Trạng thái «signBusy» được cập nhật qua «setSignBusy». K03643 · Nơi đặt lại gồm handleConfirmOwnerSign. */
   const [signBusy, setSignBusy] = useState(false);
+  /* Trạng thái «signError» được cập nhật qua «setSignError». K03644 · Nơi đặt lại gồm handleConfirmOwnerSign. */
   const [signError, setSignError] = useState<string | null>(null);
+  /* Trạng thái «feedback» được cập nhật qua «setFeedback». K03645 · Nơi đặt lại gồm handleConfirmOwnerSign, handleCreateInvite. */
   const [feedback, setFeedback] = useState<string | null>(null);
 
   // Tenant invitation sheet state
+  /* Trạng thái «inviteOpen» được cập nhật qua «setInviteOpen». */
   const [inviteOpen, setInviteOpen] = useState(false);
+  /* Trạng thái «sentInvitation» được cập nhật qua «setInvitation». K03647 · Nơi đặt lại gồm handleCreateInvite. */
   const [sentInvitation, setInvitation] = useState<ActiveSigningInvitation | null>(null);
   const invitation = sentInvitation ?? contract?.signingInvitation ?? null;
+  /* Trạng thái «inviteBusy» được cập nhật qua «setInviteBusy». K03648 · Nơi đặt lại gồm handleCreateInvite. */
   const [inviteBusy, setInviteBusy] = useState(false);
+  /* Trạng thái «inviteError» được cập nhật qua «setInviteError». K03649 · Nơi đặt lại gồm handleCreateInvite. */
   const [inviteError, setInviteError] = useState<string | null>(null);
 
+  /* Trạng thái «reloadTick» được cập nhật qua «setReloadTick» trong «ContractSignContent». */
   const [reloadTick, setReloadTick] = useState(0);
+  /* Giữ «signLock» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const signLock = useRef(false);
+  /* Giữ «inviteLock» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const inviteLock = useRef(false);
+  /* Giữ «mountedRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -95,6 +136,7 @@ function ContractSignContent({
     };
   }, []);
 
+  /* Hiệu ứng liên quan đến «setTimeout», «controller.abort», «tokenStore.get» khi phụ thuộc thay đổi, gồm «contractId», «host.allowed», «reloadTick», «roomId». Hàm trả về phụ trách dọn dẹp. K03655 · Có nhánh dọn tài nguyên qua controller.abort, clearTimeout. */
   useEffect(() => {
     if (!host.allowed || roomId == null) return;
     let active = true;
@@ -139,6 +181,12 @@ function ContractSignContent({
     };
   }, [contractId, host.allowed, reloadTick, roomId]);
 
+  /* Giữ tham chiếu hàm «reload» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «isRefresh».
+   * Nhận «isRefresh = false» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setRefreshing», «setLoading», «setLoadError», «setReloadTick».
+   */
   const reload = useCallback((isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
@@ -146,15 +194,32 @@ function ContractSignContent({
     setReloadTick(n => n + 1);
   }, []);
 
+  /* Tính lại «sigProgress» khi phụ thuộc thay đổi, gồm «contract». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «contract».
+   * Điểm gọi chính gồm «evaluateSignatureProgress».
+   */
   const sigProgress = useMemo(
     () => (contract ? evaluateSignatureProgress(contract) : null),
     [contract]
   );
+  /* Tính lại «mgmtMeta» khi phụ thuộc thay đổi, gồm «contract». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «contract».
+   * Điểm gọi chính gồm «contractManagementMeta».
+   */
   const mgmtMeta = useMemo(
     () => (contract ? contractManagementMeta(contract.status) : null),
     [contract]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!contract || !sigProgress?.canOwnerSign || signLock.current», «method === 'DRAWN'», «validationErr».
+   * Điểm gọi chính gồm «validateSignatureSubmission», «triggerHaptic», «controller.abort», «tokenStore.get», «signContractAsOwner», «host.store.refresh».
+   * Các lời gọi cập nhật gồm «setSignError», «setSignBusy», «setTimeout», «setContract», «setStrokes», «setConfirmed».
+   * Xử lý lỗi qua «HostError», «err».
+   * H04030 nhận thao tác từ E04010.
+   */
   const handleConfirmOwnerSign = async () => {
     if (!contract || !sigProgress?.canOwnerSign || signLock.current) return;
     const validationErr = validateSignatureSubmission({
@@ -214,6 +279,14 @@ function ContractSignContent({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!contract || roomId == null || inviteLock.current», «!token», «!mountedRef.current».
+   * Nhận «email?: string» từ bên gọi.
+   * Điểm gọi chính gồm «controller.abort», «tokenStore.get», «fetchRoomContractsFull», «latestList.find», «evaluateSignatureProgress», «createContractSigningLink».
+   * Các lời gọi cập nhật gồm «setInviteBusy», «setInviteError», «setTimeout», «setContract», «setInvitation», «setFeedback».
+   * Xử lý lỗi qua «HostError», «err».
+   * H04031 nhận thao tác từ E04012.
+   */
   const handleCreateInvite = async (email?: string) => {
     if (!contract || roomId == null || inviteLock.current) return;
     inviteLock.current = true;
@@ -258,6 +331,11 @@ function ContractSignContent({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «router.canGoBack()», «roomId != null», «contract».
+   * Điểm gọi chính gồm «router.canGoBack», «router.back», «router.replace», «String».
+   * H04032 nhận thao tác từ E04000.
+   */
   const handleBack = () => {
     if (router.canGoBack()) router.back();
     else if (roomId != null) {
@@ -280,7 +358,7 @@ function ContractSignContent({
     <SafeAreaView style={s.screen} edges={['top', 'bottom', 'left', 'right']}>
       {/* Header */}
       <View style={s.header}>
-        <AnimatedPressable accessibilityLabel="Quay lại" style={s.backBtn} onPress={handleBack}>
+        <AnimatedPressable accessibilityLabel="Quay lại" style={s.backBtn} /* xét router.canGoBack(). E04000 → H04032. */ onPress={handleBack}>
           <Feather name="arrow-left" size={20} color={c.forestInk} />
         </AnimatedPressable>
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -299,7 +377,7 @@ function ContractSignContent({
           <AnimatedPressable
             accessibilityLabel="Xem toàn văn hợp đồng"
             style={s.backBtn}
-            onPress={() =>
+            /* hiển thị phụ thuộc contract && roomId != null. E04001. */ onPress={() =>
               router.push({
                 pathname: '/host/contract',
                 params: { roomId: String(roomId), contractId: String(contract.id) },
@@ -327,7 +405,7 @@ function ContractSignContent({
           <Feather name="alert-circle" size={24} color={c.error} />
           <Text style={s.centerTitle}>Không thể mở màn ký hợp đồng</Text>
           <Text style={s.centerSub}>{loadError}</Text>
-          <AnimatedPressable style={s.retryBtn} onPress={() => reload(false)}>
+          <AnimatedPressable style={s.retryBtn} /* hiển thị phụ thuộc nhánh của loadError && !contract · xét isRefresh · cập nhật qua setRefreshing, setLoading, setLoadError. E04002 → H04027. */ onPress={() => reload(false)}>
             <Text style={s.retryText}>Thử lại</Text>
           </AnimatedPressable>
         </View>
@@ -340,7 +418,7 @@ function ContractSignContent({
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => reload(true)}
+              /* hiển thị phụ thuộc nhánh của contract && sigProgress && mgmtMeta · xét isRefresh · cập nhật qua setRefreshing, setLoading, setLoadError. E04003 → H04027. */ onRefresh={() => reload(true)}
               tintColor={c.primary}
               colors={[c.primary]}
             />
@@ -350,7 +428,7 @@ function ContractSignContent({
             <View style={s.feedbackBanner} accessibilityLiveRegion="polite">
               <Feather name="check-circle" size={16} color={c.primary} />
               <Text style={s.feedbackText}>{feedback}</Text>
-              <AnimatedPressable onPress={() => setFeedback(null)}>
+              <AnimatedPressable /* hiển thị phụ thuộc feedback · cập nhật qua setFeedback. E04004. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setFeedback(null)}>
                 <Feather name="x" size={15} color={c.primaryDark} />
               </AnimatedPressable>
             </View>
@@ -454,7 +532,7 @@ function ContractSignContent({
                   <AnimatedPressable
                     scaleTo={0.98}
                     style={s.inviteBtn}
-                    onPress={() => {
+                    /* hiển thị phụ thuộc nhánh của sigProgress.canInviteTenant · cập nhật qua setInviteError, setInviteOpen. E04005. */ onPress={() => {
                       setInviteError(null);
                       setInviteOpen(true);
                     }}
@@ -500,7 +578,7 @@ function ContractSignContent({
                       accessibilityRole="tab"
                       accessibilityState={{ selected: active }}
                       style={[s.methodTab, active && s.methodTabActive]}
-                      onPress={() => {
+                      /* khóa khi signBusy · hiển thị phụ thuộc nhánh của sigProgress.canOwnerSign · cập nhật qua setMethod, setSignError. E04006 → H04970. */ onPress={() => {
                         triggerHaptic('selection');
                         setMethod(opt.key);
                         setSignError(null);
@@ -529,11 +607,11 @@ function ContractSignContent({
                 <SignaturePad
                   strokes={strokes}
                   disabled={signBusy}
-                  onChangeStrokes={next => {
+                  /* khóa khi signBusy · hiển thị phụ thuộc nhánh của method === 'TYPED' · cập nhật qua setStrokes, setSignError. E04007. */ onChangeStrokes={next => {
                     setStrokes(next);
                     setSignError(null);
                   }}
-                  onDrawingChange={setIsDrawing}
+                  /* khóa khi signBusy · hiển thị phụ thuộc nhánh của method === 'TYPED' · cập nhật qua setIsDrawing. E04008. Setter cục bộ, xem effect khi giá trị đổi. */ onDrawingChange={setIsDrawing}
                 />
               )}
 
@@ -553,7 +631,7 @@ function ContractSignContent({
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: confirmed }}
                 style={s.checkRow}
-                onPress={() => {
+                /* khóa khi signBusy · hiển thị phụ thuộc nhánh của sigProgress.canOwnerSign · cập nhật qua setConfirmed, setSignError. E04009 → H04970. */ onPress={() => {
                   triggerHaptic('selection');
                   setConfirmed(v => !v);
                   setSignError(null);
@@ -578,7 +656,7 @@ function ContractSignContent({
                   !confirmed ||
                   (method === 'DRAWN' && strokes.length === 0)
                 }
-                onPress={() => {
+                /* «signBusy ? 'Đang lưu chữ ký…' : 'Xác nhận ký'» · khóa khi signBusy || !confirmed || (method === 'DRAWN' && strokes.length === 0) · hiển thị phụ thuộc nhánh của sigProgress.canOwnerSign · xét !contract || !sigProgress?.canOwnerSign || signLock.current · cập nhật qua setSignError, setSignBusy, setTimeout. E04010 → H04030. */ onPress={() => {
                   void handleConfirmOwnerSign();
                 }}
               />
@@ -604,13 +682,13 @@ function ContractSignContent({
             invitation={invitation}
             busy={inviteBusy}
             error={inviteError}
-            onClose={() => {
+            /* hiển thị phụ thuộc nhánh của contract && sigProgress && mgmtMeta · cập nhật qua setInviteOpen, setInviteError. E04011. */ onClose={() => {
               if (!inviteBusy) {
                 setInviteOpen(false);
                 setInviteError(null);
               }
             }}
-            onCreateInvite={email => {
+            /* hiển thị phụ thuộc nhánh của contract && sigProgress && mgmtMeta · xét !contract || roomId == null || inviteLock.current · cập nhật qua setInviteBusy, setInviteError, setTimeout. E04012 → H04031. */ onCreateInvite={email => {
               void handleCreateInvite(email);
             }}
           />

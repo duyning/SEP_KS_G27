@@ -1,3 +1,8 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-motion.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * check-motion.cjs · F00074 · docs/modules/M04.md.
+ */
 const assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 (async()=>{

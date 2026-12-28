@@ -1,3 +1,12 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Màn hình hoặc route cho «MessagesPage».
+ * Phụ thuộc nội bộ gồm «GroupChatThread.jsx», «IncidentDetailDrawer.jsx», «IncidentReportModal.jsx», «MessageThread.jsx», «messagingState.js», «MyIncidentReportsDrawer.jsx», «TenantConversationDetails.jsx».
+ * Được tham chiếu từ «PortalScreens.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «buildTenantConversationLists», «MessagesPage», «refreshAll», «handleOpenLandlord», «filteredGroups», «myReportsStats», «matchedLandlordForDirect».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * MessagesPage.jsx · F00469 · docs/modules/M13.md. Mở qua /messages. USER, ROOM_HOST, STAFF, ADMIN. Các thao tác có thể đi qua A00222.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -26,6 +35,13 @@ import '../styles/tenant-messages.css';
 
 const IN_PROGRESS_STATUSES = new Set(['ACKNOWLEDGED', 'IN_PROGRESS', 'WAITING_CONFIRMATION']);
 
+/*
+ * Gộp các phòng cùng chủ trọ theo landlordId và đối chiếu hội thoại theo định danh để tránh trùng liên hệ hoặc gộp nhầm hai người cùng tên.
+ * Nhận «landlordContacts = []», «directItems = []», «filter = 'ALL'», «searchQ = ''» từ bên gọi.
+ * Các điều kiện ảnh hưởng đến kết quả gồm «conv.peer?.id != null», «lc?.landlordId == null», «lc.roomNumber».
+ * Điểm gọi chính gồm «directById.set», «directByPeerId.set», «groupedByLandlord.get», «groupedByLandlord.set», «existing.roomParts.includes», «existing.roomParts.push».
+ * Điểm gọi trong mã gồm «MessagesPage».
+ */
 /**
  * Pure helper exported for unit testing: deduplicates landlord contacts and direct conversations
  * strictly by landlordId & conversationId (never by display name).
@@ -116,6 +132,13 @@ export function buildTenantConversationLists(landlordContacts = [], directItems 
   return { landlordItems, otherDirectItems };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof window !== 'undefined'», «paramIncidentId», «!recipient || openedRecipientRef.current === params.toString()».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []», «useEffect [paramIncidentId]», «useEffect [params, chat]».
+ * Điểm gọi chính gồm «useMessaging», «useSearchParams», «Number», «params.get», «useState», «useRef».
+ * Các lời gọi cập nhật gồm «setOpenIncidentId», «setBanner», «setParams», «setHubTick», «setHub», «setHubLoading».
+ * Trả về cây giao diện cho React render.
+ */
 export default function MessagesPage() {
   const chat = useMessaging();
   const [params, setParams] = useSearchParams();
@@ -125,14 +148,19 @@ export default function MessagesPage() {
   const paramIncidentId = Number(params.get('incident')) || null;
   const inviteToken = params.get('invite') || '';
 
+  /* Trạng thái «filter» được cập nhật qua «setFilter». */
   const [filter, setFilter] = useState('ALL');
+  /* Trạng thái «searchQ» được cập nhật qua «setSearchQ». */
   const [searchQ, setSearchQ] = useState('');
+  /* Trạng thái «activeRentalKey» được cập nhật qua «setActiveRentalKey» trong «MessagesPage». */
   const [activeRentalKey, setActiveRentalKey] = useState('');
+  /* Trạng thái «infoOpen» được cập nhật qua «setInfoOpen». */
   const [infoOpen, setInfoOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1200 : true
   );
 
   // Unified Messaging Hub + 1-to-1 Inbox + My Reports state
+  /* Trạng thái «hub» được cập nhật qua «setHub» trong «MessagesPage». */
   const [hub, setHub] = useState({
     isHost: false,
     landlordContacts: [],
@@ -140,36 +168,53 @@ export default function MessagesPage() {
     totalGroupUnread: 0,
     eligibleIncidentRooms: [],
   });
+  /* Trạng thái «hubLoading» được cập nhật qua «setHubLoading» trong «MessagesPage». */
   const [hubLoading, setHubLoading] = useState(true);
+  /* Trạng thái «directInbox» được cập nhật qua «setDirectInbox» trong «MessagesPage». */
   const [directInbox, setDirectInbox] = useState({ items: [], hasMore: false, loading: true, error: '' });
+  /* Trạng thái «myReportsState» được cập nhật qua «setMyReportsState» trong «MessagesPage». */
   const [myReportsState, setMyReportsState] = useState({ items: [], loading: false, error: '' });
+  /* Trạng thái «hubTick» được cập nhật qua «setHubTick» trong «MessagesPage». */
   const [hubTick, setHubTick] = useState(0);
 
   // Right Details Panel state
+  /* Trạng thái «groupDetail» được cập nhật qua «setGroupDetail» trong «MessagesPage». */
   const [groupDetail, setGroupDetail] = useState(null);
+  /* Trạng thái «directConv» được cập nhật qua «setDirectConv» trong «MessagesPage». */
   const [directConv, setDirectConv] = useState(null);
+  /* Trạng thái «directAttachments» được cập nhật qua «setDirectAttachments» trong «MessagesPage». */
   const [directAttachments, setDirectAttachments] = useState([]);
+  /* Trạng thái «panelIncidents» được cập nhật qua «setPanelIncidents» trong «MessagesPage». */
   const [panelIncidents, setPanelIncidents] = useState([]);
 
   // Modals & Drawers
+  /* Trạng thái «myReportsOpen» được cập nhật qua «setMyReportsOpen». */
   const [myReportsOpen, setMyReportsOpen] = useState(false);
+  /* Trạng thái «reportModal» được cập nhật qua «setReportModal». */
   const [reportModal, setReportModal] = useState({ open: false, propertyId: null });
+  /* Trạng thái «openIncidentId» được cập nhật qua «setOpenIncidentId» trong «MessagesPage». */
   const [openIncidentId, setOpenIncidentId] = useState(paramIncidentId);
+  /* Trạng thái «banner» được cập nhật qua «setBanner» trong «MessagesPage». K02356 · Nơi đặt lại gồm handleOpenLandlord. */
   const [banner, setBanner] = useState({ tone: '', text: '' });
+  /* Trạng thái «openingLandlordId» được cập nhật qua «setOpeningLandlordId». K02357 · Nơi đặt lại gồm handleOpenLandlord. */
   const [openingLandlordId, setOpeningLandlordId] = useState(null);
 
+  /* Giữ «openedRecipientRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const openedRecipientRef = useRef('');
+  /* Giữ «acceptedInviteRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const acceptedInviteRef = useRef('');
 
   useEffect(() => {
     document.title = 'Tin nhắn | NestHub';
   }, []);
 
+  /* Hiệu ứng liên quan đến «setOpenIncidentId» khi phụ thuộc thay đổi, gồm «paramIncidentId». */
   useEffect(() => {
     if (paramIncidentId) setOpenIncidentId(paramIncidentId);
   }, [paramIncidentId]);
 
   // Handle legacy /messages?recipient=...&post=... deep links
+  /* Hiệu ứng liên quan đến «Number», «params.get», «params.toString» khi phụ thuộc thay đổi, gồm «params», «chat». */
   useEffect(() => {
     const recipient = Number(params.get('recipient'));
     const post = Number(params.get('post'));
@@ -181,6 +226,7 @@ export default function MessagesPage() {
   }, [params, chat]);
 
   // Handle one-time email invitation link /messages?invite=<token>
+  /* Hiệu ứng liên quan đến «catch», «then», «messagingHubApi.acceptInvitation» khi phụ thuộc thay đổi, gồm «inviteToken», «setParams». */
   useEffect(() => {
     if (!inviteToken || acceptedInviteRef.current === inviteToken) return;
     acceptedInviteRef.current = inviteToken;
@@ -200,6 +246,7 @@ export default function MessagesPage() {
   }, [inviteToken, setParams]);
 
   // Load Messaging Hub (automatic landlord contacts, property groups, eligible incident rooms)
+  /* Hiệu ứng liên quan đến «catch», «then», «messagingHubApi.hub» khi phụ thuộc thay đổi, gồm «chat.revision», «hubTick». Hàm trả về phụ trách dọn dẹp. K02364 · Có nhánh dọn tài nguyên qua c.abort. */
   useEffect(() => {
     const c = new AbortController();
     messagingHubApi
@@ -226,6 +273,7 @@ export default function MessagesPage() {
   }, [chat.revision, hubTick]);
 
   // Load Tenant's own Incident Reports (for "Báo cáo của tôi" drawer & Details Panel summary)
+  /* Hiệu ứng liên quan đến «setMyReportsState», «catch», «then» khi phụ thuộc thay đổi, gồm «chat.revision», «hubTick». Hàm trả về phụ trách dọn dẹp. K02365 · Có nhánh dọn tài nguyên qua c.abort. */
   useEffect(() => {
     const c = new AbortController();
     setMyReportsState(old => ({ ...old, loading: true, error: '' }));
@@ -245,6 +293,7 @@ export default function MessagesPage() {
   }, [chat.revision, hubTick]);
 
   // Load 1-to-1 Direct Conversations
+  /* Hiệu ứng liên quan đến «setTimeout», «catch», «then» khi phụ thuộc thay đổi, gồm «searchQ», «chat.revision», «hubTick». Hàm trả về phụ trách dọn dẹp. K02366 · Có nhánh dọn tài nguyên qua clearTimeout, c.abort. */
   useEffect(() => {
     const c = new AbortController();
     const timer = setTimeout(() => {
@@ -268,6 +317,7 @@ export default function MessagesPage() {
   }, [searchQ, chat.revision, hubTick]);
 
   // Load Right Details Panel data for selected group or direct conversation
+  /* Hiệu ứng liên quan đến «setDirectConv», «setDirectAttachments», «catch» khi phụ thuộc thay đổi, gồm «selectedGroupId», «selectedConvId», «chat.revision», «hubTick». Hàm trả về phụ trách dọn dẹp. K02367 · Có nhánh dọn tài nguyên qua c.abort. */
   useEffect(() => {
     const c = new AbortController();
     if (selectedGroupId) {
@@ -306,11 +356,26 @@ export default function MessagesPage() {
     return () => c.abort();
   }, [selectedGroupId, selectedConvId, chat.revision, hubTick]);
 
+  /* Giữ tham chiếu hàm «refreshAll» khi phụ thuộc thay đổi, gồm «chat». */
+  /*
+   * Điểm gọi chính gồm «chat.refresh».
+   * Các lời gọi cập nhật gồm «setHubTick».
+   * Điểm gọi trong mã gồm «handleOpenLandlord».
+   */
   const refreshAll = useCallback(() => {
     setHubTick(v => v + 1);
     chat.refresh();
   }, [chat]);
 
+  /*
+   * Ưu tiên hội thoại có sẵn. Nếu cần mở cuộc trò chuyện, phản hồi quyết định tham số điều hướng và lỗi được chuyển đến banner.
+   * Nhận «contact», «existingConv» từ bên gọi.
+   * Các điều kiện ảnh hưởng đến kết quả gồm «convId», «openingLandlordId === contact.landlordId».
+   * Điểm gọi chính gồm «String», «messagingApi.open», «refreshAll».
+   * Các lời gọi cập nhật gồm «setParams», «setOpeningLandlordId», «setBanner».
+   * Xử lý lỗi qua «err».
+   * H02047 nhận thao tác từ E02547, E02560.
+   */
   async function handleOpenLandlord(contact, existingConv) {
     const convId = existingConv?.id || contact.existingConversationId;
     if (convId) {
@@ -332,6 +397,7 @@ export default function MessagesPage() {
   }
 
   // Deduplicated Landlord Contacts + Other Direct Conversations (strictly by ID)
+  /* Tính lại «buildTenantConversationLists» khi phụ thuộc thay đổi, gồm «hub.landlordContacts», «directInbox.items», «filter», «searchQ». */
   const { landlordItems, otherDirectItems } = useMemo(
     () => buildTenantConversationLists(hub.landlordContacts, directInbox.items, filter, searchQ),
     [hub.landlordContacts, directInbox.items, filter, searchQ]
@@ -339,6 +405,11 @@ export default function MessagesPage() {
 
   // Filtered Property Groups
   const normalizedQ = searchQ.trim().toLowerCase();
+  /* Tính lại «filteredGroups» khi phụ thuộc thay đổi, gồm «hub.groups», «filter», «normalizedQ». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «filter === 'DIRECT'», «filter === 'UNREAD' && !(g.unreadCount > 0)», «!normalizedQ».
+   * Điểm gọi chính gồm «filter», «includes», «toLowerCase».
+   */
   const filteredGroups = useMemo(() => {
     if (filter === 'DIRECT') return [];
     return (hub.groups || []).filter(g => {
@@ -353,6 +424,11 @@ export default function MessagesPage() {
   }, [hub.groups, filter, normalizedQ]);
 
   // Tenant's own report statistics (real data from /api/incidents/my)
+  /* Tính lại «myReportsStats» khi phụ thuộc thay đổi, gồm «myReportsState.items». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «r.status === 'PENDING'», «IN_PROGRESS_STATUSES.has(r.status)», «r.status === 'RESOLVED'».
+   * Điểm gọi chính gồm «IN_PROGRESS_STATUSES.has».
+   */
   const myReportsStats = useMemo(() => {
     let pending = 0;
     let inProgress = 0;
@@ -366,6 +442,11 @@ export default function MessagesPage() {
   }, [myReportsState.items]);
 
   // Match active direct conversation peer against tenant's landlords (for incident reporting & Details Panel)
+  /* Tính lại «matchedLandlordForDirect» khi phụ thuộc thay đổi, gồm «selectedConvId», «directConv», «directInbox.items», «hub.eligibleIncidentRooms», «hub.landlordContacts». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!selectedConvId», «!peerId».
+   * Điểm gọi chính gồm «find».
+   */
   const matchedLandlordForDirect = useMemo(() => {
     if (!selectedConvId) return null;
     const peerId = directConv?.peer?.id || (directInbox.items || []).find(c => c.id === selectedConvId)?.peer?.id;
@@ -377,6 +458,11 @@ export default function MessagesPage() {
     );
   }, [selectedConvId, directConv, directInbox.items, hub.eligibleIncidentRooms, hub.landlordContacts]);
 
+  /* Tính lại «canReportInGroup» khi phụ thuộc thay đổi, gồm «selectedGroupId», «groupDetail», «hub.eligibleIncidentRooms». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!selectedGroupId || !groupDetail?.summary?.propertyId».
+   * Điểm gọi chính gồm «some».
+   */
   const canReportInGroup = useMemo(() => {
     if (!selectedGroupId || !groupDetail?.summary?.propertyId) return false;
     return (hub.eligibleIncidentRooms || []).some(
@@ -402,7 +488,7 @@ export default function MessagesPage() {
         <button
           type="button"
           className="tm-my-reports-btn"
-          onClick={() => setMyReportsOpen(true)}
+          /* cập nhật qua setMyReportsOpen. E02542. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setMyReportsOpen(true)}
         >
           <ShieldAlert size={15} aria-hidden="true" />
           <span>Báo cáo của tôi</span>
@@ -416,7 +502,7 @@ export default function MessagesPage() {
         <div className={`msg-top-banner is-${banner.tone || 'info'}`} role="status">
           {banner.tone === 'danger' ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
           <span>{banner.text}</span>
-          <button type="button" aria-label="Đóng thông báo" onClick={() => setBanner({ tone: '', text: '' })}>
+          <button type="button" aria-label="Đóng thông báo" /* «Đóng thông báo» · hiển thị phụ thuộc banner.text · cập nhật qua setBanner. E02543. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setBanner({ tone: '', text: '' })}>
             <X size={15} />
           </button>
         </div>
@@ -427,12 +513,12 @@ export default function MessagesPage() {
         {/* Column 1: Conversation Sidebar */}
         <TenantConversationSidebar
           searchQ={searchQ}
-          onSearchChange={setSearchQ}
+          /* cập nhật qua setSearchQ. E02544. Setter cục bộ, xem effect khi giá trị đổi. */ onSearchChange={setSearchQ}
           filter={filter}
-          onFilterChange={setFilter}
+          /* cập nhật qua setFilter. E02545. Setter cục bộ, xem effect khi giá trị đổi. */ onFilterChange={setFilter}
           rentals={hub.eligibleIncidentRooms || []}
           activeRentalKey={activeRentalKey}
-          onSelectRentalKey={key => {
+          /* cập nhật qua setActiveRentalKey, setParams. E02546. */ onSelectRentalKey={key => {
             setActiveRentalKey(key);
             const chosen = (hub.eligibleIncidentRooms || []).find(
               r => `${r.propertyId}:${r.roomId}` === key
@@ -447,9 +533,9 @@ export default function MessagesPage() {
           loading={hubLoading || directInbox.loading}
           directError={directInbox.error}
           openingLandlordId={openingLandlordId}
-          onOpenLandlord={handleOpenLandlord}
-          onSelectGroup={gid => setParams({ group: String(gid) })}
-          onSelectConversation={cid => setParams({ conversation: String(cid) })}
+          /* xét convId · có thể gọi POST /api/messaging/conversations · cập nhật qua setParams, setOpeningLandlordId, setBanner. E02547 → H02047. Đích có thể có A00222. */ onOpenLandlord={handleOpenLandlord}
+          /* cập nhật qua setParams. E02548. */ onSelectGroup={gid => setParams({ group: String(gid) })}
+          /* cập nhật qua setParams. E02549. */ onSelectConversation={cid => setParams({ conversation: String(cid) })}
         />
 
         {/* Column 2: Chat Workspace */}
@@ -461,25 +547,25 @@ export default function MessagesPage() {
               pinnedMessages={groupDetail?.pinnedMessages || []}
               canReportIncident={canReportInGroup}
               infoOpen={infoOpen}
-              onToggleInfo={() => setInfoOpen(v => !v)}
-              onOpenReportModal={propId => setReportModal({ open: true, propertyId: propId })}
-              onOpenIncident={id => setOpenIncidentId(id)}
-              onBack={() => setParams({})}
-              onRefreshHub={refreshAll}
+              /* hiển thị phụ thuộc nhánh của selectedGroupId · cập nhật qua setInfoOpen. E02550. Setter cục bộ, xem effect khi giá trị đổi. */ onToggleInfo={() => setInfoOpen(v => !v)}
+              /* hiển thị phụ thuộc nhánh của selectedGroupId · cập nhật qua setReportModal. E02551. Setter cục bộ, xem effect khi giá trị đổi. */ onOpenReportModal={propId => setReportModal({ open: true, propertyId: propId })}
+              /* hiển thị phụ thuộc nhánh của selectedGroupId · cập nhật qua setOpenIncidentId. E02552. Setter cục bộ, xem effect khi giá trị đổi. */ onOpenIncident={id => setOpenIncidentId(id)}
+              /* hiển thị phụ thuộc nhánh của selectedGroupId · cập nhật qua setParams. E02553. Setter cục bộ, xem effect khi giá trị đổi. */ onBack={() => setParams({})}
+              /* hiển thị phụ thuộc nhánh của selectedGroupId · cập nhật qua setHubTick. E02554 → H02046. */ onRefreshHub={refreshAll}
             />
           ) : selectedConvId ? (
             <MessageThread
               key={`tenant-conv-${selectedConvId}`}
               id={selectedConvId}
               peerSubtitle={directPeerSubtitle}
-              onBack={() => setParams({})}
-              onConversationLoaded={setDirectConv}
-              onOpenIncident={id => setOpenIncidentId(id)}
+              /* hiển thị phụ thuộc nhánh của selectedConvId · cập nhật qua setParams. E02555. Setter cục bộ, xem effect khi giá trị đổi. */ onBack={() => setParams({})}
+              /* hiển thị phụ thuộc nhánh của selectedConvId · cập nhật qua setDirectConv. E02556. Setter cục bộ, xem effect khi giá trị đổi. */ onConversationLoaded={setDirectConv}
+              /* hiển thị phụ thuộc nhánh của selectedConvId · cập nhật qua setOpenIncidentId. E02557. Setter cục bộ, xem effect khi giá trị đổi. */ onOpenIncident={id => setOpenIncidentId(id)}
               canReportIncident={Boolean(matchedLandlordForDirect)}
               reportPropertyId={matchedLandlordForDirect?.propertyId ?? null}
-              onOpenReportModal={propId => setReportModal({ open: true, propertyId: propId })}
+              /* hiển thị phụ thuộc nhánh của selectedConvId · cập nhật qua setReportModal. E02558. Setter cục bộ, xem effect khi giá trị đổi. */ onOpenReportModal={propId => setReportModal({ open: true, propertyId: propId })}
               infoOpen={infoOpen}
-              onToggleInfo={() => setInfoOpen(v => !v)}
+              /* hiển thị phụ thuộc nhánh của selectedConvId · cập nhật qua setInfoOpen. E02559. Setter cục bộ, xem effect khi giá trị đổi. */ onToggleInfo={() => setInfoOpen(v => !v)}
             />
           ) : (
             <section className="tm-welcome">
@@ -498,7 +584,7 @@ export default function MessagesPage() {
                       <button
                         type="button"
                         className="msg-btn msg-btn-primary"
-                        onClick={() => handleOpenLandlord(landlordItems[0].contact, landlordItems[0].conversation)}
+                        /* hiển thị phụ thuộc landlordItems[0] · xét convId · có thể gọi POST /api/messaging/conversations · cập nhật qua setParams, setOpeningLandlordId, setBanner. E02560 → H02047. Đích có thể có A00222. */ onClick={() => handleOpenLandlord(landlordItems[0].contact, landlordItems[0].conversation)}
                       >
                         <MessageSquare size={15} aria-hidden="true" />
                         <span>Nhắn chủ trọ {landlordItems[0].contact.landlordName}</span>
@@ -508,7 +594,7 @@ export default function MessagesPage() {
                       <button
                         type="button"
                         className="msg-btn"
-                        onClick={() => setParams({ group: String(hub.groups[0].id) })}
+                        /* hiển thị phụ thuộc hub.groups?.[0] · cập nhật qua setParams. E02561. */ onClick={() => setParams({ group: String(hub.groups[0].id) })}
                       >
                         <Users size={15} aria-hidden="true" />
                         <span>Mở nhóm {hub.groups[0].title}</span>
@@ -532,7 +618,7 @@ export default function MessagesPage() {
             <div
               className="tm-info-backdrop"
               aria-hidden="true"
-              onClick={() => setInfoOpen(false)}
+              /* hiển thị phụ thuộc showRightPanel · cập nhật qua setInfoOpen. E02562. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setInfoOpen(false)}
             />
             <TenantConversationDetails
               mode={selectedGroupId ? 'GROUP' : 'DIRECT'}
@@ -542,9 +628,9 @@ export default function MessagesPage() {
               myReportsStats={myReportsStats}
               directAttachments={directAttachments}
               incidents={panelIncidents}
-              onOpenIncident={id => setOpenIncidentId(id)}
-              onOpenMyReports={() => setMyReportsOpen(true)}
-              onClose={() => setInfoOpen(false)}
+              /* hiển thị phụ thuộc showRightPanel · cập nhật qua setOpenIncidentId. E02563. Setter cục bộ, xem effect khi giá trị đổi. */ onOpenIncident={id => setOpenIncidentId(id)}
+              /* hiển thị phụ thuộc showRightPanel · cập nhật qua setMyReportsOpen. E02564. Setter cục bộ, xem effect khi giá trị đổi. */ onOpenMyReports={() => setMyReportsOpen(true)}
+              /* hiển thị phụ thuộc showRightPanel · cập nhật qua setInfoOpen. E02565. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setInfoOpen(false)}
             />
           </>
         )}
@@ -556,12 +642,12 @@ export default function MessagesPage() {
         reports={myReportsState.items}
         loading={myReportsState.loading}
         error={myReportsState.error}
-        onRefresh={refreshAll}
-        onSelectReport={id => {
+        /* cập nhật qua setHubTick. E02566 → H02046. */ onRefresh={refreshAll}
+        /* cập nhật qua setMyReportsOpen, setOpenIncidentId. E02567. */ onSelectReport={id => {
           setMyReportsOpen(false);
           setOpenIncidentId(id);
         }}
-        onClose={() => setMyReportsOpen(false)}
+        /* cập nhật qua setMyReportsOpen. E02568. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setMyReportsOpen(false)}
       />
 
       {/* Single Incident Report Creation Modal (triggered from composer context bar) */}
@@ -569,7 +655,7 @@ export default function MessagesPage() {
         isOpen={reportModal.open}
         eligibleRooms={hub.eligibleIncidentRooms || []}
         defaultPropertyId={reportModal.propertyId}
-        onCreated={created => {
+        /* cập nhật qua setBanner, setOpenIncidentId, setHubTick. E02569 → H02046. */ onCreated={created => {
           setBanner({
             tone: 'success',
             text: 'Đã gửi báo cáo sự cố tới chủ trọ.',
@@ -577,14 +663,14 @@ export default function MessagesPage() {
           refreshAll();
           setOpenIncidentId(created.summary.id);
         }}
-        onClose={() => setReportModal({ open: false, propertyId: null })}
+        /* cập nhật qua setReportModal. E02570. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setReportModal({ open: false, propertyId: null })}
       />
 
       {/* Incident Detail & Tenant Workflow Modal */}
       <IncidentDetailDrawer
         reportId={openIncidentId}
-        onUpdated={refreshAll}
-        onClose={() => {
+        /* cập nhật qua setHubTick. E02571 → H02046. */ onUpdated={refreshAll}
+        /* cập nhật qua setOpenIncidentId, setParams. E02572. */ onClose={() => {
           setOpenIncidentId(null);
           if (paramIncidentId) {
             const next = new URLSearchParams(params);

@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho nhà trọ · đăng ký với nhóm bộ chọn như «.property-registration», «.prw-pending-card», «.prw-pending-icon», «.prw-pending-badge».
+ * Được tham chiếu từ «RegistrationWizard.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * property-registration-wizard.css · F00750 · docs/modules/M05.md.
+ */
 /* ============================================================================
    NestHub — 6-Step Property Registration Wizard Design System
    Scoped under .property-registration to stay 100% immune to global resets

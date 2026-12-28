@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-host-property.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «send», «button», «text», «section», «open».
+ * check-host-property.cjs · F00935 · docs/modules/M05.md.
+ */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const out=path.resolve(__dirname,'../.expo/host-property-review');fs.mkdirSync(out,{recursive:true});
@@ -12,7 +18,7 @@ const out=path.resolve(__dirname,'../.expo/host-property-review');fs.mkdirSync(o
  const viewings=[{bookingId:1,propertyId:7,propertyName:properties[0].name,roomTypeId:11,roomType:types[0].roomType,renterName:'Khách kiểm thử',renterPhone:'0900000000',scheduledDate:'2099-12-01T10:00:00',status:'PENDING',createdAt:'2026-11-12T10:00:00'}];
  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
  await page.route('https://accounts.google.com/gsi/client',r=>r.fulfill({contentType:'application/javascript',body:'window.google={accounts:{id:{initialize(){},renderButton(){}}}};'}));
- await page.route('**/api/**',async route=>{const r=route.request(),u=new URL(r.url()),method=r.method(),p=u.pathname;const send=(data,status=200)=>route.fulfill({status,json:{success:status<400,data,message:status>=400?'Không tải được dữ liệu kiểm thử.':undefined},headers:{'access-control-allow-origin':'*'}});
+ await page.route('**/api/**',async route=>{const r=route.request(),u=new URL(r.url()),method=r.method(),p=u.pathname;/* Các điều kiện ảnh hưởng đến kết quả gồm «status>=400». Nhận «data», «status=200» từ bên gọi. Điểm gọi chính gồm «route.fulfill». */ const send=(data,status=200)=>route.fulfill({status,json:{success:status<400,data,message:status>=400?'Không tải được dữ liệu kiểm thử.':undefined},headers:{'access-control-allow-origin':'*'}});
  if(method==='OPTIONS')return route.fulfill({status:200,headers:{'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,PUT,OPTIONS','access-control-allow-headers':'authorization,content-type'}});
  if(p.startsWith('/api/host'))hostReads.push(p);
  if(p==='/api/auth/login'||p==='/api/auth/me')return send({userId:31,role:'ROOM_HOST',status:'ACTIVE',fullName:'Chủ trọ kiểm thử',email:'host@example.test',accessToken:'fixture-only-token'});
@@ -24,9 +30,19 @@ const out=path.resolve(__dirname,'../.expo/host-property-review');fs.mkdirSync(o
  if(p==='/api/host/room-types')return send({properties:properties.map(p=>({...p,status:'ACTIVE'})),roomTypes:types});if(p==='/api/host/rooms')return send({rooms});if(p==='/api/host/viewings')return send({viewings});if(p==='/api/viewings/notifications')return send({items:[],hasNext:false,unreadCount:0});
  throw new Error('Unexpected API '+method+' '+p);
  });
+ /*
+  * button(name) tìm nút theo tên chính xác. section(name) chọn phần có vai trò radio.
+  * text(value) lọc theo văn bản đang hiển thị để kiểm tra màn quản lý nhà trọ.
+  * Điểm gọi trong mã gồm «open».
+  * H03822 được tham chiếu từ open.
+  */
  const button=name=>page.getByRole('button',{name,exact:true}),text=value=>page.getByText(value,{exact:true}).filter({visible:true}),section=name=>page.getByRole('radio',{name,exact:true});
  await page.goto('http://127.0.0.1:8092/host/property?id=7');await text('Bạn không có quyền truy cập').waitFor({timeout:120000});assert.equal(hostReads.length,0);assert.equal(photoReads.length,0);
  await page.goto('http://127.0.0.1:8092/account');await text('Chào mừng đến với HL_RCS').waitFor();await button('Đăng nhập').click();await page.getByLabel('Email',{exact:true}).fill('host@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('password1');await button('Đăng nhập').click();await page.waitForURL('**/home');
+ /*
+  * Điểm gọi chính gồm «click», «page.getByRole», «properties.find», «page.waitForURL», «waitFor», «text».
+  * Nhận «id» · định danh từ bên gọi.
+  */
  const open=async id=>{await page.getByRole('button',{name:new RegExp('Quản lý nhà trọ '+properties.find(p=>p.propertyId===id).name)}).click();await page.waitForURL('**/host/property?*');await text(properties.find(p=>p.propertyId===id).name).waitFor();assert.equal(await page.getByRole('tab').count(),0);};
  await open(7);await text('Số 12, Tân Xã, Hà Nội').waitFor();assert.equal(await text(properties[0].address).count(),0);
  for(const width of [320,390,430]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:path.join(out,`detail-${width}.png`)});}

@@ -1,9 +1,23 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Cung cấp thành phần giao diện xử lý gói sử dụng.
+ * Phụ thuộc nội bộ gồm «subscription-helpers.js».
+ * Được tham chiếu từ «AdminPlanCatalogCard.jsx», «SubscriptionPlanCard.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PlanFeatureList».
+ * PlanFeatureList.jsx · F00402 · docs/modules/M07.md.
+ */
 import { Check, Minus } from 'lucide-react';
 import {
   CORE_INCLUDED_FEATURE,
   SUBSCRIPTION_FEATURE_META,
 } from './subscription-helpers.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «included».
+ * Nhận «{ enabledFeatures = [] }» từ bên gọi.
+ * Điểm gọi chính gồm «map», «enabledFeatures.includes».
+ * Trả về cây giao diện cho React render.
+ */
 export default function PlanFeatureList({ enabledFeatures = [] }) {
   return (
     <ul className="hs-feature-list" aria-label="Danh sách tính năng của gói">

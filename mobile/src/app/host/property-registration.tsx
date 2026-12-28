@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Màn hình hoặc route cho nhà trọ · đăng ký.
+ * Phụ thuộc nội bộ gồm «auth-input.tsx», «inline-error.tsx», «primary-button.tsx», «tokens.ts», «animated-pressable.tsx», «host-ui.tsx», «registration-assist.tsx».
+ * Điểm đọc đầu tiên gồm «TextField», «RegistrationScreen», «RegistrationForm», «navigateBack», «at», «input», «toggleItem».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * property-registration.tsx · F00978 · docs/modules/M05.md. Mở qua /host/property-registration. Kiểm tra layout và phiên theo màn hình.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -63,10 +71,16 @@ const GUIDES = [
   'Kiểm tra lại toàn bộ 5 mục tóm tắt và tích xác nhận cam kết trước khi gửi xét duyệt.',
 ];
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 type TextField = {
   [K in keyof RegistrationValues]-?: NonNullable<RegistrationValues[K]> extends string ? K : never;
 }[keyof RegistrationValues];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!user || user.role !== 'ROOM_HOST'», «loading».
+ * Điểm gọi chính gồm «useAuth».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RegistrationScreen() {
   const { user, loading } = useAuth();
   if (!user || user.role !== 'ROOM_HOST') {
@@ -76,7 +90,7 @@ export default function RegistrationScreen() {
           <Text style={h.heading}>
             {loading ? 'Đang xác nhận phiên…' : 'Tính năng dành cho tài khoản chủ trọ'}
           </Text>
-          <Action label="Quay lại" icon="arrow-left" onPress={() => router.dismissTo('/home')} />
+          <Action label="Quay lại" icon="arrow-left" /* «Quay lại» · điểm xử lý router.dismissTo. E04101. */ onPress={() => router.dismissTo('/home')} />
         </View>
       </SafeAreaView>
     );
@@ -84,6 +98,14 @@ export default function RegistrationScreen() {
   return <RegistrationForm key={user.userId} user={user} />;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!blocked», «blocked», «!canBackStep».
+ * Nhận «{ user, }: { user: { userId: number fullName?: string phoneNumber?: string } }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useFocusEffect», «useCallback [backStep, blocked, canBackStep]», «useEffect [step, firstError]».
+ * Điểm gọi chính gồm «useHost», «usePropertyRegistration», «useDescriptionAssist», «useState», «useRef», «FIELD_STEPS.step.find».
+ * Các lời gọi cập nhật gồm «setLeave».
+ * Trả về cây giao diện cho React render.
+ */
 function RegistrationForm({
   user,
 }: {
@@ -94,16 +116,24 @@ function RegistrationForm({
   const { values, files, step, errors, fileErrors, missing } = form;
   const aiAssist = useDescriptionAssist(values);
 
+  /* Trạng thái «modal» được cập nhật qua «setModal». */
   const [modal, setModal] = useState<
     'guide' | 'location' | 'submit' | 'propertyType' | 'commune' | 'amenities' | 'rules' | null
   >(null);
+  /* Trạng thái «leave» được cập nhật qua «setLeave» trong «RegistrationForm». */
   const [leave, setLeave] = useState<(() => void) | null>(null);
+  /* Trạng thái «allowLeave» được cập nhật qua «setAllowLeave». */
   const [allowLeave, setAllowLeave] = useState(false);
+  /* Trạng thái «zaloOpen» được cập nhật qua «setZaloOpen». */
   const [zaloOpen, setZaloOpen] = useState(false);
+  /* Trạng thái «nearbyOpen» được cập nhật qua «setNearbyOpen». */
   const [nearbyOpen, setNearbyOpen] = useState(false);
+  /* Trạng thái «tipsOpen» được cập nhật qua «setTipsOpen». */
   const [tipsOpen, setTipsOpen] = useState(false);
 
+  /* Giữ «scroll» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  /* Giữ «offsets» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const offsets = useRef<Partial<Record<RegistrationField, number>>>({});
   const firstError = FIELD_STEPS[step].find(key => errors[key]);
   const blocked = form.restoring || form.busy || Boolean(form.picking) || form.saving;
@@ -135,6 +165,7 @@ function RegistrationForm({
     }, [backStep, blocked, canBackStep])
   );
 
+  /* Hiệu ứng liên quan đến «requestAnimationFrame», «Math.max», «cancelAnimationFrame» khi phụ thuộc thay đổi, gồm «step», «firstError». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     const frame = requestAnimationFrame(() =>
       scroll.current?.scrollTo({
@@ -145,16 +176,27 @@ function RegistrationForm({
     return () => cancelAnimationFrame(frame);
   }, [step, firstError]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «canBackStep».
+   * Điểm gọi chính gồm «Keyboard.dismiss», «form.back», «router.dismissTo».
+   * H04074 nhận thao tác từ E04104.
+   */
   const navigateBack = () => {
     Keyboard.dismiss();
     if (canBackStep) form.back();
     else router.dismissTo('/home');
   };
 
+  /*
+   * Trả về cây giao diện cho React render.
+   * Nhận «key: RegistrationField», «content: ReactNode» từ bên gọi.
+   * Điểm gọi trong mã gồm «RegistrationForm», «input».
+   * H04075 được tham chiếu từ RegistrationForm, input.
+   */
   function at(key: RegistrationField, content: ReactNode) {
     return (
       <View
-        onLayout={event => {
+        /* onLayout của View chuyển tới xử lý nội tuyến. E04102. */ onLayout={event => {
           offsets.current[key] = event.nativeEvent.layout.y;
         }}
       >
@@ -163,6 +205,13 @@ function RegistrationForm({
     );
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «options.optional», «options.minHeight», «options.phone».
+   * Nhận «key: TextField», «label: string», «max: number», «giá trị theo khai báo» từ bên gọi.
+   * Điểm gọi chính gồm «at».
+   * Điểm gọi trong mã gồm «RegistrationForm».
+   * H04076 được tham chiếu từ RegistrationForm.
+   */
   const input = (
     key: TextField,
     label: string,
@@ -185,7 +234,7 @@ function RegistrationForm({
         placeholder={options.placeholder}
         value={value}
         maxLength={max}
-        onChangeText={text => form.update(key, text)}
+        /* «label» · điểm xử lý form.update. E04103. */ onChangeText={text => form.update(key, text)}
         error={errors[key]}
         hint={`${value.length}/${max} ký tự`}
         hintRight={options.hintRight}
@@ -196,6 +245,12 @@ function RegistrationForm({
     );
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «items.includes(value)».
+   * Nhận «key: 'amenities' | 'selectedRules'», «value: string» từ bên gọi.
+   * Điểm gọi chính gồm «form.update», «items.includes», «items.filter».
+   * H04077 nhận thao tác từ E04148, E04150.
+   */
   const toggleItem = (key: 'amenities' | 'selectedRules', value: string) => {
     const items = values[key];
     form.update(
@@ -212,6 +267,11 @@ function RegistrationForm({
     nearbyOpen || values.nearby.trim().length > 0 || Boolean(errors.nearby);
 
   // Step 3 summaries
+  /* Tính lại «amenitiesSummary» khi phụ thuộc thay đổi, gồm «values.amenities». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!values.amenities.length».
+   * Điểm gọi chính gồm «join», «map», «AMENITIES.filter», «values.amenities.includes».
+   */
   const amenitiesSummary = useMemo(() => {
     if (!values.amenities.length) return 'Chưa chọn tiện ích nào';
     return AMENITIES.filter(([id]) => values.amenities.includes(id))
@@ -219,12 +279,22 @@ function RegistrationForm({
       .join(', ');
   }, [values.amenities]);
 
+  /* Tính lại «rulesSummary» khi phụ thuộc thay đổi, gồm «values.selectedRules». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!values.selectedRules.length».
+   * Điểm gọi chính gồm «join», «values.selectedRules.map».
+   */
   const rulesSummary = useMemo(() => {
     if (!values.selectedRules.length) return 'Chưa chọn quy định nào';
     return values.selectedRules.map(ruleLabel).join(', ');
   }, [values.selectedRules]);
 
   // Step 6 completeness audit (steps 0..4)
+  /* Tính lại «incompleteSteps» khi phụ thuộc thay đổi, gồm «values», «files», «form.canReuse». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «messages.length > 0».
+   * Điểm gọi chính gồm «validateRegistration», «filter», «issues.push».
+   */
   const incompleteSteps = useMemo(() => {
     const issues: { stepIndex: number; title: string; detail: string }[] = [];
     for (let i = 0; i < 5; i++) {
@@ -260,7 +330,7 @@ function RegistrationForm({
           <AnimatedPressable
             accessibilityLabel="Quay lại"
             style={s.iconBtn}
-            onPress={navigateBack}
+            /* khóa khi blocked · xét canBackStep. E04104 → H04074. */ onPress={navigateBack}
             disabled={blocked}
           >
             <Feather name="arrow-left" color={c.forestInk} size={20} />
@@ -274,7 +344,7 @@ function RegistrationForm({
             <AnimatedPressable
               accessibilityLabel={`Hướng dẫn bước ${step + 1}: ${STEPS[step]}`}
               style={s.iconBtn}
-              onPress={() => setModal('guide')}
+              /* khóa khi blocked · hiển thị phụ thuộc nhánh của !form.receipt · cập nhật qua setModal. E04105. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setModal('guide')}
               disabled={blocked}
             >
               <Feather name="help-circle" color={c.primary} size={20} />
@@ -334,7 +404,7 @@ function RegistrationForm({
               </Text>
               <PrimaryButton
                 title="Về Nhà trọ của tôi"
-                onPress={() => router.dismissTo('/home')}
+                /* «Về Nhà trọ của tôi» · hiển thị phụ thuộc nhánh của form.receipt. E04106. */ onPress={() => router.dismissTo('/home')}
               />
             </View>
           ) : (
@@ -349,7 +419,7 @@ function RegistrationForm({
                   <AnimatedPressable
                     accessibilityLabel="Đóng thông báo bản nháp"
                     style={s.dismissIcon}
-                    onPress={form.dismissDraftMessage}
+                    /* hiển thị phụ thuộc !!form.draftMessage. E04107. */ onPress={form.dismissDraftMessage}
                   >
                     <Feather name="x" size={14} color={c.primaryDark} />
                   </AnimatedPressable>
@@ -367,7 +437,7 @@ function RegistrationForm({
                 <Action
                   label="Thử lại kiểm tra quyền"
                   icon="refresh-cw"
-                  onPress={form.retryEligibility}
+                  /* «Thử lại kiểm tra quyền» · hiển thị phụ thuộc !!form.eligibilityError. E04108. */ onPress={form.retryEligibility}
                 />
               )}
 
@@ -392,7 +462,7 @@ function RegistrationForm({
                           value={hasCustomType ? 'Khác' : values.propertyType}
                           placeholder="Chọn loại hình nhà trọ"
                           error={!hasCustomType ? errors.propertyType : undefined}
-                          onPress={() => {
+                          /* «Loại hình nhà trọ» · hiển thị phụ thuộc step === 0 · cập nhật qua setModal. E04109. */ onPress={() => {
                             Keyboard.dismiss();
                             setModal('propertyType');
                           }}
@@ -403,7 +473,7 @@ function RegistrationForm({
                             placeholder="Nhập loại hình nhà trọ"
                             maxLength={100}
                             value={values.propertyType}
-                            onChangeText={value => form.update('propertyType', value)}
+                            /* «Tên loại hình khác» · hiển thị phụ thuộc hasCustomType. E04110. */ onChangeText={value => form.update('propertyType', value)}
                             error={errors.propertyType}
                           />
                         )}
@@ -417,7 +487,7 @@ function RegistrationForm({
                       hintRight: (
                         <DescriptionAssistTrigger
                           busy={aiAssist.busy}
-                          onPress={() => {
+                          /* hiển thị phụ thuộc step === 0. E04111. */ onPress={() => {
                             Keyboard.dismiss();
                             void aiAssist.generate();
                           }}
@@ -428,8 +498,8 @@ function RegistrationForm({
                     <DescriptionAssistResult
                       error={aiAssist.error}
                       suggestion={aiAssist.suggestion}
-                      onApply={text => form.update('description', text)}
-                      onDismiss={aiAssist.dismiss}
+                      /* hiển thị phụ thuộc step === 0. E04112. */ onApply={text => form.update('description', text)}
+                      /* hiển thị phụ thuộc step === 0. E04113. */ onDismiss={aiAssist.dismiss}
                     />
                   </View>
 
@@ -457,7 +527,7 @@ function RegistrationForm({
                         scaleTo={0.99}
                         style={s.optionalTrigger}
                         accessibilityLabel="Thêm số Zalo liên hệ"
-                        onPress={() => setZaloOpen(true)}
+                        /* hiển thị phụ thuộc nhánh của showZaloField · cập nhật qua setZaloOpen. E04114. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setZaloOpen(true)}
                       >
                         <Feather name="plus-circle" size={16} color={c.primary} />
                         <Text style={s.optionalTriggerText}>
@@ -490,7 +560,7 @@ function RegistrationForm({
                         value={values.commune}
                         placeholder="Chọn xã / khu vực"
                         error={errors.commune}
-                        onPress={() => {
+                        /* «Khu vực Hòa Lạc» · hiển thị phụ thuộc step === 1 · cập nhật qua setModal. E04115. */ onPress={() => {
                           Keyboard.dismiss();
                           setModal('commune');
                         }}
@@ -507,7 +577,7 @@ function RegistrationForm({
                         scaleTo={0.99}
                         style={s.optionalTrigger}
                         accessibilityLabel="Thêm địa điểm gần nhà trọ"
-                        onPress={() => setNearbyOpen(true)}
+                        /* hiển thị phụ thuộc nhánh của showNearbyField · cập nhật qua setNearbyOpen. E04116. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setNearbyOpen(true)}
                       >
                         <Feather name="plus-circle" size={16} color={c.primary} />
                         <Text style={s.optionalTriggerText}>
@@ -529,7 +599,7 @@ function RegistrationForm({
                             ? `Đã ghim trên bản đồ: ${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`
                             : 'Ghim trên bản đồ, chưa ghim'
                         }
-                        onPress={() => {
+                        /* hiển thị phụ thuộc step === 1 · cập nhật qua setModal. E04117. */ onPress={() => {
                           Keyboard.dismiss();
                           setModal('location');
                         }}
@@ -578,7 +648,7 @@ function RegistrationForm({
                         <AnimatedPressable
                           style={s.unpinBtn}
                           accessibilityLabel="Bỏ ghim vị trí"
-                          onPress={() => {
+                          /* hiển thị phụ thuộc !!(values.latitude || values.longitude). E04118. */ onPress={() => {
                             form.update('latitude', '');
                             form.update('longitude', '');
                           }}
@@ -607,7 +677,7 @@ function RegistrationForm({
                           scaleTo={0.99}
                           style={s.summaryPickerRow}
                           accessibilityLabel={`Tiện ích chung, đã chọn ${values.amenities.length} mục`}
-                          onPress={() => {
+                          /* hiển thị phụ thuộc step === 2 · cập nhật qua setModal. E04119. */ onPress={() => {
                             Keyboard.dismiss();
                             setModal('amenities');
                           }}
@@ -648,7 +718,7 @@ function RegistrationForm({
                           scaleTo={0.99}
                           style={s.summaryPickerRow}
                           accessibilityLabel={`Quy định nhà trọ, đã chọn ${values.selectedRules.length} mục`}
-                          onPress={() => {
+                          /* hiển thị phụ thuộc step === 2 · cập nhật qua setModal. E04120. */ onPress={() => {
                             Keyboard.dismiss();
                             setModal('rules');
                           }}
@@ -689,7 +759,7 @@ function RegistrationForm({
                           quiet.match(quietHours)?.[1] ??
                           (quiet === 'quietHours' ? '23:00' : quiet.slice(11))
                         }
-                        onChangeText={value =>
+                        /* «Giờ bắt đầu giữ trật tự (HH:mm)» · hiển thị phụ thuộc !!quiet. E04121. */ onChangeText={value =>
                           form.update(
                             'selectedRules',
                             values.selectedRules.map(item =>
@@ -729,7 +799,7 @@ function RegistrationForm({
                       </Text>
                       <AnimatedPressable
                         style={s.tipLinkBtn}
-                        onPress={() => setTipsOpen(v => !v)}
+                        /* hiển thị phụ thuộc step === 3 · cập nhật qua setTipsOpen. E04122. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setTipsOpen(v => !v)}
                       >
                         <Feather name="info" size={13} color={c.primary} />
                         <Text style={s.tipLinkText}>
@@ -776,7 +846,7 @@ function RegistrationForm({
                         label="Thử lại chọn ảnh"
                         icon="refresh-cw"
                         disabled={blocked || files.photos.length >= 10}
-                        onPress={() => void form.pickPhotos(false)}
+                        /* «Thử lại chọn ảnh» · khóa khi blocked || files.photos.length >= 10 · hiển thị phụ thuộc !!fileErrors.photos. E04123. */ onPress={() => void form.pickPhotos(false)}
                       />
                     )}
 
@@ -796,7 +866,7 @@ function RegistrationForm({
                             accessibilityLabel="Chụp ảnh"
                             disabled={blocked}
                             style={s.photoActionSecondary}
-                            onPress={() => void form.pickPhotos(true)}
+                            /* khóa khi blocked · hiển thị phụ thuộc nhánh của files.photos.length === 0. E04124. */ onPress={() => void form.pickPhotos(true)}
                           >
                             <Feather name="camera" size={16} color={c.primary} />
                             <Text style={s.photoActionSecondaryText}>Chụp ảnh</Text>
@@ -806,7 +876,7 @@ function RegistrationForm({
                             accessibilityLabel="Chọn ảnh từ thư viện"
                             disabled={blocked}
                             style={s.photoActionPrimary}
-                            onPress={() => void form.pickPhotos(false)}
+                            /* khóa khi blocked · hiển thị phụ thuộc nhánh của files.photos.length === 0. E04125. */ onPress={() => void form.pickPhotos(false)}
                           >
                             <Feather name="image" size={16} color="#FFFFFF" />
                             <Text style={s.photoActionPrimaryText}>Chọn ảnh</Text>
@@ -823,8 +893,8 @@ function RegistrationForm({
                               asset={asset}
                               index={index}
                               disabled={blocked}
-                              onMakeCover={() => form.makeCover(asset)}
-                              onRemove={() => form.removePhoto(asset)}
+                              /* khóa khi blocked · hiển thị phụ thuộc nhánh của files.photos.length === 0. E04126. */ onMakeCover={() => form.makeCover(asset)}
+                              /* khóa khi blocked · hiển thị phụ thuộc nhánh của files.photos.length === 0. E04127. */ onRemove={() => form.removePhoto(asset)}
                             />
                           ))}
                         </View>
@@ -836,7 +906,7 @@ function RegistrationForm({
                               accessibilityLabel="Chụp thêm ảnh"
                               disabled={blocked}
                               style={s.photoActionSecondary}
-                              onPress={() => void form.pickPhotos(true)}
+                              /* khóa khi blocked · hiển thị phụ thuộc files.photos.length < 10. E04128. */ onPress={() => void form.pickPhotos(true)}
                             >
                               <Feather name="camera" size={15} color={c.primary} />
                               <Text style={s.photoActionSecondaryText}>Chụp thêm</Text>
@@ -846,7 +916,7 @@ function RegistrationForm({
                               accessibilityLabel="Chọn thêm ảnh"
                               disabled={blocked}
                               style={s.photoActionSecondary}
-                              onPress={() => void form.pickPhotos(false)}
+                              /* khóa khi blocked · hiển thị phụ thuộc files.photos.length < 10. E04129. */ onPress={() => void form.pickPhotos(false)}
                             >
                               <Feather name="plus" size={15} color={c.primary} />
                               <Text style={s.photoActionSecondaryText}>Chọn thêm ảnh</Text>
@@ -895,7 +965,7 @@ function RegistrationForm({
                       return (
                         <View
                           key={key}
-                          onLayout={event => {
+                          /* hiển thị phụ thuộc step === 4. E04130. */ onLayout={event => {
                             offsets.current[key] = event.nativeEvent.layout.y;
                           }}
                           style={[
@@ -929,7 +999,7 @@ function RegistrationForm({
                                   s.docActionBtn,
                                   !file && !isReused && s.docActionBtnPrimary,
                                 ]}
-                                onPress={() => void form.pickDocument(key)}
+                                /* khóa khi blocked · hiển thị phụ thuộc step === 4. E04131. */ onPress={() => void form.pickDocument(key)}
                               >
                                 <Text
                                   style={[
@@ -946,7 +1016,7 @@ function RegistrationForm({
                                   accessibilityLabel={`Bỏ tệp ${label}`}
                                   disabled={blocked}
                                   style={s.docRemoveBtn}
-                                  onPress={() => form.removeDocument(key)}
+                                  /* khóa khi blocked · hiển thị phụ thuộc file. E04132. */ onPress={() => form.removeDocument(key)}
                                 >
                                   <Feather name="x" size={16} color={c.textSecondary} />
                                 </AnimatedPressable>
@@ -962,7 +1032,7 @@ function RegistrationForm({
                                 accessibilityRole="checkbox"
                                 accessibilityState={{ checked: form.reuse }}
                                 style={s.reuseRow}
-                                onPress={form.toggleReuse}
+                                /* hiển thị phụ thuộc key === 'idCard' && !!form.eligibility?.identityApplicationId && !file. E04133. */ onPress={form.toggleReuse}
                               >
                                 <Feather
                                   name={form.reuse ? 'check-square' : 'square'}
@@ -1011,7 +1081,7 @@ function RegistrationForm({
                         <AnimatedPressable
                           key={item.stepIndex}
                           style={s.missingItemRow}
-                          onPress={() => form.edit(item.stepIndex)}
+                          /* hiển thị phụ thuộc incompleteSteps.length > 0. E04134. */ onPress={() => form.edit(item.stepIndex)}
                         >
                           <Text style={s.missingItemText} numberOfLines={2}>
                             • <Text style={{ fontWeight: '700' }}>{item.title}:</Text> {item.detail}
@@ -1031,7 +1101,7 @@ function RegistrationForm({
                       secondary={[values.propertyType, values.managerName, values.contactPhone]
                         .filter(Boolean)
                         .join(' · ')}
-                      onEdit={() => form.edit(0)}
+                      /* «Thông tin cơ bản» · hiển thị phụ thuộc step === 5. E04135. */ onEdit={() => form.edit(0)}
                     />
                     <View style={s.rowHairline} />
 
@@ -1047,7 +1117,7 @@ function RegistrationForm({
                           ? `Đã ghim bản đồ (${point.latitude.toFixed(4)}, ${point.longitude.toFixed(4)})`
                           : 'Địa chỉ nhập tay (chưa ghim bản đồ)'
                       }
-                      onEdit={() => form.edit(1)}
+                      /* «Vị trí» · hiển thị phụ thuộc step === 5. E04136. */ onEdit={() => form.edit(1)}
                     />
                     <View style={s.rowHairline} />
 
@@ -1065,7 +1135,7 @@ function RegistrationForm({
                               .join(' · ')
                           : 'Chưa chọn tiện ích hoặc quy định'
                       }
-                      onEdit={() => form.edit(2)}
+                      /* «Tiện ích & Quy định» · hiển thị phụ thuộc step === 5. E04137. */ onEdit={() => form.edit(2)}
                     />
                     <View style={s.rowHairline} />
 
@@ -1099,7 +1169,7 @@ function RegistrationForm({
                           </View>
                         )
                       }
-                      onEdit={() => form.edit(3)}
+                      /* «Hình ảnh» · hiển thị phụ thuộc step === 5. E04138. */ onEdit={() => form.edit(3)}
                     />
                     <View style={s.rowHairline} />
 
@@ -1114,7 +1184,7 @@ function RegistrationForm({
                           ? 'Đủ giấy phép, PCCC và dùng lại căn cước chủ trọ'
                           : 'Đủ giấy phép kinh doanh, căn cước và PCCC'
                       }
-                      onEdit={() => form.edit(4)}
+                      /* «Hồ sơ xác minh» · hiển thị phụ thuộc step === 5. E04139. */ onEdit={() => form.edit(4)}
                     />
                   </View>
 
@@ -1130,7 +1200,7 @@ function RegistrationForm({
                           s.consentCard,
                           values.termsAccepted && s.consentCardChecked,
                         ]}
-                        onPress={() => form.update('termsAccepted', !values.termsAccepted)}
+                        /* hiển thị phụ thuộc step === 5. E04140. */ onPress={() => form.update('termsAccepted', !values.termsAccepted)}
                       >
                         <Feather
                           name={values.termsAccepted ? 'check-square' : 'square'}
@@ -1159,7 +1229,7 @@ function RegistrationForm({
               accessibilityLabel="Lưu nháp hồ sơ"
               disabled={blocked}
               style={[s.saveDraftBtn, form.draftSaved && s.saveDraftBtnSaved]}
-              onPress={() => {
+              /* khóa khi blocked · hiển thị phụ thuộc !form.restoring && !form.receipt. E04141. */ onPress={() => {
                 Keyboard.dismiss();
                 void form.saveDraft(step, false);
               }}
@@ -1181,7 +1251,7 @@ function RegistrationForm({
               style={s.nextBtn}
               loading={form.busy}
               disabled={step === 5 ? !canSubmitFinal : blocked}
-              onPress={async () => {
+              /* khóa khi step === 5 ? !canSubmitFinal : blocked · hiển thị phụ thuộc !form.restoring && !form.receipt · cập nhật qua setModal. E04142. */ onPress={async () => {
                 Keyboard.dismiss();
                 if (await form.advance()) setModal('submit');
               }}
@@ -1192,7 +1262,7 @@ function RegistrationForm({
 
       {/* Guide Modal */}
       {modal === 'guide' && (
-        <RegistrationSheet title={`Hướng dẫn · Bước ${step + 1}/6`} onClose={() => setModal(null)}>
+        <RegistrationSheet title={`Hướng dẫn · Bước ${step + 1}/6`} /* hiển thị phụ thuộc modal === 'guide' · cập nhật qua setModal. E04143. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setModal(null)}>
           <View style={s.cardGroup}>
             <Text style={s.groupHeading}>{STEPS[step]}</Text>
             <Text style={s.guideText}>{GUIDES[step]}</Text>
@@ -1209,8 +1279,8 @@ function RegistrationForm({
           { key: '__CUSTOM__', label: 'Khác (tự nhập)' },
         ]}
         selectedValue={hasCustomType ? '__CUSTOM__' : values.propertyType}
-        onClose={() => setModal(null)}
-        onSelect={selectedKey => {
+        /* «Chọn loại hình nhà trọ» · cập nhật qua setModal. E04144. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setModal(null)}
+        /* «Chọn loại hình nhà trọ» · điểm xử lý form.update. E04145. */ onSelect={selectedKey => {
           form.update('propertyType', selectedKey === '__CUSTOM__' ? '' : selectedKey);
         }}
       />
@@ -1221,8 +1291,8 @@ function RegistrationForm({
         title="Chọn khu vực Hòa Lạc"
         options={PROPERTY_AREAS.map(area => ({ key: area, label: area }))}
         selectedValue={values.commune}
-        onClose={() => setModal(null)}
-        onSelect={area => form.update('commune', area)}
+        /* «Chọn khu vực Hòa Lạc» · cập nhật qua setModal. E04146. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setModal(null)}
+        /* «Chọn khu vực Hòa Lạc» · điểm xử lý form.update. E04147. */ onSelect={area => form.update('commune', area)}
       />
 
       {/* Amenities Checklist Bottom Sheet */}
@@ -1232,8 +1302,8 @@ function RegistrationForm({
         items={AMENITIES}
         selectedCount={values.amenities.length}
         isSelected={key => values.amenities.includes(key)}
-        onToggle={key => toggleItem('amenities', key)}
-        onClose={() => setModal(null)}
+        /* «Chọn tiện ích chung» · xét items.includes(value). E04148 → H04077. */ onToggle={key => toggleItem('amenities', key)}
+        /* «Chọn tiện ích chung» · cập nhật qua setModal. E04149. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setModal(null)}
       />
 
       {/* Rules Checklist Bottom Sheet */}
@@ -1245,7 +1315,7 @@ function RegistrationForm({
         isSelected={key =>
           key === 'quietHours' ? Boolean(quiet) : values.selectedRules.includes(key)
         }
-        onToggle={key => {
+        /* «Chọn quy định nhà trọ» · xét items.includes(value). E04150 → H04077. */ onToggle={key => {
           if (key === 'quietHours') {
             form.update(
               'selectedRules',
@@ -1257,15 +1327,15 @@ function RegistrationForm({
             toggleItem('selectedRules', key);
           }
         }}
-        onClose={() => setModal(null)}
+        /* «Chọn quy định nhà trọ» · cập nhật qua setModal. E04151. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setModal(null)}
       />
 
       {/* Location Map Picker Sheet */}
       {modal === 'location' && (
         <LocationSheet
           values={values}
-          onClose={() => setModal(null)}
-          onApply={location => {
+          /* hiển thị phụ thuộc modal === 'location' · cập nhật qua setModal. E04152. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setModal(null)}
+          /* hiển thị phụ thuộc modal === 'location' · cập nhật qua setModal. E04153. */ onApply={location => {
             for (const field of ['latitude', 'longitude', 'addressDetail', 'commune', 'nearby'] as const) {
               const value = location[field];
               if (value !== undefined) form.update(field, value);
@@ -1282,8 +1352,8 @@ function RegistrationForm({
           description={`${values.name} · ${values.addressDetail}, ${values.commune}`}
           confirmLabel="Xác nhận gửi"
           busy={form.busy}
-          onCancel={() => setModal(null)}
-          onConfirm={async () => {
+          /* «Gửi hồ sơ xét duyệt?» · hiển thị phụ thuộc modal === 'submit' · cập nhật qua setModal. E04154. Setter cục bộ, xem effect khi giá trị đổi. */ onCancel={() => setModal(null)}
+          /* «Gửi hồ sơ xét duyệt?» · hiển thị phụ thuộc modal === 'submit' · cập nhật qua setModal. E04155. */ onConfirm={async () => {
             const id = await form.submit();
             setModal(null);
             if (id) void host.store.refresh();
@@ -1298,8 +1368,8 @@ function RegistrationForm({
           description="Các thay đổi chưa lưu nháp sẽ không được giữ."
           confirmLabel="Rời hồ sơ"
           cancelLabel="Tiếp tục nhập"
-          onCancel={() => setLeave(null)}
-          onConfirm={() => {
+          /* «Rời hồ sơ đăng ký?» · hiển thị phụ thuộc leave · cập nhật qua setLeave. E04156. Setter cục bộ, xem effect khi giá trị đổi. */ onCancel={() => setLeave(null)}
+          /* «Rời hồ sơ đăng ký?» · hiển thị phụ thuộc leave · cập nhật qua setLeave. E04157. */ onConfirm={() => {
             setLeave(null);
             leave();
           }}
@@ -1313,6 +1383,11 @@ function RegistrationForm({
 /* Step 6 Compact Review Row                                                   */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «secondary».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function ReviewSummaryRow({
   title,
   primary,
@@ -1343,7 +1418,7 @@ function ReviewSummaryRow({
       <AnimatedPressable
         accessibilityLabel={`Sửa ${title}`}
         style={s.reviewEditBtn}
-        onPress={onEdit}
+        /* onPress của AnimatedPressable chuyển tới onEdit. E04158. */ onPress={onEdit}
       >
         <Text style={s.editLink}>Sửa</Text>
       </AnimatedPressable>

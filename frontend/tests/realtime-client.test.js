@@ -1,20 +1,47 @@
+/*
+ * Module Thông báo và realtime · Kiểm thử.
+ * Bao phủ các hành vi của cập nhật thời gian thực qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «realtime-client.js».
+ * Điểm đọc đầu tiên gồm «Source», «constructor», «addEventListener», «emit», «close», «settle», «fixture».
+ * realtime-client.test.js · F00882 · docs/modules/M10.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {RealtimeClient} from '../src/services/realtime-client.js';
 
+/* Tổ chức phương thức và trạng thái cho thông báo và realtime. */
 class Source{
  static instances=[];
+ /*
+  * Điểm gọi chính gồm «Source.instances.push».
+  * Nhận «url» · địa chỉ từ bên gọi.
+  */
  constructor(url){this.url=url;this.readyState=1;this.handlers=new Map();Source.instances.push(this);}
+ /*
+  * Điểm gọi chính gồm «this.handlers.set».
+  * Nhận «name» · tên, «listener» từ bên gọi.
+  */
  addEventListener(name,listener){this.handlers.set(name,listener);}
+ /*
+  * Điểm gọi chính gồm «this.handlers.get».
+  * Nhận «name» · tên, «data», «id=''» từ bên gọi.
+  */
  emit(name,data,id=''){this.handlers.get(name)?.({data:JSON.stringify(data),lastEventId:id});}
+ /* Gỡ hoặc kết thúc «close» trong phạm vi cập nhật thời gian thực. */
  close(){this.readyState=2;}
 }
+/* Đồng bộ hoặc cập nhật «settle» trong phạm vi cập nhật thời gian thực. */
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
+/* Xử lý «fixture» trong phạm vi cập nhật thời gian thực. */
 function fixture(){
  Source.instances=[];const calls=[],controls=[];
- const client=new RealtimeClient({fetch:async(url,options)=>{calls.push({url,options});return {ok:true,status:200,json:async()=>({success:true,data:{enabled:true}})};},EventSource:Source,getToken:()=> 'long-jwt-must-not-be-in-url',onControl:event=>controls.push(event)});
+ const client=new RealtimeClient({/* Điểm gọi chính gồm «calls.push». Nhận «url» · địa chỉ, «options» từ bên gọi. Trả về Promise khi thao tác bất đồng bộ kết thúc. */ fetch:async(url,options)=>{calls.push({url,options});return {ok:true,status:200,/* Xử lý «json» trong phạm vi cập nhật thời gian thực. Trả về Promise khi thao tác bất đồng bộ kết thúc. */ json:async()=>({success:true,data:{enabled:true}})};},EventSource:Source,/* Đọc hoặc tra cứu «getToken» trong phạm vi token. */ getToken:()=> 'long-jwt-must-not-be-in-url',/* Điểm gọi chính gồm «controls.push». Nhận «event» · sự kiện từ bên gọi. */ onControl:event=>controls.push(event)});
  return {client,calls,controls};
 }
+/*
+ * Điểm gọi chính gồm «String».
+ * Nhận «id» · định danh, «version=1», «scope='user:1'» từ bên gọi.
+ */
 const event=(id,version=1,scope='user:1')=>({event_id:`uuid-${id}-${version}`,type:'booking.updated',resource_id:String(id),version,scope,occurred_at:'2026-12-10T00:00:00Z'});
 
 test('one connection for multiple subscribers; five idle minutes schedule no API reads',async t=>{

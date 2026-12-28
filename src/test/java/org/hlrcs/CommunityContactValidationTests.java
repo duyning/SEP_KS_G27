@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng · kiểm tra dữ liệu qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «CommunityPostRequest.java».
+ * Điểm đọc đầu tiên gồm «CommunityContactValidationTests», «request», «socialLinksAreOptionalAndRestrictedToTrustedHttpsHosts».
+ * CommunityContactValidationTests.java · F01896 · docs/modules/M08.md.
+ */
 package org.hlrcs;
 
 import jakarta.validation.Validation;
@@ -5,12 +12,20 @@ import org.hlrcs.dto.request.CommunityPostRequest;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+/* Kiểm thử các trường hợp của cộng đồng · kiểm tra dữ liệu. */
 class CommunityContactValidationTests {
+    /*
+     * Xử lý «request» trong phạm vi yêu cầu.
+     * Đầu vào gồm «facebook» (String), «zalo» (String).
+     * Trả về «CommunityPostRequest».
+     * Điểm gọi trong mã gồm «CommunityContactValidationTests.socialLinksAreOptionalAndRestrictedToTrustedHttpsHosts».
+     */
     private CommunityPostRequest request(String facebook, String zalo) {
         return new CommunityPostRequest("ROOMMATE", "Tìm bạn ở ghép", "Phòng sạch sẽ thoáng mát", null,
                 "Tân Xã", "Nguyễn Văn An", "0912345678", facebook, zalo, null, null, null);
     }
 
+    /* Thao tác chính đi qua «Validation.buildDefaultValidatorFactory», «factory.getValidator», «assertTrue», «validator.validate», «request». T00798 đối chiếu qua assertTrue, assertFalse. */
     @Test
     void socialLinksAreOptionalAndRestrictedToTrustedHttpsHosts() {
         try (var factory = Validation.buildDefaultValidatorFactory()) {

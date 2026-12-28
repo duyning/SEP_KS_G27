@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý nhà trọ · đăng ký.
+ * Phụ thuộc nội bộ gồm «auth.ts», «host.ts», «property-registration.ts», «registration-draft.ts», «registration-upload.ts».
+ * Được tham chiếu từ «property-registration.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HostAccount», «Eligibility», «usePropertyRegistration», «changed», «update», «clearIssue», «go».
+ * use-property-registration.ts · F01086 · docs/modules/M05.md.
+ */
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -11,28 +19,55 @@ import {
   type DocumentKey, type RegistrationAsset, type RegistrationErrors, type RegistrationFiles, type RegistrationValues,
 } from '@/services/property-registration';
 
+/* Khai báo cấu trúc dữ liệu dùng cho chủ trọ · tài khoản. */
 type HostAccount = { userId: number; fullName?: string; phoneNumber?: string };
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 type Eligibility = { canRegister: boolean; reason: string; identityApplicationId?: number | null };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!active || !raw», «draft.missing.length», «active».
+ * Nhận «user: HostAccount» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [userId, fullName, phoneNumber]», «useEffect [attempt]».
+ * Điểm gọi chính gồm «useState», «registrationValues», «useRef», «Boolean», «finally», «catch».
+ * Các lời gọi cập nhật gồm «setValues», «setStep», «setMissing», «setReuse», «setDraftMessage», «setRestoring».
+ * Xử lý lỗi qua «Error», «error».
+ * H04789 được tham chiếu từ RegistrationForm.
+ */
 export function usePropertyRegistration(user: HostAccount) {
   const { userId, fullName, phoneNumber } = user;
+  /* Trạng thái «values» được cập nhật qua «setValues» trong «usePropertyRegistration». K04772 · Nơi đặt lại gồm usePropertyRegistration, update. */
   const [values, setValues] = useState(() => registrationValues(user));
+  /* Trạng thái «files» · các tệp được cập nhật qua «setFiles». K04773 · Nơi đặt lại gồm addPhotos, pickDocument, removePhoto. */
   const [files, setFiles] = useState(emptyFiles);
+  /* Trạng thái «missing» được cập nhật qua «setMissing» trong «usePropertyRegistration». K04774 · Nơi đặt lại gồm usePropertyRegistration, clearIssue. */
   const [missing, setMissing] = useState<string[]>([]);
+  /* Trạng thái «step» được cập nhật qua «setStep» trong «usePropertyRegistration». K04775 · Nơi đặt lại gồm usePropertyRegistration, go. */
   const [step, setStep] = useState(0), [editing, setEditing] = useState(false);
+  /* Trạng thái «errors» được cập nhật qua «setErrors». K04777 · Nơi đặt lại gồm update, clearIssue, go. */
   const [errors, setErrors] = useState<RegistrationErrors>({}), [fileErrors, setFileErrors] = useState<RegistrationErrors>({});
+  /* Trạng thái «message» được cập nhật qua «setMessage». K04779 · Nơi đặt lại gồm submit. */
   const [message, setMessage] = useState(''), [draftMessage, setDraftMessage] = useState('');
+  /* Trạng thái «draftSaved» được cập nhật qua «setDraftSaved». K04781 · Nơi đặt lại gồm changed, saveDraft. */
   const [draftSaved, setDraftSaved] = useState(false);
+  /* Trạng thái «restoring» được cập nhật qua «setRestoring» trong «usePropertyRegistration». K04782 · Nơi đặt lại gồm usePropertyRegistration. */
   const [restoring, setRestoring] = useState(true), [saving, setSaving] = useState(false), [dirty, setDirty] = useState(false);
+  /* Trạng thái «busy» được cập nhật qua «setBusy». K04785 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm submit. */
   const [busy, setBusy] = useState(false), [picking, setPicking] = useState<keyof RegistrationFiles | null>(null);
+  /* Trạng thái «eligibility» được cập nhật qua «setEligibility» trong «usePropertyRegistration». K04787 · Nơi đặt lại gồm usePropertyRegistration, retryEligibility. */
   const [eligibility, setEligibility] = useState<Eligibility | null>(null);
+  /* Trạng thái «eligibilityError» được cập nhật qua «setEligibilityError» trong «usePropertyRegistration». K04788 · Nơi đặt lại gồm usePropertyRegistration, retryEligibility. */
   const [eligibilityError, setEligibilityError] = useState(''), [attempt, setAttempt] = useState(0);
+  /* Trạng thái «reuse» được cập nhật qua «setReuse» trong «usePropertyRegistration». K04790 · Nơi đặt lại gồm usePropertyRegistration, toggleReuse. */
   const [reuse, setReuse] = useState(true), [receipt, setReceipt] = useState<number | null>(null);
+  /* Giữ «pending» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const pending = useRef<AbortController | null>(null);
+  /* Giữ «lock» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const lock = useRef(false);
+  /* Giữ «revision» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const revision = useRef(0);
   const canReuse = Boolean(eligibility?.identityApplicationId) && reuse && !files.idCard;
 
+  /* Hiệu ứng liên quan đến «finally», «catch», «then» khi phụ thuộc thay đổi, gồm «userId», «fullName», «phoneNumber». Hàm trả về phụ trách dọn dẹp. K04795 · Có nhánh dọn tài nguyên qua pending.current?.abort. */
   useEffect(() => {
     let active = true;
     void readRegistrationDraft(userId).then(raw => {
@@ -45,6 +80,7 @@ export function usePropertyRegistration(user: HostAccount) {
     return () => { active = false; pending.current?.abort(); };
   }, [userId, fullName, phoneNumber]);
 
+  /* Hiệu ứng liên quan đến «tokenStore.get», «hostRequest», «setEligibility» khi phụ thuộc thay đổi, gồm «attempt». Hàm trả về phụ trách dọn dẹp. K04796 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
@@ -60,25 +96,64 @@ export function usePropertyRegistration(user: HostAccount) {
     return () => controller.abort();
   }, [attempt]);
 
+  /*
+   * Xử lý «changed» trong phạm vi nhà trọ · đăng ký.
+   * Các lời gọi cập nhật gồm «setDirty», «setDraftSaved».
+   * Điểm gọi trong mã gồm «update», «clearIssue», «makeCover».
+   * H04790 được tham chiếu từ update, clearIssue.
+   */
   const changed = () => { revision.current++; setDirty(true); setDraftSaved(false); };
+  /*
+   * Điểm gọi chính gồm «changed».
+   * Nhận «key: K», «value: RegistrationValues[K]» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setValues», «setErrors».
+   */
   function update<K extends keyof RegistrationValues>(key: K, value: RegistrationValues[K]) {
     setValues(current => ({ ...current, [key]: value }));
     setErrors(current => ({ ...current, [key]: undefined }));
     changed();
   }
+  /*
+   * Điểm gọi chính gồm «current.filter», «changed».
+   * Nhận «key: keyof RegistrationFiles» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setMissing», «setFileErrors», «setErrors».
+   * Điểm gọi trong mã gồm «addPhotos», «pickDocument», «removePhoto».
+   * H04792 được tham chiếu từ addPhotos, pickDocument.
+   */
   function clearIssue(key: keyof RegistrationFiles) {
     setMissing(current => current.filter(item => item !== key));
     setFileErrors(current => ({ ...current, [key]: undefined }));
     setErrors(current => ({ ...current, [key]: undefined }));
     changed();
   }
+  /*
+   * Xử lý «go» trong phạm vi nhà trọ · đăng ký.
+   * Nhận «next: number», «nextErrors: RegistrationErrors = {}» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setStep», «setErrors».
+   * Điểm gọi trong mã gồm «invalid», «advance», «edit».
+   * H04793 được tham chiếu từ invalid, advance.
+   */
   function go(next: number, nextErrors: RegistrationErrors = {}) {
     setStep(next); setErrors(nextErrors);
   }
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «step === 5 && index < 5».
+   * Nhận «index: number», «nextErrors: RegistrationErrors» từ bên gọi.
+   * Điểm gọi chính gồm «go».
+   * Các lời gọi cập nhật gồm «setEditing».
+   * Điểm gọi trong mã gồm «checkAll», «advance», «submit».
+   * H04794 được tham chiếu từ checkAll, advance.
+   */
   function invalid(index: number, nextErrors: RegistrationErrors) {
     if (step === 5 && index < 5) setEditing(true);
     go(index, nextErrors);
   }
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «Object.keys(nextErrors).length».
+   * Điểm gọi chính gồm «validateRegistration», «invalid».
+   * Điểm gọi trong mã gồm «advance», «submit».
+   * H04795 được tham chiếu từ advance, submit.
+   */
   function checkAll() {
     for (let index = 0; index < STEPS.length; index++) {
       const nextErrors = validateRegistration(values, files, index, canReuse);
@@ -87,6 +162,15 @@ export function usePropertyRegistration(user: HostAccount) {
     return true;
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «lock.current», «!silent», «revision.current === savedRevision».
+   * Nhận «resume = step», «silent = false» từ bên gọi.
+   * Điểm gọi chính gồm «draftSnapshot», «writeRegistrationDraft».
+   * Các lời gọi cập nhật gồm «setSaving», «setDraftSaved», «setDraftMessage», «setDirty».
+   * Xử lý lỗi qua «catch».
+   * Điểm gọi trong mã gồm «advance».
+   * H04796 được tham chiếu từ advance.
+   */
   async function saveDraft(resume = step, silent = false) {
     if (lock.current) return;
     lock.current = true; setSaving(true);
@@ -107,6 +191,13 @@ export function usePropertyRegistration(user: HostAccount) {
     } finally { lock.current = false; setSaving(false); }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «lock.current || files.photos.length >= 10», «camera && Platform.OS !== 'web' && !(await ImagePicker.requestCameraPermissionsAsync()).granted», «camera».
+   * Nhận «camera: boolean» từ bên gọi.
+   * Điểm gọi chính gồm «ImagePicker.requestCameraPermissionsAsync», «ImagePicker.launchCameraAsync», «ImagePicker.launchImageLibraryAsync», «addPhotos».
+   * Các lời gọi cập nhật gồm «setPicking», «setFileErrors».
+   * Xử lý lỗi qua «Error», «error».
+   */
   async function pickPhotos(camera: boolean) {
     if (lock.current || files.photos.length >= 10) return;
     lock.current = true; setPicking('photos');
@@ -123,6 +214,14 @@ export function usePropertyRegistration(user: HostAccount) {
     } finally { lock.current = false; setPicking(null); }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «item.status === 'fulfilled'», «valid.length», «failed?.status === 'rejected'».
+   * Nhận «assets: RegistrationAsset[]» từ bên gọi.
+   * Điểm gọi chính gồm «Promise.allSettled», «assets.map», «checkRegistrationAsset», «checked.flatMap», «checked.find», «slice».
+   * Các lời gọi cập nhật gồm «setFiles», «setFileErrors».
+   * Điểm gọi trong mã gồm «pickPhotos».
+   * H04798 được tham chiếu từ pickPhotos.
+   */
   async function addPhotos(assets: RegistrationAsset[]) {
     const checked = await Promise.allSettled(assets.map(asset => checkRegistrationAsset(asset, false)));
     const valid = checked.flatMap(item => item.status === 'fulfilled' ? [item.value] : []);
@@ -134,6 +233,13 @@ export function usePropertyRegistration(user: HostAccount) {
     if (failed?.status === 'rejected') setFileErrors(current => ({ ...current, photos: failed.reason?.message || 'Có ảnh không đọc được. Hãy chọn lại.' }));
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «lock.current», «result.canceled», «error instanceof Error».
+   * Nhận «key: DocumentKey» từ bên gọi.
+   * Điểm gọi chính gồm «DocumentPicker.getDocumentAsync», «checkRegistrationAsset», «clearIssue».
+   * Các lời gọi cập nhật gồm «setPicking», «setFiles», «setFileErrors».
+   * Xử lý lỗi qua «error».
+   */
   async function pickDocument(key: DocumentKey) {
     if (lock.current) return;
     lock.current = true; setPicking(key);
@@ -149,19 +255,40 @@ export function usePropertyRegistration(user: HostAccount) {
     } finally { lock.current = false; setPicking(null); }
   }
 
+  /*
+   * Điểm gọi chính gồm «current.photos.filter», «clearIssue».
+   * Nhận «asset: RegistrationAsset» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setFiles».
+   */
   function removePhoto(asset: RegistrationAsset) {
     setFiles(current => ({ ...current, photos: current.photos.filter(item => item.uri !== asset.uri) }));
     clearIssue('photos');
   }
+  /*
+   * Điểm gọi chính gồm «current.photos.filter», «changed».
+   * Nhận «asset: RegistrationAsset» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setFiles».
+   */
   function makeCover(asset: RegistrationAsset) {
     setFiles(current => ({ ...current, photos: [asset, ...current.photos.filter(item => item.uri !== asset.uri)] }));
     changed();
   }
+  /*
+   * Điểm gọi chính gồm «clearIssue».
+   * Nhận «key: DocumentKey» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setFiles».
+   */
   function removeDocument(key: DocumentKey) {
     setFiles(current => ({ ...current, [key]: null }));
     clearIssue(key);
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «lock.current», «step === 5», «Object.keys(nextErrors).length».
+   * Điểm gọi chính gồm «checkAll», «validateRegistration», «invalid», «go», «saveDraft».
+   * Các lời gọi cập nhật gồm «setEditing».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   */
   async function advance() {
     if (lock.current) return false;
     if (step === 5) return checkAll();
@@ -173,6 +300,13 @@ export function usePropertyRegistration(user: HostAccount) {
     return false;
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «lock.current || eligibility?.canRegister !== true || !checkAll()», «files[key]», «key === 'photos'».
+   * Điểm gọi chính gồm «checkAll», «controller.abort», «DOCUMENTS.map», «checkRegistrationAsset», «invalid», «tokenStore.get».
+   * Các lời gọi cập nhật gồm «setBusy», «setMessage», «setTimeout», «setReceipt», «setDirty», «setFiles».
+   * Xử lý lỗi qua «error», «Error», «catch».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   */
   async function submit(): Promise<number | null> {
     if (lock.current || eligibility?.canRegister !== true || !checkAll()) return null;
     lock.current = true; setBusy(true); setMessage('');
@@ -211,10 +345,32 @@ export function usePropertyRegistration(user: HostAccount) {
     values, files, missing, step, editing, errors, fileErrors, message, draftMessage, draftSaved, restoring, saving, dirty, busy,
     picking, eligibility, eligibilityError, canReuse, reuse, receipt, update, saveDraft, pickPhotos, pickDocument,
     makeCover, removePhoto, removeDocument, advance, submit,
+    /*
+     * Xử lý «dismissDraftMessage» trong phạm vi tin nhắn.
+     * Các lời gọi cập nhật gồm «setDraftMessage».
+     */
     dismissDraftMessage() { setDraftMessage(''); },
+    /*
+     * Xử lý «retryEligibility» trong phạm vi nhà trọ · đăng ký.
+     * Các lời gọi cập nhật gồm «setEligibility», «setEligibilityError», «setAttempt».
+     */
     retryEligibility() { setEligibility(null); setEligibilityError(''); setAttempt(current => current + 1); },
+    /*
+     * Điểm gọi chính gồm «clearIssue».
+     * Các lời gọi cập nhật gồm «setReuse».
+     */
     toggleReuse() { setReuse(!reuse); clearIssue('idCard'); },
+    /*
+     * Điểm gọi chính gồm «go».
+     * Nhận «index: number» từ bên gọi.
+     * Các lời gọi cập nhật gồm «setEditing».
+     */
     edit(index: number) { setEditing(true); go(index); },
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «editing».
+     * Điểm gọi chính gồm «go».
+     * Các lời gọi cập nhật gồm «setEditing».
+     */
     back() { setEditing(false); go(editing ? 5 : Math.max(0, step - 1)); },
   };
 }

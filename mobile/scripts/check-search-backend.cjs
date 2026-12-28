@@ -1,5 +1,16 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-search-backend.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «search».
+ * check-search-backend.cjs · F00943 · docs/modules/M04.md.
+ */
 const assert = require('node:assert/strict');
 const base = process.env.HLRCS_TEST_API_URL || 'http://127.0.0.1:8081';
+/*
+ * Điểm gọi chính gồm «fetch», «AbortSignal.timeout», «assert.equal», «response.json», «assert.ok».
+ * Nhận «filters» từ bên gọi.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function search(filters) { const response = await fetch(`${base}/api/properties/search?${new URLSearchParams({size:'15',...filters})}`,{signal:AbortSignal.timeout(15000)}); assert.equal(response.status,200); const body=await response.json(); assert.equal(body.success,true); assert.ok(Array.isArray(body.data.items)); return body.data; }
 (async()=>{
  const all=await search({page:'0'}); const names=all.items[0];

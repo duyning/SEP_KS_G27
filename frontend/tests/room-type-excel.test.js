@@ -1,9 +1,25 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của phòng · loại qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «room-type-excel.js».
+ * Điểm đọc đầu tiên gồm «workbook», «fill».
+ * room-type-excel.test.js · F00891 · docs/modules/M05.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
 import {buildRoomTypeTemplate,parseRoomTypeWorkbook,readRoomTypeExcel,EXCEL_FIELDS,TYPE_SHEET,ROOM_SHEET} from '../src/services/room-type-excel.js';
+/*
+ * Điểm gọi chính gồm «book.xlsx.load», «buildRoomTypeTemplate».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function workbook(){const book=new ExcelJS.Workbook();await book.xlsx.load(await buildRoomTypeTemplate());return book;}
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «data[key]!=null».
+ * Nhận «book», «values={}» từ bên gọi.
+ * Điểm gọi chính gồm «EXCEL_FIELDS.forEach», «getCell», «book.getWorksheet».
+ */
 function fill(book,values={}){
  const data={roomType:'Studio riêng',areaSqm:25.5,capacity:2,price:2400000,wifi:'Có',...values};
  EXCEL_FIELDS.forEach(([key],index)=>{if(data[key]!=null)book.getWorksheet(TYPE_SHEET).getCell(index+2,2).value=data[key];});

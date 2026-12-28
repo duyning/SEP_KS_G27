@@ -1,3 +1,10 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho tài liệu · AI · nhà trọ.
+ * Được tham chiếu từ «DocumentAiServiceClient.java», «ContractPdfExportService.java», «DocumentProcessingOrchestrator.java», «DocumentImageQualityChecker.java», «LocalPrivateObjectStorage.java», «PropertyVerificationPrecheck.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «DocumentAiProperties», «Ai», «Hybrid», «ServiceConfig», «Quality», «Limits», «AsyncConfig».
+ * DocumentAiProperties.java · F01410 · docs/modules/M03.md.
+ */
 package org.hlrcs.document.config;
 
 import lombok.Getter;
@@ -10,6 +17,10 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import java.util.concurrent.Executor;
 
+/*
+ * Cung cấp «DocumentAiProperties» trong phạm vi tài liệu · AI · nhà trọ.
+ * Spring đọc cấu hình này khi dựng application context.
+ */
 @Configuration
 @EnableAsync
 @ConfigurationProperties(prefix = "document")
@@ -21,6 +32,7 @@ public class DocumentAiProperties {
     private Storage storage = new Storage();
     private Pdf pdf = new Pdf();
 
+    /* Cung cấp «Ai» trong phạm vi AI. */
     @Getter
     @Setter
     public static class Ai {
@@ -31,12 +43,14 @@ public class DocumentAiProperties {
         private AsyncConfig async = new AsyncConfig();
     }
 
+    /* Cung cấp «Hybrid» trong phạm vi «Hybrid». */
     @Getter
     @Setter
     public static class Hybrid {
         private boolean enabled = false;
     }
 
+    /* Cung cấp «ServiceConfig» trong phạm vi dịch vụ. */
     @Getter
     @Setter
     public static class ServiceConfig {
@@ -47,6 +61,7 @@ public class DocumentAiProperties {
         private int maxRetries = 2;
     }
 
+    /* Cung cấp «Quality» trong phạm vi «Quality». */
     @Getter
     @Setter
     public static class Quality {
@@ -56,6 +71,7 @@ public class DocumentAiProperties {
         private double maxGlareRatio = 0.12;
     }
 
+    /* Cung cấp «Limits» trong phạm vi «Limits». */
     @Getter
     @Setter
     public static class Limits {
@@ -63,6 +79,7 @@ public class DocumentAiProperties {
         private int maxPages = 20;
     }
 
+    /* Cung cấp «AsyncConfig» trong phạm vi «AsyncConfig». */
     @Getter
     @Setter
     public static class AsyncConfig {
@@ -70,6 +87,7 @@ public class DocumentAiProperties {
         private int maxPoolSize = 4;
     }
 
+    /* Cung cấp «Storage» trong phạm vi «Storage». */
     @Getter
     @Setter
     public static class Storage {
@@ -78,6 +96,7 @@ public class DocumentAiProperties {
         private S3 s3 = new S3();
     }
 
+    /* Cung cấp «S3» trong phạm vi «S3». */
     @Getter
     @Setter
     public static class S3 {
@@ -88,6 +107,7 @@ public class DocumentAiProperties {
         private String region = "ap-southeast-1";
     }
 
+    /* Cung cấp «Pdf» trong phạm vi «Pdf». */
     @Getter
     @Setter
     public static class Pdf {
@@ -95,6 +115,10 @@ public class DocumentAiProperties {
         private int conversionTimeoutSeconds = 30;
     }
 
+    /*
+     * Thao tác chính đi qua «executor.setCorePoolSize», «ai.getAsync», «executor.setMaxPoolSize», «executor.setQueueCapacity», «executor.setThreadNamePrefix».
+     * Trả về «Executor» với các giá trị trực tiếp như «executor».
+     */
     @Bean(name = "documentAiExecutor")
     public Executor documentAiExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();

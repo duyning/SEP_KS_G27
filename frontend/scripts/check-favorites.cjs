@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-favorites.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «summary», «entry», «mocked», «ok», «real».
+ * check-favorites.cjs · F00048 · docs/modules/M05.md.
+ */
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const fs=require('node:fs');
@@ -5,9 +11,29 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.env.FRONTEND_URL||'http://127.0.0.1:5173';
 const output=path.resolve(__dirname,'../../.local/favorites-ui');
 fs.mkdirSync(output,{recursive:true});
+/*
+ * Xử lý «summary» trong phạm vi yêu thích.
+ * Nhận «id» · định danh từ bên gọi.
+ * Điểm gọi trong mã gồm «entry», «mocked».
+ * H00088 được tham chiếu từ entry, mocked.
+ */
 const summary=id=>({propertyId:12,roomTypeId:id,propertyName:'Nhà trọ công khai',roomTypeName:`Studio ${id}`,address:'Tân Xã',imageUrl:null,price:2200000,areaSqm:25,verificationStatus:'APPROVED',availableRooms:2,amenities:['airConditioner']});
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «available».
+ * Nhận «id» · định danh, «available=true» từ bên gọi.
+ * Điểm gọi chính gồm «summary».
+ * Điểm gọi trong mã gồm «mocked».
+ * H00089 được tham chiếu từ mocked.
+ */
 const entry=(id,available=true)=>({favoriteId:100+id,roomTypeId:id,createdAt:'2026-11-05T10:00:00',available,accommodation:available?summary(id):null});
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «p==='/api/auth/me'», «p==='/api/properties/search'», «p==='/api/properties/12/room-types/34/details'».
+ * Nhận «browser» từ bên gọi.
+ * Dùng đường dẫn API làm dữ liệu của kịch bản kiểm tra.
+ * Điểm gọi chính gồm «browser.newContext», «context.addInitScript», «sessionStorage.setItem», «context.newPage», «page.on», «errors.push».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function mocked(browser){
  const context=await browser.newContext({viewport:{width:1440,height:1000}});
  await context.addInitScript(()=>sessionStorage.setItem('hlrcs_access_token','favorites-ui-member'));
@@ -16,6 +42,12 @@ async function mocked(browser){
  const apiUrl=new URL('/api/',base).href;
  await page.route(`${apiUrl}**`,async route=>{
   const request=route.request(),url=new URL(request.url()),p=url.pathname;
+  /*
+   * Điểm gọi chính gồm «route.fulfill».
+   * Nhận «data» từ bên gọi.
+   * Điểm gọi trong mã gồm «mocked».
+   * H00091 được tham chiếu từ mocked.
+   */
   const ok=data=>route.fulfill({json:{success:true,data}});
   if(p==='/api/auth/me')return ok({userId:41,fullName:'Thành viên kiểm thử',email:'member@example.test',role:'USER',status:'ACTIVE',capabilities:[]});
   if(p==='/api/properties/search')return ok({items:[summary(34),summary(35)],page:0,size:6,totalElements:2,totalPages:1});
@@ -75,6 +107,11 @@ async function mocked(browser){
  return {mocked:true,successAfterResponse:true,independentRoomTypes:true,reload:true,failedDeletePreservesEntry:true,emptyErrorRetry:true,loading:true,unavailableRedaction:true,pagination:true,lastPageRemoval:true,guestLogin:true,widths:5};
 }
 
+/*
+ * Điểm gọi chính gồm «browser.newContext», «api.post», «assert.equal», «response.status», «response.json», «json».
+ * Nhận «browser» từ bên gọi.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function real(browser){
  const context=await browser.newContext({viewport:{width:1440,height:1000}}),api=context.request;
  const response=await api.post(`${base}/api/auth/login`,{data:{email:process.env.FAVORITES_TEST_EMAIL||'user@hlrcs.com',password:process.env.FAVORITES_TEST_PASSWORD||'123456'}});

@@ -1,3 +1,8 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho vận hành · dịch vụ với nhóm bộ chọn như «.sa-page», «.sa-detail-page».
+ * staff-service-detail.css · F00799 · docs/modules/M04.md.
+ */
 /* Compact review workspace: all information remains visible and wraps naturally. */
 .sa-page.sa-detail-page {max-width:1600px;font-size:14px;line-height:1.5;container-type:inline-size}
 .sa-detail-page .sa-page-heading {margin-bottom:12px;gap:12px}

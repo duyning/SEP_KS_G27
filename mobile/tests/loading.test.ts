@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của «loading» qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «compile», «sleep».
+ * loading.test.ts · F01221 · docs/modules/M04.md.
+ */
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,6 +13,10 @@ import { runInNewContext } from 'node:vm';
 
 const ts = createRequire(import.meta.url)('typescript');
 
+/*
+ * Điểm gọi chính gồm «runInNewContext», «ts.transpileModule», «readFileSync».
+ * Nhận «file: string», «bindings: Record<string, unknown> = {}» từ bên gọi.
+ */
 function compile(file: string, bindings: Record<string, unknown> = {}) {
   const module = { exports: {} };
   runInNewContext(
@@ -24,6 +34,10 @@ function compile(file: string, bindings: Record<string, unknown> = {}) {
 
 const loading = compile('../src/services/loading-manager.ts') as typeof import('../src/services/loading-manager');
 
+/*
+ * Xử lý «sleep» trong phạm vi «loading.test.ts».
+ * Nhận «ms: number» từ bên gọi.
+ */
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 test('overlay skips flicker for fast tasks completing within showDelayMs', async () => {

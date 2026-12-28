@@ -1,3 +1,12 @@
+/*
+ * Module Tài khoản và phân quyền · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý «register-view».
+ * Phụ thuộc nội bộ gồm «auth-input.tsx», «inline-error.tsx», «password-input.tsx», «primary-button.tsx», «tokens.ts», «brand-logo.tsx», «auth-context.tsx».
+ * Được tham chiếu từ «register.tsx», «auth-screen.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RegisterFields», «RegisterErrors», «RegisterView», «handleUpdate», «handleSubmit», «handleBack».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * register-view.tsx · F01017 · docs/modules/M06.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { Redirect, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -25,33 +34,54 @@ import { PasswordInput } from './password-input';
 import { PrimaryButton } from './primary-button';
 import { authColors, authSpacing } from './tokens';
 
+/* Khai báo cấu trúc dữ liệu dùng cho tài khoản và phân quyền. */
 type RegisterFields = 'fullName' | 'email' | 'password' | 'confirmPassword' | 'otp';
+/* Khai báo cấu trúc dữ liệu dùng cho tài khoản và phân quyền. */
 type RegisterErrors = Partial<Record<RegisterFields, string>>;
 const fieldOrder: RegisterFields[] = ['fullName', 'email', 'password', 'confirmPassword', 'otp'];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «user», «Platform.OS === 'ios'», «otpSent».
+ * Điểm gọi chính gồm «useSafeAreaInsets», «useAuth», «useState», «useRef», «delay», «FadeInDown.duration».
+ * Trả về cây giao diện cho React render.
+ */
 export function RegisterView() {
   const insets = useSafeAreaInsets();
   const { user, loading, signUp } = useAuth();
 
+  /* Trạng thái «values» được cập nhật qua «setValues». K04239 · Nơi đặt lại gồm handleUpdate. */
   const [values, setValues] = useState({
     fullName: '',
     email: '',
     password: '',
     confirmPassword: '',
   });
+  /* Trạng thái «errors» được cập nhật qua «setErrors». K04240 · Nơi đặt lại gồm handleUpdate, handleSubmit. */
   const [errors, setErrors] = useState<RegisterErrors>({});
+  /* Trạng thái «alertMessage» được cập nhật qua «setAlertMessage». K04241 · Nơi đặt lại gồm handleUpdate, handleSubmit. */
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
+  /* Trạng thái «busy» được cập nhật qua «setBusy». K04242 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm handleSubmit. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «otpSent» được cập nhật qua «setOtpSent». K04243 · Nơi đặt lại gồm handleUpdate, handleSubmit. */
   const [otpSent, setOtpSent] = useState(false);
+  /* Trạng thái «otp» được cập nhật qua «setOtp». K04244 · Nơi đặt lại gồm handleUpdate, handleSubmit. */
   const [otp, setOtp] = useState('');
 
+  /* Giữ «pendingRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const pendingRef = useRef(false);
+  /* Giữ «fields» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const fields = useRef<Partial<Record<RegisterFields, TextInputInstance | null>>>({});
 
   if (user) {
-    return <Redirect href="/home" />;
+    return <Redirect /* Đích «/home». E04620. */ href="/home" />;
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «field === 'email'», «field === 'password'».
+   * Nhận «field: Exclude<RegisterFields, 'otp'>», «text: string» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setOtpSent», «setOtp», «setValues», «setErrors», «setAlertMessage».
+   * H04342 nhận thao tác từ E04622, E04624, E04626.
+   */
   const handleUpdate = (field: Exclude<RegisterFields, 'otp'>, text: string) => {
     if (field === 'email') {
       setOtpSent(false);
@@ -67,6 +97,14 @@ export function RegisterView() {
     setAlertMessage(null);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «pendingRef.current || busy || loading», «otpSent && !resend && !/^[0-9]{6}$/.test(otp)», «firstInvalid».
+   * Nhận «resend = false» từ bên gọi.
+   * Điểm gọi chính gồm «validateRegister», «test», «fieldOrder.find», «fields.current.firstInvalid.focus», «AccessibilityInfo.announceForAccessibility», «Keyboard.dismiss».
+   * Các lời gọi cập nhật gồm «setErrors», «setAlertMessage», «setBusy», «setOtpSent», «setOtp».
+   * Xử lý lỗi qua «error».
+   * H04343 nhận thao tác từ E04629, E04631, E04632.
+   */
   const handleSubmit = async (resend = false) => {
     if (pendingRef.current || busy || loading) return;
 
@@ -114,6 +152,11 @@ export function RegisterView() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «router.canGoBack()».
+   * Điểm gọi chính gồm «router.canGoBack», «router.back», «router.replace».
+   * H04344 nhận thao tác từ E04621, E04634.
+   */
   const handleBack = () => {
     if (router.canGoBack()) {
       router.back();
@@ -153,7 +196,7 @@ export function RegisterView() {
                 accessibilityLabel="Quay lại"
                 hitSlop={8}
                 disabled={isActionDisabled}
-                onPress={handleBack}
+                /* khóa khi isActionDisabled · xét router.canGoBack(). E04621 → H04344. */ onPress={handleBack}
                 style={styles.backButton}
               >
                 <Feather name="arrow-left" size={22} color={authColors.forestInk} />
@@ -189,7 +232,7 @@ export function RegisterView() {
                 label="Họ và tên"
                 placeholder="Nhập họ và tên của bạn"
                 value={values.fullName}
-                onChangeText={text => handleUpdate('fullName', text)}
+                /* «Họ và tên» · xét field === 'email' · cập nhật qua setOtpSent, setOtp, setValues. E04622 → H04342. */ onChangeText={text => handleUpdate('fullName', text)}
                 error={errors.fullName}
                 editable={!isActionDisabled}
                 autoCapitalize="words"
@@ -197,7 +240,7 @@ export function RegisterView() {
                 textContentType="name"
                 maxLength={100}
                 returnKeyType="next"
-                onSubmitEditing={() => fields.current.email?.focus()}
+                /* «Họ và tên» · điểm xử lý fields.current.email.focus. E04623. */ onSubmitEditing={() => fields.current.email?.focus()}
               />
 
               <AuthInput
@@ -206,7 +249,7 @@ export function RegisterView() {
                 label="Email"
                 placeholder="ban@example.com"
                 value={values.email}
-                onChangeText={text => handleUpdate('email', text)}
+                /* «Email» · xét field === 'email' · cập nhật qua setOtpSent, setOtp, setValues. E04624 → H04342. */ onChangeText={text => handleUpdate('email', text)}
                 error={errors.email}
                 editable={!isActionDisabled}
                 autoCapitalize="none"
@@ -216,7 +259,7 @@ export function RegisterView() {
                 textContentType="emailAddress"
                 maxLength={255}
                 returnKeyType="next"
-                onSubmitEditing={() => fields.current.password?.focus()}
+                /* «Email» · điểm xử lý fields.current.password.focus. E04625. */ onSubmitEditing={() => fields.current.password?.focus()}
               />
 
               <PasswordInput
@@ -226,7 +269,7 @@ export function RegisterView() {
                 placeholder="Tạo mật khẩu"
                 hint="Tối thiểu 6 ký tự"
                 value={values.password}
-                onChangeText={text => handleUpdate('password', text)}
+                /* «Mật khẩu» · xét field === 'email' · cập nhật qua setOtpSent, setOtp, setValues. E04626 → H04342. */ onChangeText={text => handleUpdate('password', text)}
                 error={errors.password}
                 editable={!isActionDisabled}
                 autoCapitalize="none"
@@ -234,7 +277,7 @@ export function RegisterView() {
                 autoComplete="new-password"
                 textContentType="newPassword"
                 returnKeyType="next"
-                onSubmitEditing={() => fields.current.confirmPassword?.focus()}
+                /* «Mật khẩu» · điểm xử lý fields.current.confirmPassword.focus. E04627. */ onSubmitEditing={() => fields.current.confirmPassword?.focus()}
               />
 
               <PasswordInput
@@ -243,7 +286,7 @@ export function RegisterView() {
                 label="Nhập lại mật khẩu"
                 placeholder="Nhập lại mật khẩu vừa tạo"
                 value={values.confirmPassword}
-                onChangeText={text => handleUpdate('confirmPassword', text)}
+                /* «Nhập lại mật khẩu» · xét field === 'email' · cập nhật qua setOtpSent, setOtp, setValues. E04628 → H04342. */ onChangeText={text => handleUpdate('confirmPassword', text)}
                 error={errors.confirmPassword}
                 editable={!isActionDisabled}
                 autoCapitalize="none"
@@ -251,7 +294,7 @@ export function RegisterView() {
                 autoComplete="new-password"
                 textContentType="newPassword"
                 returnKeyType="go"
-                onSubmitEditing={() => otpSent ? fields.current.otp?.focus() : void handleSubmit()}
+                /* «Nhập lại mật khẩu» · xét pendingRef.current || busy || loading · cập nhật qua setErrors, setAlertMessage, setBusy. E04629 → H04343. */ onSubmitEditing={() => otpSent ? fields.current.otp?.focus() : void handleSubmit()}
               />
 
               {otpSent && (
@@ -262,7 +305,7 @@ export function RegisterView() {
                     label="Mã xác minh"
                     hint="Kiểm tra hộp thư đến để lấy mã 6 chữ số."
                     value={otp}
-                    onChangeText={text => {
+                    /* «Mã xác minh» · hiển thị phụ thuộc otpSent · cập nhật qua setOtp, setErrors. E04630. */ onChangeText={text => {
                       setOtp(text.replace(/[^0-9]/g, ''));
                       setErrors(previous => ({ ...previous, otp: undefined }));
                     }}
@@ -272,9 +315,9 @@ export function RegisterView() {
                     autoComplete="one-time-code"
                     textContentType="oneTimeCode"
                     maxLength={6}
-                    onSubmitEditing={() => void handleSubmit()}
+                    /* «Mã xác minh» · hiển thị phụ thuộc otpSent · xét pendingRef.current || busy || loading · cập nhật qua setErrors, setAlertMessage, setBusy. E04631 → H04343. */ onSubmitEditing={() => void handleSubmit()}
                   />
-                  <Pressable accessibilityRole="button" onPress={() => void handleSubmit(true)} disabled={isActionDisabled}>
+                  <Pressable accessibilityRole="button" /* khóa khi isActionDisabled · hiển thị phụ thuộc otpSent · xét pendingRef.current || busy || loading · cập nhật qua setErrors, setAlertMessage, setBusy. E04632 → H04343. */ onPress={() => void handleSubmit(true)} disabled={isActionDisabled}>
                     <Text style={styles.resendCode}>Gửi lại mã</Text>
                   </Pressable>
                 </>
@@ -283,7 +326,7 @@ export function RegisterView() {
               <PrimaryButton
                 testID="auth-submit"
                 title={otpSent ? 'Xác minh và tạo tài khoản' : 'Gửi mã xác minh'}
-                onPress={() => void handleSubmit()}
+                /* khóa khi isActionDisabled · xét pendingRef.current || busy || loading · cập nhật qua setErrors, setAlertMessage, setBusy. E04633 → H04343. */ onPress={() => void handleSubmit()}
                 loading={busy || loading}
                 disabled={isActionDisabled}
                 style={styles.submitBtn}
@@ -297,7 +340,7 @@ export function RegisterView() {
                 accessibilityRole="link"
                 accessibilityLabel="Đăng nhập"
                 disabled={isActionDisabled}
-                onPress={handleBack}
+                /* khóa khi isActionDisabled · xét router.canGoBack(). E04634 → H04344. */ onPress={handleBack}
                 hitSlop={8}
                 style={styles.switchLink}
               >

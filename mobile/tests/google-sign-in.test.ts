@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của Google qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «AuthError», «constructor», «load», «configure», «hasPlayServices», «signIn», «signOut».
+ * google-sign-in.test.ts · F01217 · docs/modules/M04.md.
+ */
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +13,12 @@ import { runInNewContext } from 'node:vm';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const source = readFileSync(new URL('../src/services/google-sign-in.ts', import.meta.url), 'utf8');
-class AuthError extends Error { code: string; constructor(message: string, code: string) { super(message); this.code = code; } }
+/* Tổ chức phương thức và trạng thái cho tài khoản và xác thực. */
+class AuthError extends Error { code: string; /* Xử lý «constructor» trong phạm vi Google. Nhận «message: string», «code: string» từ bên gọi. */ constructor(message: string, code: string) { super(message); this.code = code; } }
+/*
+ * Điểm gọi chính gồm «runInNewContext», «ts.transpileModule».
+ * Nhận «environment = 'bare'», «platform = 'android'», «response: unknown = { type: 'success', data: { idToken: … } }», «giá trị theo khai báo» từ bên gọi.
+ */
 function load(
   environment = 'bare',
   platform = 'android',
@@ -18,24 +29,33 @@ function load(
   const env: Record<string, string> = { EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 'web-client.apps.googleusercontent.com' };
   const urls: string[] = [];
   const sdk = {
-    GoogleSignin: { configure: (options: Record<string, unknown>) => { configuration = options; }, hasPlayServices: async () => true, signIn: async () => response, signOut: async () => { signouts++; } },
-    isSuccessResponse: (data: { type: string }) => data.type === 'success', isErrorWithCode: () => false, statusCodes: {},
+    GoogleSignin: { /* Xử lý «configure» trong phạm vi Google. Nhận «options: Record<string, unknown>» từ bên gọi. */ configure: (options: Record<string, unknown>) => { configuration = options; }, /* Kiểm tra điều kiện «hasPlayServices» trong phạm vi dịch vụ. Trả về Promise khi thao tác bất đồng bộ kết thúc. */ hasPlayServices: async () => true, /* Xử lý «signIn» trong phạm vi Google. Trả về Promise khi thao tác bất đồng bộ kết thúc. */ signIn: async () => response, /* Xử lý «signOut» trong phạm vi Google. */ signOut: async () => { signouts++; } },
+    /*
+     * Kiểm tra điều kiện «isSuccessResponse» trong phạm vi Google.
+     * Nhận «data: { type: string }» từ bên gọi.
+     */
+    isSuccessResponse: (data: { type: string }) => data.type === 'success', /* Kiểm tra điều kiện «isErrorWithCode» trong phạm vi Google. */ isErrorWithCode: () => false, statusCodes: {},
   };
   runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
     module, exports: module.exports, process: { env },
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «name === 'expo-constants'», «name === 'react-native'», «name === 'expo-linking'».
+     * Nhận «name: string» từ bên gọi.
+     */
     require: (name: string) => {
       if (name === 'expo-constants') return { __esModule: true, default: { executionEnvironment: environment, expoConfig }, ExecutionEnvironment: { StoreClient: 'storeClient' } };
       if (name === 'react-native') return { Platform: { OS: platform } };
-      if (name === 'expo-linking') return { openURL: async (url: string) => { urls.push(url); } };
+      if (name === 'expo-linking') return { /* Điểm gọi chính gồm «urls.push». Nhận «url: string» từ bên gọi. */ openURL: async (url: string) => { urls.push(url); } };
       if (name === './auth') return {
         AuthError,
+        /* Xử lý «googleBrowserOrigin» trong phạm vi Google. */
         googleBrowserOrigin: () => env.EXPO_PUBLIC_GOOGLE_BROWSER_ORIGIN || null,
-        authApi: { startGoogleBrowser: async () => ({ id: 'a'.repeat(43), proof: 'b'.repeat(43) }) },
+        authApi: { /* Điểm gọi chính gồm «a.repeat», «b.repeat». Trả về Promise khi thao tác bất đồng bộ kết thúc. */ startGoogleBrowser: async () => ({ id: 'a'.repeat(43), proof: 'b'.repeat(43) }) },
       };
       nativeLoads++; return sdk;
     },
   });
-  return { api: module.exports as typeof import('../src/services/google-sign-in'), env, urls, nativeLoads: () => nativeLoads, configuration: () => configuration, signouts: () => signouts };
+  return { api: module.exports as typeof import('../src/services/google-sign-in'), env, urls, /* Xử lý «nativeLoads» trong phạm vi Google. */ nativeLoads: () => nativeLoads, /* Xử lý «configuration» trong phạm vi Google. */ configuration: () => configuration, /* Xử lý «signouts» trong phạm vi Google. */ signouts: () => signouts };
 }
 test('Expo Go never imports native Google SDK and returns a clear configuration limitation', async () => {
   const f = load('storeClient');

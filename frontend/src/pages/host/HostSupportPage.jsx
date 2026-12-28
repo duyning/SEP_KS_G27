@@ -1,3 +1,12 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Màn hình hoặc route cho chủ trọ · hỗ trợ.
+ * Phụ thuộc nội bộ gồm «PortalUI.jsx», «Pagination.jsx», «CreateSupportTicketModal.jsx», «TicketDetailDrawer.jsx», «support-helpers.js», «AuthContext.jsx», «host.js».
+ * Được tham chiếu từ «PortalScreens.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HostSupportPage», «stats», «filteredRequests», «paginatedRequests», «selectedRequest», «handleSelectStatus», «handleClearFilters».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * HostSupportPage.jsx · F00492 · docs/modules/M13.md. Mở qua /host/support. ROOM_HOST, ADMIN.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -42,28 +51,48 @@ import '../../styles/host-support-center.css';
 
 const PAGE_SIZE = 8;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!controller.signal.aborted && Array.isArray(data?.records)», «active», «viewMode === 'table'».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []», «useEffect [user?.userId]», «useMemo [requests]».
+ * Điểm gọi chính gồm «useAuth», «useToast», «useState», «loadSupportTickets», «subscribeSupportTickets», «catch».
+ * Các lời gọi cập nhật gồm «setProperties».
+ * Trả về cây giao diện cho React render.
+ */
 export default function HostSupportPage() {
   const { user } = useAuth();
   const notify = useToast();
 
+  /* Trạng thái «requests» được cập nhật qua «setRequests». K02673 · Nơi đặt lại gồm handleCreateTicket, handleSendReply. */
   const [requests, setRequests] = useState(() => loadSupportTickets());
+  /* Trạng thái «properties» được cập nhật qua «setProperties» trong «HostSupportPage». */
   const [properties, setProperties] = useState([]);
+  /* Trạng thái «loadError» được cập nhật qua «setLoadError». */
   const [loadError, setLoadError] = useState('');
 
   // Keep Host support list & drawer synchronized with Staff portal updates
+  /* Hiệu ứng liên quan đến «subscribeSupportTickets» với danh sách phụ thuộc rỗng. */
   useEffect(() => subscribeSupportTickets(setRequests), []);
 
+  /* Trạng thái «viewMode» được cập nhật qua «setViewMode». */
   const [viewMode, setViewMode] = useState('table');
+  /* Trạng thái «search» được cập nhật qua «setSearch». K02678 · Nơi đặt lại gồm handleClearFilters. */
   const [search, setSearch] = useState('');
+  /* Trạng thái «statusFilter» được cập nhật qua «setStatusFilter». K02679 · Nơi đặt lại gồm handleSelectStatus, handleClearFilters, handleCreateTicket. */
   const [statusFilter, setStatusFilter] = useState('PENDING');
+  /* Trạng thái «categoryFilter» được cập nhật qua «setCategoryFilter». K02680 · Nơi đặt lại gồm handleClearFilters. */
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+  /* Trạng thái «sortOrder» được cập nhật qua «setSortOrder». */
   const [sortOrder, setSortOrder] = useState('NEWEST');
+  /* Trạng thái «page» · trang kết quả được cập nhật qua «setPage». K02682 · Nơi đặt lại gồm handleSelectStatus, handleClearFilters, handleCreateTicket. */
   const [page, setPage] = useState(1);
 
+  /* Trạng thái «isCreateOpen» được cập nhật qua «setIsCreateOpen». K02683 · Nơi đặt lại gồm handleCreateTicket. */
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  /* Trạng thái «selectedRequestId» được cập nhật qua «setSelectedRequestId». K02684 · Nơi đặt lại gồm renderTicketCard. */
   const [selectedRequestId, setSelectedRequestId] = useState(null);
 
   // Load real host properties so host can optionally tag a property on a support ticket.
+  /* Hiệu ứng liên quan đến «catch», «then», «hostApi.property» khi phụ thuộc thay đổi, gồm «user.userId». Hàm trả về phụ trách dọn dẹp. K02685 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     const controller = new AbortController();
     hostApi
@@ -79,8 +108,12 @@ export default function HostSupportPage() {
     return () => controller.abort();
   }, [user?.userId]);
 
+  /* Tính lại «stats» khi phụ thuộc thay đổi, gồm «requests». */
+  /* Điểm gọi chính gồm «computeSupportStats». */
   const stats = useMemo(() => computeSupportStats(requests), [requests]);
 
+  /* Tính lại «filteredRequests» khi phụ thuộc thay đổi, gồm «requests», «statusFilter», «categoryFilter», «search», «sortOrder». */
+  /* Điểm gọi chính gồm «filterAndSortSupportRequests». */
   const filteredRequests = useMemo(
     () =>
       filterAndSortSupportRequests(requests, {
@@ -94,11 +127,15 @@ export default function HostSupportPage() {
 
   const totalPages = Math.max(1, Math.ceil(filteredRequests.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
+  /* Tính lại «paginatedRequests» khi phụ thuộc thay đổi, gồm «filteredRequests», «safePage». */
+  /* Điểm gọi chính gồm «filteredRequests.slice». */
   const paginatedRequests = useMemo(
     () => filteredRequests.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
     [filteredRequests, safePage]
   );
 
+  /* Tính lại «selectedRequest» khi phụ thuộc thay đổi, gồm «requests», «selectedRequestId». */
+  /* Điểm gọi chính gồm «requests.find». */
   const selectedRequest = useMemo(
     () => requests.find(r => r.id === selectedRequestId) || null,
     [requests, selectedRequestId]
@@ -107,11 +144,22 @@ export default function HostSupportPage() {
   const hasActiveFilters =
     categoryFilter !== 'ALL' || search.trim().length > 0;
 
+  /*
+   * Xử lý thao tác «handleSelectStatus» trong phạm vi chủ trọ · hỗ trợ.
+   * Nhận «nextStatus» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setStatusFilter», «setPage».
+   * H02259 nhận thao tác từ E02947, E02954.
+   */
   const handleSelectStatus = nextStatus => {
     setStatusFilter(nextStatus);
     setPage(1);
   };
 
+  /*
+   * Xử lý thao tác «handleClearFilters» trong phạm vi chủ trọ · hỗ trợ.
+   * Các lời gọi cập nhật gồm «setStatusFilter», «setCategoryFilter», «setSearch», «setPage».
+   * H02260 nhận thao tác từ E02956.
+   */
   const handleClearFilters = () => {
     setStatusFilter('ALL');
     setCategoryFilter('ALL');
@@ -119,6 +167,12 @@ export default function HostSupportPage() {
     setPage(1);
   };
 
+  /*
+   * Điểm gọi chính gồm «createHostSupportTicket», «notify».
+   * Nhận «payload» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setRequests», «setIsCreateOpen», «setStatusFilter», «setPage».
+   * H02261 nhận thao tác từ E02962.
+   */
   const handleCreateTicket = async payload => {
     const { tickets } = createHostSupportTicket({
       subject: payload.subject,
@@ -135,6 +189,12 @@ export default function HostSupportPage() {
     notify('Đã gửi yêu cầu hỗ trợ tới đội ngũ NestHub.', 'success');
   };
 
+  /*
+   * Điểm gọi chính gồm «appendSupportReply», «notify».
+   * Nhận «ticketId», «text» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setRequests».
+   * H02262 nhận thao tác từ E02964.
+   */
   const handleSendReply = async (ticketId, text) => {
     const authorName = user?.fullName || user?.email || 'Chủ trọ';
     const { tickets } = appendSupportReply(ticketId, {
@@ -146,6 +206,12 @@ export default function HostSupportPage() {
     notify('Đã gửi phản hồi bổ sung tới Staff.', 'success');
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «key === 'PENDING'», «key === 'IN_PROGRESS'», «key === 'RESOLVED'».
+   * Nhận «key» từ bên gọi.
+   * Điểm gọi trong mã gồm «HostSupportPage».
+   * H02263 được tham chiếu từ HostSupportPage.
+   */
   const tabCountFor = key => {
     if (key === 'PENDING') return stats.pending;
     if (key === 'IN_PROGRESS') return stats.inProgress;
@@ -184,6 +250,11 @@ export default function HostSupportPage() {
     },
   ];
 
+  /*
+   * Điểm gọi chính gồm «getCategoryLabel», «formatSupportDate».
+   * Nhận «item» từ bên gọi.
+   * Trả về cây giao diện cho React render.
+   */
   const renderTicketCard = item => {
     const title = item.subject || item.title;
     const content = item.content || item.description;
@@ -194,9 +265,10 @@ export default function HostSupportPage() {
         className="hsc-card"
         tabIndex={0}
         role="button"
-        onClick={() => setSelectedRequestId(item.id)}
-        onKeyDown={e => {
+        /* cập nhật qua setSelectedRequestId. E02944. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setSelectedRequestId(item.id)}
+        /* cập nhật qua setSelectedRequestId. E02945. */ onKeyDown={e => {
           if (e.key === 'Enter' || e.key === ' ') {
+            /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
             e.preventDefault();
             setSelectedRequestId(item.id);
           }
@@ -250,7 +322,7 @@ export default function HostSupportPage() {
           <button
             type="button"
             className="hsc-btn hsc-btn-primary"
-            onClick={() => setIsCreateOpen(true)}
+            /* cập nhật qua setIsCreateOpen. E02946. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setIsCreateOpen(true)}
           >
             <Plus size={16} aria-hidden="true" />
             <span>Gửi yêu cầu hỗ trợ</span>
@@ -291,7 +363,7 @@ export default function HostSupportPage() {
               type="button"
               className={`hsc-stat-card tone-${card.tone}${active ? ' is-active' : ''}`}
               aria-pressed={active}
-              onClick={() => handleSelectStatus(card.key)}
+              /* cập nhật qua setStatusFilter, setPage. E02947 → H02259. */ onClick={() => handleSelectStatus(card.key)}
             >
               <div className="hsc-stat-meta">
                 <span className="hsc-stat-label">{card.label}</span>
@@ -323,7 +395,7 @@ export default function HostSupportPage() {
               className="hsc-search-input"
               placeholder="Tìm theo tiêu đề, nội dung hoặc nhân viên phụ trách..."
               value={search}
-              onChange={e => {
+              /* «Tìm kiếm yêu cầu hỗ trợ» · cập nhật qua setSearch, setPage. E02948. */ onChange={e => {
                 setSearch(e.target.value);
                 setPage(1);
               }}
@@ -333,7 +405,7 @@ export default function HostSupportPage() {
               <button
                 type="button"
                 className="hsc-search-clear"
-                onClick={() => {
+                /* «Xóa từ khóa tìm kiếm» · hiển thị phụ thuộc search · cập nhật qua setSearch, setPage. E02949. */ onClick={() => {
                   setSearch('');
                   setPage(1);
                 }}
@@ -350,7 +422,7 @@ export default function HostSupportPage() {
               className="hsc-select"
               aria-label="Lọc theo loại vấn đề"
               value={categoryFilter}
-              onChange={e => {
+              /* «Lọc theo loại vấn đề» · cập nhật qua setCategoryFilter, setPage. E02950. */ onChange={e => {
                 setCategoryFilter(e.target.value);
                 setPage(1);
               }}
@@ -367,7 +439,7 @@ export default function HostSupportPage() {
               className="hsc-select"
               aria-label="Sắp xếp danh sách"
               value={sortOrder}
-              onChange={e => {
+              /* «Sắp xếp danh sách» · cập nhật qua setSortOrder, setPage. E02951. */ onChange={e => {
                 setSortOrder(e.target.value);
                 setPage(1);
               }}
@@ -383,7 +455,7 @@ export default function HostSupportPage() {
                 aria-pressed={viewMode === 'table'}
                 title="Xem dạng bảng"
                 aria-label="Xem dạng bảng"
-                onClick={() => setViewMode('table')}
+                /* «Xem dạng bảng» · cập nhật qua setViewMode. E02952. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setViewMode('table')}
               >
                 <List size={16} aria-hidden="true" />
               </button>
@@ -393,7 +465,7 @@ export default function HostSupportPage() {
                 aria-pressed={viewMode === 'grid'}
                 title="Xem dạng lưới"
                 aria-label="Xem dạng lưới"
-                onClick={() => setViewMode('grid')}
+                /* «Xem dạng lưới» · cập nhật qua setViewMode. E02953. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setViewMode('grid')}
               >
                 <LayoutGrid size={16} aria-hidden="true" />
               </button>
@@ -412,7 +484,7 @@ export default function HostSupportPage() {
                 role="tab"
                 aria-selected={active}
                 className={`hsc-tab${active ? ' is-active' : ''}`}
-                onClick={() => handleSelectStatus(tab.key)}
+                /* cập nhật qua setStatusFilter, setPage. E02954 → H02259. */ onClick={() => handleSelectStatus(tab.key)}
               >
                 <span>{tab.label}</span>
                 <span className="hsc-tab-count">{tabCountFor(tab.key)}</span>
@@ -429,7 +501,7 @@ export default function HostSupportPage() {
             </div>
             <h3>Không thể tải danh sách yêu cầu</h3>
             <p>{loadError}</p>
-            <button type="button" className="hsc-btn" onClick={() => setLoadError('')}>
+            <button type="button" className="hsc-btn" /* hiển thị phụ thuộc nhánh của loadError · cập nhật qua setLoadError. E02955. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setLoadError('')}>
               <span>Thử lại</span>
             </button>
           </div>
@@ -449,14 +521,14 @@ export default function HostSupportPage() {
                 : 'Nếu gặp vấn đề trong quá trình quản lý nhà trọ, hãy gửi yêu cầu để đội ngũ NestHub hỗ trợ.'}
             </p>
             {hasActiveFilters ? (
-              <button type="button" className="hsc-btn" onClick={handleClearFilters}>
+              <button type="button" className="hsc-btn" /* «Xóa bộ lọc» · hiển thị phụ thuộc nhánh của hasActiveFilters · cập nhật qua setStatusFilter, setCategoryFilter, setSearch. E02956 → H02260. */ onClick={handleClearFilters}>
                 Xóa bộ lọc
               </button>
             ) : (
               <button
                 type="button"
                 className="hsc-btn hsc-btn-primary"
-                onClick={() => setIsCreateOpen(true)}
+                /* hiển thị phụ thuộc nhánh của hasActiveFilters · cập nhật qua setIsCreateOpen. E02957. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setIsCreateOpen(true)}
               >
                 <Plus size={15} aria-hidden="true" />
                 <span>Gửi yêu cầu hỗ trợ</span>
@@ -489,7 +561,7 @@ export default function HostSupportPage() {
                       <tr
                         key={item.id}
                         className={isSelected ? 'is-selected' : ''}
-                        onClick={() => setSelectedRequestId(item.id)}
+                        /* hiển thị phụ thuộc nhánh của viewMode === 'table' · cập nhật qua setSelectedRequestId. E02958. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setSelectedRequestId(item.id)}
                       >
                         <td className="hsc-ticket-main">
                           <div className="hsc-ticket-title" title={title}>
@@ -533,7 +605,8 @@ export default function HostSupportPage() {
                           <button
                             type="button"
                             className="hsc-btn hsc-btn-sm"
-                            onClick={e => {
+                            /* hiển thị phụ thuộc nhánh của viewMode === 'table' · cập nhật qua setSelectedRequestId. E02959. */ onClick={e => {
+                              /* Chặn sự kiện lan lên phần tử cha để tránh chạy thêm thao tác của vùng bao ngoài. */
                               e.stopPropagation();
                               setSelectedRequestId(item.id);
                             }}
@@ -566,7 +639,7 @@ export default function HostSupportPage() {
             totalPages={totalPages}
             totalItems={filteredRequests.length}
             pageSize={PAGE_SIZE}
-            onPageChange={next => setPage(next)}
+            /* hiển thị phụ thuộc !loadError && filteredRequests.length > 0 · cập nhật qua setPage. E02960. Setter cục bộ, xem effect khi giá trị đổi. */ onPageChange={next => setPage(next)}
           />
         )}
       </section>
@@ -574,16 +647,16 @@ export default function HostSupportPage() {
       {/* Create Support Ticket Modal */}
       <CreateSupportTicketModal
         isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        onSubmit={handleCreateTicket}
+        /* cập nhật qua setIsCreateOpen. E02961. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setIsCreateOpen(false)}
+        /* cập nhật qua setRequests, setIsCreateOpen, setStatusFilter. E02962 → H02261. */ onSubmit={handleCreateTicket}
         properties={properties}
       />
 
       {/* Right Slide-Over Ticket Detail Drawer */}
       <TicketDetailDrawer
         ticket={selectedRequest}
-        onClose={() => setSelectedRequestId(null)}
-        onSendReply={handleSendReply}
+        /* cập nhật qua setSelectedRequestId. E02963. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setSelectedRequestId(null)}
+        /* cập nhật qua setRequests. E02964 → H02262. */ onSendReply={handleSendReply}
       />
     </div>
   );

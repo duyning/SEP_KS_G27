@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho mã QR.
+ * Phụ thuộc nội bộ gồm «BadRequestException.java».
+ * Được tham chiếu từ «PaymentQrAssetService.java», «DynamicVietQrAndEmailRedesignTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «UploadedQrImage», «Extracted», «readPayload», «extract», «readImage», «findSymbol», «readRenderedSymbol».
+ * UploadedQrImage.java · F01617 · docs/modules/M02.md.
+ */
 package org.hlrcs.payment.vietqr;
 
 import com.google.zxing.DecodeHintType;
@@ -24,20 +32,36 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+/* Cung cấp «UploadedQrImage» trong phạm vi mã QR. */
 /** Extracts the original QR modules from an uploaded image into a square, standalone PNG. */
 public final class UploadedQrImage {
     private static final int MAX_PIXELS = 24_000_000;
     private static final int QUIET_ZONE_MODULES = 4;
     private static final Map<DecodeHintType, ?> DETECTION_HINTS = Map.of(DecodeHintType.TRY_HARDER, true);
 
+    /* Khởi tạo «UploadedQrImage» và nhận cấu hình hoặc phụ thuộc qua tham số. */
     private UploadedQrImage() {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Extracted». */
     public record Extracted(byte[] pngBytes, String payload) {}
 
+    /*
+     * Thao tác chính đi qua «findSymbol», «readImage».
+     * Đầu vào gồm «source» (byte[]).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «PaymentQrAssetService.readRecipient», «DynamicVietQrAndEmailRedesignTests.uploadedVietQrRebuildsDynamicQrStrippingFixedAmountAndDetectsConflicts», «DynamicVietQrAndEmailRedesignTests.redesignedEmailTemplatesSubjectsPlainTextAndInline512pxQrRoundTrip».
+     */
     public static String readPayload(byte[] source) {
         return findSymbol(readImage(source)).decoded().getText();
     }
 
+    /*
+     * Thao tác chính đi qua «readImage», «findSymbol», «symbol.modules», «modules.getWidth», «pixelsPerModule».
+     * Đầu vào gồm «source» (byte[]).
+     * Trả về «Extracted».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm gọi trong mã gồm «PaymentQrAssetService.uploadQrImage».
+     */
     public static Extracted extract(byte[] source) {
         BufferedImage image = readImage(source);
         Symbol symbol = findSymbol(image);
@@ -69,6 +93,14 @@ public final class UploadedQrImage {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «ImageIO.getImageReaders», «readers.hasNext», «readers.next», «reader.setInput», «reader.getWidth».
+     * Đầu vào gồm «bytes» (byte[]).
+     * Trả về «BufferedImage».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(!readers.hasNext()) → dừng bằng ngoại lệ», «(width < 1 || height < 1 || (long)width * height > MAX_PIXELS) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «UploadedQrImage.readPayload», «UploadedQrImage.extract».
+     */
     private static BufferedImage readImage(byte[] bytes) {
         try (var input = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
             var readers = ImageIO.getImageReaders(input);
@@ -92,6 +124,14 @@ public final class UploadedQrImage {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «readRenderedSymbol», «binarizer.getBlackMatrix», «sample.getBits», «decoder.decode», «modules.clone».
+     * Đầu vào gồm «image» (BufferedImage).
+     * Trả về «Symbol» với các giá trị trực tiếp như «rendered», «found».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(rendered != null) → trả về sớm», «(decoded.hasStructuredAppend()) → bỏ qua lượt này», «(!Arrays.equals(found.decoded().getRawBytes(), decoded.getRawBytes())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «UploadedQrImage.readPayload», «UploadedQrImage.extract».
+     */
     private static Symbol findSymbol(BufferedImage image) {
         var source = new BufferedImageLuminanceSource(image);
         var decoder = new Decoder();
@@ -129,6 +169,13 @@ public final class UploadedQrImage {
         throw new BadRequestException("Không đọc được mã QR. Vui lòng chọn ảnh rõ nét, thấy đầy đủ mã QR.");
     }
 
+    /*
+     * Thao tác chính đi qua «image.getWidth», «image.getHeight», «pixelsPerModule», «binarizer.getBlackMatrix», «pixels.getEnclosingRectangle».
+     * Đầu vào gồm «image» (BufferedImage), «binarizer» (HybridBinarizer), «decoder» (Decoder).
+     * Trả về «Symbol» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(size != image.getHeight() || size > (177 + 2 * QUIET_ZONE_MODULES) * pixelsPerModule(177)) → trả về sớm», «(bounds == null) → trả về sớm», «(!decoded.hasStructuredAppend()) → trả về sớm».
+     * Điểm gọi trong mã gồm «UploadedQrImage.findSymbol».
+     */
     private static Symbol readRenderedSymbol(BufferedImage image, HybridBinarizer binarizer, Decoder decoder) {
         int size = image.getWidth();
         if (size != image.getHeight() || size > (177 + 2 * QUIET_ZONE_MODULES) * pixelsPerModule(177)) return null;
@@ -167,9 +214,16 @@ public final class UploadedQrImage {
         return null;
     }
 
+    /*
+     * Xử lý «pixelsPerModule» trong phạm vi mã QR.
+     * Đầu vào gồm «dimension» (int).
+     * Trả về «int».
+     * Điểm gọi trong mã gồm «UploadedQrImage.extract», «UploadedQrImage.readRenderedSymbol».
+     */
     private static int pixelsPerModule(int dimension) {
         return Math.max(4, 360 / (dimension + 2 * QUIET_ZONE_MODULES));
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Symbol». */
     private record Symbol(BitMatrix modules, DecoderResult decoded) {}
 }

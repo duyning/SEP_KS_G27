@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «CommunityPostResponse.java», «CommunityScan.java», «Post.java», «PostStatus.java», «PostType.java», «CommunityScanRepository.java», «PostRepository.java».
+ * Điểm đọc đầu tiên gồm «CommunityAutoBacklogTests», «isolateQueue», «stop», «disabledOrUnconfiguredAiDoesNotExposeExistingScanInReviewDetail», «autoProcessesPostsSubmittedWhileOffWithoutDuplicateJobs», «assistClearIsRescannedAndOnlyFreshResultCanDecide», «startupInAutoAlsoProcessesExistingPendingPosts».
+ * CommunityAutoBacklogTests.java · F01892 · docs/modules/M08.md. Bảng liên quan gồm community_scans, posts, users.
+ */
 package org.hlrcs;
 
 import org.hlrcs.entity.CommunityScan;
@@ -28,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+/* Kiểm thử các trường hợp của cộng đồng. */
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:community-auto-backlog;MODE=MySQL;DB_CLOSE_DELAY=-1",
         "community.ai.mode=OFF", "community.ai.poll-ms=3600000"})
@@ -44,6 +52,7 @@ class CommunityAutoBacklogTests {
     @Autowired JdbcTemplate jdbc;
     @MockitoBean GeminiCommunityScanner scanner;
 
+    /* Thao tác chính đi qua «worker.changeMode», «scans.deleteAll», «jdbc.update», «when», «scanner.configured». H09355 · community_scans. */
     @BeforeEach
     void isolateQueue() {
         worker.changeMode(Mode.OFF);
@@ -52,9 +61,11 @@ class CommunityAutoBacklogTests {
         when(scanner.configured()).thenReturn(true);
     }
 
+    /* Thao tác chính đi qua «worker.changeMode». */
     @AfterEach
     void stop() { worker.changeMode(Mode.OFF); }
 
+    /* Thao tác chính đi qua «pending», «worker.changeMode», «worker.enqueue», «assertNotNull», «community.detail». H09357 · community_scans. T00763 đối chiếu qua assertNotNull, assertNull, assertEquals. Thiết lập phụ thuộc qua when. */
     @Test
     void disabledOrUnconfiguredAiDoesNotExposeExistingScanInReviewDetail() {
         Post post = pending();
@@ -70,6 +81,7 @@ class CommunityAutoBacklogTests {
         assertNull(community.detail(post.getPostId()).scan());
     }
 
+    /* Thao tác chính đi qua «pending», «assertTrue», «scans.findByPostIdOrderByRevisionDesc», «post.getPostId», «worker.changeMode». H09358 · community_scans. T00764 đối chiếu qua assertTrue, assertEquals, verify. */
     @Test
     void autoProcessesPostsSubmittedWhileOffWithoutDuplicateJobs() throws Exception {
         Post post = pending();
@@ -83,6 +95,7 @@ class CommunityAutoBacklogTests {
         verify(scanner, times(1)).scan(anyString(), isNull());
     }
 
+    /* Thao tác chính đi qua «pending», «worker.changeMode», «worker.enqueue», «worker.processNext», «assertEquals». H09359 · community_scans. T00765 đối chiếu qua assertEquals, assertNull, verify. Thiết lập phụ thuộc qua when. */
     @Test
     void assistClearIsRescannedAndOnlyFreshResultCanDecide() throws Exception {
         Post post = pending();
@@ -104,6 +117,7 @@ class CommunityAutoBacklogTests {
         assertEquals(1, scans.findByPostIdOrderByRevisionDesc(post.getPostId()).size());
     }
 
+    /* Thao tác chính đi qua «pending», «restarted.processNext», «assertEquals», «status». T00766 đối chiếu qua assertEquals. */
     @Test
     void startupInAutoAlsoProcessesExistingPendingPosts() {
         Post post = pending();
@@ -112,6 +126,11 @@ class CommunityAutoBacklogTests {
         assertEquals(PostStatus.APPROVED, status(post));
     }
 
+    /*
+     * Thao tác chính đi qua «PostStatus.values», «pending», «post.setStatus», «posts.save», «current.setSubmissionRevision».
+     * Điểm dừng trong thân hàm gồm «(state == PostStatus.PENDING) → bỏ qua lượt này».
+     * H09361 · posts, community_scans. T00767 đối chiếu qua assertEquals.
+     */
     @Test
     void backlogSkipsOtherStatusesAndUsesOnlyCurrentRevision() {
         for (PostStatus state : PostStatus.values()) {
@@ -133,6 +152,7 @@ class CommunityAutoBacklogTests {
         assertEquals(PostStatus.APPROVED, scans.findByPostIdAndRevision(current.getPostId(), 1).orElseThrow().getDecision());
     }
 
+    /* Thao tác chính đi qua «pending», «when», «scanner.scan», «anyString», «isNull». H09362 · posts. T00768 đối chiếu qua assertEquals, assertNull. Thiết lập phụ thuộc qua when. */
     @Test
     void staffDecisionDuringBacklogScanCannotBeOverwritten() throws Exception {
         Post post = pending();
@@ -150,6 +170,7 @@ class CommunityAutoBacklogTests {
         assertNull(scan(post).getDecision());
     }
 
+    /* Thao tác chính đi qua «pending.add», «pending», «worker.changeMode», «worker.processNext», «assertEquals». H09363 · community_scans. T00769 đối chiếu qua assertEquals. */
     @Test
     void batchesContinuePastTwentyFivePosts() {
         var pending = new ArrayList<Post>();
@@ -162,6 +183,7 @@ class CommunityAutoBacklogTests {
         for (Post post : pending) assertEquals(PostStatus.APPROVED, status(post));
     }
 
+    /* Thao tác chính đi qua «pending», «scans.save», «CommunityScan.builder», «post.getPostId», «LocalDateTime.now». H09364 · community_scans. T00770 đối chiếu qua assertEquals. */
     @Test
     void runningScanIsNotResetUntilItHasFinished() {
         Post post = pending();
@@ -177,6 +199,7 @@ class CommunityAutoBacklogTests {
         assertEquals(PostStatus.APPROVED, status(post));
     }
 
+    /* Thao tác chính đi qua «pending», «scans.save», «CommunityScan.builder», «post.getPostId», «LocalDateTime.now». H09365 · community_scans. T00771 đối chiếu qua assertEquals, verify. Thiết lập phụ thuộc qua when. */
     @Test
     void failedOrExpiredJobsGetOneFreshAttemptPerActivation() throws Exception {
         Post post = pending();
@@ -196,6 +219,12 @@ class CommunityAutoBacklogTests {
         assertEquals(PostStatus.APPROVED, status(post));
     }
 
+    /*
+     * Thao tác chính đi qua «posts.save», «Post.builder», «users.findByEmail».
+     * Trả về «Post».
+     * Điểm gọi trong mã gồm «CommunityAutoBacklogTests.disabledOrUnconfiguredAiDoesNotExposeExistingScanInReviewDetail», «CommunityAutoBacklogTests.autoProcessesPostsSubmittedWhileOffWithoutDuplicateJobs», «CommunityAutoBacklogTests.assistClearIsRescannedAndOnlyFreshResultCanDecide».
+     * H09366 · posts, users.
+     */
     private Post pending() {
         return posts.save(Post.builder().author(users.findByEmail("user@hlrcs.com").orElseThrow())
                 .postType(PostType.PASS_ITEM).status(PostStatus.PENDING)
@@ -204,7 +233,21 @@ class CommunityAutoBacklogTests {
                 .contactName("Người đăng thử").contactPhone("0912345678").build());
     }
 
+    /*
+     * Thao tác chính đi qua «posts.findById», «post.getPostId».
+     * Đầu vào gồm «post» (Post).
+     * Trả về «PostStatus».
+     * Điểm gọi trong mã gồm «CommunityAutoBacklogTests.autoProcessesPostsSubmittedWhileOffWithoutDuplicateJobs», «CommunityAutoBacklogTests.assistClearIsRescannedAndOnlyFreshResultCanDecide», «CommunityAutoBacklogTests.startupInAutoAlsoProcessesExistingPendingPosts».
+     * H09367 · posts.
+     */
     private PostStatus status(Post post) { return posts.findById(post.getPostId()).orElseThrow().getStatus(); }
+    /*
+     * Thao tác chính đi qua «scans.findByPostIdAndRevision», «post.getPostId», «post.revision».
+     * Đầu vào gồm «post» (Post).
+     * Trả về «CommunityScan».
+     * Điểm gọi trong mã gồm «CommunityAutoBacklogTests.assistClearIsRescannedAndOnlyFreshResultCanDecide», «CommunityAutoBacklogTests.staffDecisionDuringBacklogScanCannotBeOverwritten», «CommunityAutoBacklogTests.runningScanIsNotResetUntilItHasFinished».
+     * H09368 · community_scans.
+     */
     private CommunityScan scan(Post post) {
         return scans.findByPostIdAndRevision(post.getPostId(), post.revision()).orElseThrow();
     }

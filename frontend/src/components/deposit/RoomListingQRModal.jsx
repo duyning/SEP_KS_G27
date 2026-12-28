@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý phòng.
+ * Phụ thuộc nội bộ gồm «Modal.jsx», «room-listing-qr-helpers.js», «sepay-helpers.js», «room-listing-qr-modal.css».
+ * Được tham chiếu từ «RoomDepositTools.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «QRShareCard», «RoomStatusRow», «RoomListingQRModal», «stats», «filteredRooms», «floorGroups», «handleCopyUrl».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * RoomListingQRModal.jsx · F00320 · docs/modules/M02.md. Các thao tác có thể đi qua A00329.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -24,6 +33,12 @@ import {
 } from './room-listing-qr-helpers.js';
 import '../../styles/room-listing-qr-modal.css';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «loading», «error», «qrDataUrl».
+ * Nhận «{ houseId, qrDataUrl, shareUrl, loading, error, copied, toast, onCopyUrl, onRetry, }» từ bên gọi.
+ * Điểm gọi chính gồm «Boolean».
+ * Trả về cây giao diện cho React render.
+ */
 function QRShareCard({
   houseId,
   qrDataUrl,
@@ -52,7 +67,7 @@ function QRShareCard({
           <div className="rlqr-qr-error" role="alert">
             <AlertCircle size={26} aria-hidden="true" />
             <p>{error}</p>
-            <button type="button" className="rlqr-btn" onClick={onRetry}>
+            <button type="button" className="rlqr-btn" /* hiển thị phụ thuộc nhánh của error. E01546. */ onClick={onRetry}>
               <RotateCcw size={15} aria-hidden="true" />
               <span>Thử lại</span>
             </button>
@@ -76,7 +91,7 @@ function QRShareCard({
             type="button"
             className="rlqr-btn rlqr-btn-primary"
             disabled={!canShare}
-            onClick={onCopyUrl}
+            /* khóa khi !canShare. E01547. */ onClick={onCopyUrl}
           >
             {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
             <span>{copied ? 'Đã sao chép đường dẫn' : 'Sao chép đường dẫn'}</span>
@@ -84,7 +99,7 @@ function QRShareCard({
 
           <a
             className={`rlqr-btn ${!canDownload ? 'is-disabled' : ''}`}
-            href={canDownload ? qrDataUrl : undefined}
+            /* Đích theo href. E01548. */ href={canDownload ? qrDataUrl : undefined}
             download={canDownload ? `nesthub-${houseId}.png` : undefined}
             aria-disabled={!canDownload || undefined}
             tabIndex={canDownload ? undefined : -1}
@@ -109,13 +124,13 @@ function QRShareCard({
               value={shareUrl}
               title={shareUrl}
               aria-label="Đường dẫn danh sách phòng"
-              onFocus={event => event.target.select()}
+              /* «Đường dẫn danh sách phòng» · khóa khi readOnly · hiển thị phụ thuộc shareUrl && !error. E01549. */ onFocus={event => event.target.select()}
             />
             <button
               type="button"
               className="rlqr-icon-btn"
               disabled={!canShare}
-              onClick={onCopyUrl}
+              /* «Sao chép đường dẫn» · khóa khi !canShare · hiển thị phụ thuộc shareUrl && !error. E01550. */ onClick={onCopyUrl}
               aria-label="Sao chép đường dẫn"
               title="Sao chép đường dẫn"
             >
@@ -123,7 +138,7 @@ function QRShareCard({
             </button>
             <a
               className="rlqr-icon-btn"
-              href={shareUrl}
+              /* «Mở trang xem phòng» · Đích theo href · hiển thị phụ thuộc shareUrl && !error. E01551. */ href={shareUrl}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Mở trang xem phòng"
@@ -152,6 +167,12 @@ function QRShareCard({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «room.daysUntilAvailable != null», «isAvailable».
+ * Nhận «{ room }» từ bên gọi.
+ * Điểm gọi chính gồm «formatListingRoomTitle».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomStatusRow({ room }) {
   const isAvailable = room.status === 'AVAILABLE';
   const soonLabel =
@@ -183,6 +204,14 @@ function RoomStatusRow({ room }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!isOpen», «stats.soonAvailable > 0», «houseName».
+ * Nhận «{ isOpen, houseId, houseName, rooms, qrDataUrl, shareUrl, loading, error, onRetry, onClose, }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [houseId, isOpen]», «useMemo [rooms]», «useMemo [rooms, search, filter]».
+ * Điểm gọi chính gồm «useState», «computeRoomListingStats», «filterListingRooms», «groupRoomsByOfficialFloor», «filterChips.map», «floorGroups.map».
+ * Các lời gọi cập nhật gồm «setSearch», «setFilter», «setCopied», «setToast».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RoomListingQRModal({
   isOpen,
   houseId,
@@ -195,12 +224,17 @@ export default function RoomListingQRModal({
   onRetry,
   onClose,
 }) {
+  /* Trạng thái «search» được cập nhật qua «setSearch» trong «RoomListingQRModal». */
   const [search, setSearch] = useState('');
+  /* Trạng thái «filter» được cập nhật qua «setFilter» trong «RoomListingQRModal». */
   const [filter, setFilter] = useState('all');
+  /* Trạng thái «copied» được cập nhật qua «setCopied» trong «RoomListingQRModal». K01440 · Nơi đặt lại gồm handleCopyUrl. */
   const [copied, setCopied] = useState(false);
+  /* Trạng thái «toast» được cập nhật qua «setToast» trong «RoomListingQRModal». K01441 · Nơi đặt lại gồm handleCopyUrl. */
   const [toast, setToast] = useState(null);
 
   // Reset transient search/filter/toast when switching property or reopening
+  /* Hiệu ứng liên quan đến «setSearch», «setFilter», «setCopied» khi phụ thuộc thay đổi, gồm «houseId», «isOpen». */
   useEffect(() => {
     setSearch('');
     setFilter('all');
@@ -208,11 +242,17 @@ export default function RoomListingQRModal({
     setToast(null);
   }, [houseId, isOpen]);
 
+  /* Tính lại «stats» khi phụ thuộc thay đổi, gồm «rooms». */
+  /* Điểm gọi chính gồm «computeRoomListingStats». */
   const stats = useMemo(() => computeRoomListingStats(rooms), [rooms]);
+  /* Tính lại «filteredRooms» khi phụ thuộc thay đổi, gồm «rooms», «search», «filter». */
+  /* Điểm gọi chính gồm «filterListingRooms». */
   const filteredRooms = useMemo(
     () => filterListingRooms(rooms, { search, filter }),
     [rooms, search, filter]
   );
+  /* Tính lại «floorGroups» khi phụ thuộc thay đổi, gồm «filteredRooms». */
+  /* Điểm gọi chính gồm «groupRoomsByOfficialFloor». */
   const floorGroups = useMemo(
     () => groupRoomsByOfficialFloor(filteredRooms),
     [filteredRooms]
@@ -229,6 +269,12 @@ export default function RoomListingQRModal({
       : []),
   ];
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «result.ok».
+   * Điểm gọi chính gồm «copyToClipboardSafe», «window.setTimeout».
+   * Các lời gọi cập nhật gồm «setToast», «setCopied».
+   * H01353 nhận thao tác từ E01554.
+   */
   async function handleCopyUrl() {
     const result = await copyToClipboardSafe(shareUrl, 'đường dẫn danh sách phòng');
     setToast(result);
@@ -247,7 +293,7 @@ export default function RoomListingQRModal({
       <p className="rlqr-footer-note">
         Chia sẻ mã QR để khách thuê xem danh sách phòng thuận tiện hơn.
       </p>
-      <button type="button" className="rlqr-btn" disabled={loading} onClick={onClose}>
+      <button type="button" className="rlqr-btn" disabled={loading} /* «Đóng» · khóa khi loading. E01552. Tra nơi truyền E00764. */ onClick={onClose}>
         Đóng
       </button>
     </div>
@@ -267,7 +313,7 @@ export default function RoomListingQRModal({
       closeDisabled={loading}
       closeOnBackdrop={!loading}
       closeOnEscape={!loading}
-      onClose={() => { if (!loading) onClose(); }}
+      /* «Mã QR danh sách phòng» · điểm xử lý onClose. E01553. Tra nơi truyền E00764. */ onClose={() => { if (!loading) onClose(); }}
       footer={footer}
     >
       <div className="rlqr-grid">
@@ -279,8 +325,8 @@ export default function RoomListingQRModal({
           error={error}
           copied={copied}
           toast={toast}
-          onCopyUrl={handleCopyUrl}
-          onRetry={onRetry}
+          /* xét result.ok · cập nhật qua setToast, setCopied. E01554 → H01353. */ onCopyUrl={handleCopyUrl}
+          /* onRetry của QRShareCard chuyển tới onRetry. E01555. Tra nơi truyền E00763. Đích có thể có A00329. */ onRetry={onRetry}
         />
 
         <section className="rlqr-col-right" aria-label="Danh sách phòng đang chia sẻ">
@@ -312,7 +358,7 @@ export default function RoomListingQRModal({
                 type="search"
                 className="rlqr-search-input"
                 value={search}
-                onChange={event => setSearch(event.target.value)}
+                /* «Tìm kiếm phòng trong danh sách chia sẻ» · cập nhật qua setSearch. E01556. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={event => setSearch(event.target.value)}
                 placeholder="Tìm kiếm phòng..."
                 aria-label="Tìm kiếm phòng trong danh sách chia sẻ"
               />
@@ -320,7 +366,7 @@ export default function RoomListingQRModal({
                 <button
                   type="button"
                   className="rlqr-search-clear"
-                  onClick={() => setSearch('')}
+                  /* «Xóa từ khóa tìm kiếm» · hiển thị phụ thuộc search · cập nhật qua setSearch. E01557. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setSearch('')}
                   aria-label="Xóa từ khóa tìm kiếm"
                   title="Xóa từ khóa"
                 >
@@ -336,7 +382,7 @@ export default function RoomListingQRModal({
                   type="button"
                   aria-pressed={filter === chip.key}
                   className={`rlqr-chip ${filter === chip.key ? 'is-active' : ''}`}
-                  onClick={() => setFilter(chip.key)}
+                  /* cập nhật qua setFilter. E01558. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setFilter(chip.key)}
                 >
                   <span>{chip.label}</span>
                   <span className="rlqr-chip-count">{chip.count}</span>
@@ -375,7 +421,7 @@ export default function RoomListingQRModal({
                 <button
                   type="button"
                   className="rlqr-btn"
-                  onClick={() => {
+                  /* «Xóa bộ lọc» · hiển thị phụ thuộc nhánh của filteredRooms.length === 0 · cập nhật qua setSearch, setFilter. E01559. */ onClick={() => {
                     setSearch('');
                     setFilter('all');
                   }}

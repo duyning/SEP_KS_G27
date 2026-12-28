@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của chủ trọ · nhà trọ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «host-property-list.js».
+ * host-property-list.test.js · F00852 · docs/modules/M05.md.
+ */
 import test from 'node:test';import assert from 'node:assert/strict';
 import {filterPropertyRecords,propertyPage,propertyRecordKey} from '../src/services/host-property-list.js';
 const records=Array.from({length:14},(_,index)=>({propertyId:index<8?index+1:null,registrationId:index+101,name:index===0?'Nhà trọ Bình Yên':`Cơ sở ${index}`,address:index===1?'Thôn Đồng Trúc':'Tân Xã',displayStatus:index<8?'VISIBLE':'PENDING',createdAt:`2026-10-${String(index+1).padStart(2,'0')}`,totalRooms:index<8?index: null}));

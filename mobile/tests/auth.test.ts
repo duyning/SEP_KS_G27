@@ -1,3 +1,10 @@
+/*
+ * Module Tài khoản và phân quyền · Kiểm thử.
+ * Bao phủ các hành vi của «auth» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «auth.ts».
+ * Điểm đọc đầu tiên gồm «load», «require», «deferred», «tick», «fixture», «get», «set».
+ * auth.test.ts · F01214 · docs/modules/M06.md.
+ */
 /// <reference types="node" />
 // Run: node --experimental-strip-types --test tests/auth.test.ts
 // Transpile only the service and substitute native bindings; no device or new test dependencies required.
@@ -11,11 +18,21 @@ import type { AuthApi, AuthUser, TokenStore } from '../src/services/auth';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const source = readFileSync(new URL('../src/services/auth.ts', import.meta.url), 'utf8');
+/*
+ * Điểm gọi chính gồm «runInNewContext», «ts.transpileModule».
+ * Nhận «platform = 'web'», «secureStore: Record<string, unknown> = {}» từ bên gọi.
+ * Điểm gọi trong mã gồm «fixture».
+ * H05836 được tham chiếu từ fixture.
+ */
 function load(platform = 'web', secureStore: Record<string, unknown> = {}) {
   const module = { exports: {} };
   const env: Record<string, string> = { EXPO_PUBLIC_API_URL: 'https://api.example.test' };
   runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
     module, exports: module.exports,
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «name === 'react-native'».
+     * Nhận «name: string» từ bên gọi.
+     */
     require: (name: string) => name === 'react-native' ? { Platform: { OS: platform } } : secureStore,
     process: { env }, URL, AbortController, setTimeout, clearTimeout, fetch,
   });
@@ -39,31 +56,73 @@ test('phone OTP endpoints require a verified server result and preserve Google a
  await assert.rejects(bad.verifyPhoneOtp('0934567812','000000','account-token'),{code:'response'});
 });
 const register = { ...login, fullName: 'Nguyễn An', confirmPassword: 'secret1', verificationToken: 'verified-registration' };
+/* Xử lý «deferred» trong phạm vi «auth.test.ts». */
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: unknown) => void;
   const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
   return { promise, resolve, reject };
 }
+/* Xử lý «tick» trong phạm vi «auth.test.ts». */
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+/* Điểm gọi chính gồm «load». */
 function fixture() {
   const { service } = load();
   let token: string | null = null;
-  const store: TokenStore = { get: async () => token, set: async value => { token = value; }, clear: async () => { token = null; } };
+  const store: TokenStore = { /* Đọc hoặc tra cứu «get» trong phạm vi «auth.test.ts». Trả về Promise khi thao tác bất đồng bộ kết thúc. */ get: async () => token, /* Đồng bộ hoặc cập nhật «set» trong phạm vi «auth.test.ts». Nhận «value» từ bên gọi. */ set: async value => { token = value; }, /* Xử lý «clear» trong phạm vi «auth.test.ts». */ clear: async () => { token = null; } };
   const api: AuthApi = {
-    sendPhoneOtp: async phone => ({phoneNumber:phone,expiresAt:new Date(Date.now()+300000).toISOString(),resendAt:new Date(Date.now()+60000).toISOString()}), verifyPhoneOtp: async () => {},
+    /*
+     * Điểm gọi chính gồm «toISOString», «Date.now».
+     * Nhận «phone» · điện thoại từ bên gọi.
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
+    sendPhoneOtp: async phone => ({phoneNumber:phone,expiresAt:new Date(Date.now()+300000).toISOString(),resendAt:new Date(Date.now()+60000).toISOString()}), /* Kiểm tra điều kiện «verifyPhoneOtp» trong phạm vi điện thoại · OTP. */ verifyPhoneOtp: async () => {},
+    /*
+     * Xử lý «login» trong phạm vi «auth.test.ts».
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     login: async () => ({ user, accessToken: 'fresh-token' }),
+    /*
+     * Xử lý «googleLogin» trong phạm vi Google.
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     googleLogin: async () => ({ user, accessToken: 'google-session-token' }),
+    /*
+     * Điểm gọi chính gồm «A.repeat», «B.repeat».
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     startGoogleBrowser: async () => ({ id: 'A'.repeat(43), proof: 'B'.repeat(43) }),
+    /*
+     * Xử lý «redeemGoogleBrowser» trong phạm vi Google.
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     redeemGoogleBrowser: async () => ({ user, accessToken: 'google-browser-session-token' }),
-    sendRegistrationOtp: async () => {}, verifyRegistrationOtp: async () => 'verified-registration',
+    /* Phát thông tin «sendRegistrationOtp» trong phạm vi đăng ký · OTP. */
+    sendRegistrationOtp: async () => {}, /* Kiểm tra điều kiện «verifyRegistrationOtp» trong phạm vi đăng ký · OTP. Trả về Promise khi thao tác bất đồng bộ kết thúc. */ verifyRegistrationOtp: async () => 'verified-registration',
+    /*
+     * Tạo hoặc ghi nhận «register» trong phạm vi «auth.test.ts».
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     register: async () => ({ user, accessToken: 'fresh-token' }),
-    me: async () => user, logout: async () => {},
-    updateProfile: async values => ({ ...user, ...values }), changePassword: async () => {},
+    /*
+     * Xử lý «me» trong phạm vi «auth.test.ts».
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
+    me: async () => user, /* Xử lý «logout» trong phạm vi «auth.test.ts». */ logout: async () => {},
+    /*
+     * Đồng bộ hoặc cập nhật «updateProfile» trong phạm vi «auth.test.ts».
+     * Nhận «values» từ bên gọi.
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
+    updateProfile: async values => ({ ...user, ...values }), /* Xử lý «changePassword» trong phạm vi mật khẩu. */ changePassword: async () => {},
   };
   const session = new service.AuthSession(api, store);
-  return { service, store, api, session, token: () => token };
+  return { service, store, api, session, /* Chuẩn hóa hoặc chuyển đổi «token» trong phạm vi token. */ token: () => token };
 }
+/*
+ * Xử lý «response» trong phạm vi phản hồi.
+ * Nhận «data: unknown», «status = 200» từ bên gọi.
+ */
 function response(data: unknown, status = 200) { return new Response(JSON.stringify(data), { status }); }
 
 test('browser Google exchange requires HTTPS, sends a one-time proof and saves only the server session', async () => {
@@ -175,6 +234,11 @@ test('maps server validation fields, excludes unknown fields and retains Vietnam
 test('distinguishes network, timeout and caller cancellation', async () => {
   const { service } = load();
   await assert.rejects(service.createAuthApi(async () => { throw new TypeError('offline'); }).login(login), { code: 'network' });
+  /*
+   * Xử lý «waiting» trong phạm vi «auth.test.ts».
+   * Nhận «_url», «options» từ bên gọi.
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   */
   const waiting: typeof fetch = async (_url, options) => new Promise((_resolve, reject) => {
     options?.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
   });
@@ -209,7 +273,7 @@ test('web storage is ephemeral and native storage never silently falls back', as
   assert.equal(await load().service.tokenStore.get(), null);
   await web.clear();
   assert.equal(await web.get(), null);
-  const native = load('ios', { getItemAsync: async () => { throw new Error('keychain locked'); } }).service.tokenStore;
+  const native = load('ios', { /* Đọc hoặc tra cứu «getItemAsync» trong phạm vi «auth.test.ts». Xử lý lỗi qua «Error». */ getItemAsync: async () => { throw new Error('keychain locked'); } }).service.tokenStore;
   await assert.rejects(native.get());
 });
 
@@ -357,8 +421,21 @@ test('native storage awaits SecureStore and uses a device-only keychain accessib
   const calls: unknown[][] = [];
   const { tokenStore: native } = load('ios', {
     WHEN_UNLOCKED_THIS_DEVICE_ONLY: 7,
+    /*
+     * Điểm gọi chính gồm «calls.push».
+     * Nhận «...args: unknown[]» từ bên gọi.
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     getItemAsync: async (...args: unknown[]) => { calls.push(args); return 'native-token'; },
+    /*
+     * Điểm gọi chính gồm «calls.push».
+     * Nhận «...args: unknown[]» từ bên gọi.
+     */
     setItemAsync: async (...args: unknown[]) => { calls.push(args); },
+    /*
+     * Điểm gọi chính gồm «calls.push».
+     * Nhận «...args: unknown[]» từ bên gọi.
+     */
     deleteItemAsync: async (...args: unknown[]) => { calls.push(args); },
   }).service;
   assert.equal(await native.get(), 'native-token');

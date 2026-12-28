@@ -1,11 +1,18 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-property-assignment-ui.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «detail», «ok».
+ * check-property-assignment-ui.cjs · F00085 · docs/modules/M05.md.
+ */
 const assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});try{
  const page=await browser.newPage({viewport:{width:1440,height:1000}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>sessionStorage.setItem('hlrcs_access_token','assignment-ui-test'));
  let revoked=false,canReview=true,writes=0,role='STAFF';
+ /* Xử lý «detail» trong phạm vi nhà trọ. */
  const detail=()=>({summary:{registrationId:101,name:'Hồ sơ riêng được phân công',address:'Tân Xã',status:'PENDING',ownerName:'Chủ hồ sơ',ownerId:40,createdAt:'2026-11-01T10:00:00'},submission:{name:'Hồ sơ riêng được phân công',description:'Nội dung hồ sơ riêng để kiểm tra thu hồi quyền.',managerName:'Chủ hồ sơ',contactPhone:'0912345678',amenities:[],selectedRules:[]},photos:[],documents:[{documentId:5,type:'OWNERSHIP',fileName:'private-evidence.pdf',contentType:'application/pdf',fileSize:100}],history:[],submissionEvents:[],assignedStaffId:9,assignedStaffName:'Staff A',assignmentVersion:7,canReview});
- await page.route('**/api/**',async route=>{const p=new URL(route.request().url()).pathname,ok=data=>route.fulfill({json:{success:true,data}});
+ await page.route('**/api/**',async route=>{/* Điểm gọi chính gồm «route.fulfill». Nhận «data» từ bên gọi. */ const p=new URL(route.request().url()).pathname,ok=data=>route.fulfill({json:{success:true,data}});
   if(p==='/api/auth/me')return ok({userId:9,role,fullName:'Staff A',status:'ACTIVE',capabilities:[]});
   if(p==='/api/staff/dashboard')return ok({queue:[],activities:[],pendingVerifications:0,pendingReports:0,pendingSupport:0,pendingCommunity:0,activeProperties:0,processedTasks:0});
   if(p==='/api/host-applications')return ok({content:[],totalElements:0,totalPages:0,number:0,size:1,stats:{total:0,pending:0,needsChanges:0,approved:0,rejected:0}});

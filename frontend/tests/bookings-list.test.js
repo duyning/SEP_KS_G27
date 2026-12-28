@@ -1,10 +1,17 @@
+/*
+ * Module Xem phòng và lịch hẹn · Kiểm thử.
+ * Bao phủ các hành vi của «bookings-list» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «viewings.js».
+ * Điểm đọc đầu tiên gồm «getItem».
+ * bookings-list.test.js · F00826 · docs/modules/M11.md.
+ */
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { viewingApi } from '../src/services/viewings.js';
 
 const original = { fetch: globalThis.fetch, sessionStorage: globalThis.sessionStorage, localStorage: globalThis.localStorage };
-globalThis.sessionStorage = { getItem: () => 'member-token' };
-globalThis.localStorage = { getItem: () => null };
+globalThis.sessionStorage = { /* Đọc hoặc tra cứu «getItem» trong phạm vi «bookings-list.test.js». */ getItem: () => 'member-token' };
+globalThis.localStorage = { /* Đọc hoặc tra cứu «getItem» trong phạm vi «bookings-list.test.js». */ getItem: () => null };
 after(() => Object.assign(globalThis, original));
 
 test('member search and ordering are sent to the paged server query', async () => {

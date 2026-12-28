@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của xác minh qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «PropertyAssignmentEventRepository.java», «PropertyRegistrationRepository.java», «UserRepository.java», «AutomaticVerificationAssignment.java».
+ * Điểm đọc đầu tiên gồm «AutomaticVerificationAssignmentTests», «setup», «user», «row», «assignedId», «leastWorkloadIncludesSupplementButExcludesCompletedAndWritesAuditOnce», «equalWorkloadPrioritizesStaffWhoHasNeverBeenAssigned».
+ * AutomaticVerificationAssignmentTests.java · F01886 · docs/modules/M04.md. Bảng liên quan gồm property_assignment_events, properties, property_registrations, users.
+ */
 package org.hlrcs;
 
 import org.hlrcs.entity.*;
@@ -16,6 +23,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+/* Kiểm thử các trường hợp của xác minh. */
 @SpringBootTest(properties={"app.verification.auto-assignment.enabled=true",
     "app.verification.auto-assignment.initial-delay-ms=3600000",
     "spring.datasource.url=jdbc:h2:mem:automatic-assignment;MODE=MySQL;DB_CLOSE_DELAY=-1"})
@@ -31,6 +39,7 @@ class AutomaticVerificationAssignmentTests {
     private User owner;
     private TransactionTemplate tx;
 
+    /* Thao tác chính đi qua «events.deleteAll», «properties.deleteAll», «registrations.deleteAll», «users.findByRoleAndStatusOrderByUserIdAsc», «staff.setStatus». H09308 · property_assignment_events, properties, property_registrations. */
     @BeforeEach void setup() {
         events.deleteAll(); properties.deleteAll(); registrations.deleteAll();
         for(var staff:users.findByRoleAndStatusOrderByUserIdAsc(UserRole.STAFF,UserStatus.ACTIVE)) {
@@ -39,18 +48,40 @@ class AutomaticVerificationAssignmentTests {
         owner=user(UserRole.ROOM_HOST,UserStatus.ACTIVE);
         tx=new TransactionTemplate(manager);
     }
+    /*
+     * Thao tác chính đi qua «users.saveAndFlush», «User.builder», «UUID.randomUUID».
+     * Đầu vào gồm «role» (UserRole), «status» · trạng thái (UserStatus).
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «AutomaticVerificationAssignmentTests.setup», «AutomaticVerificationAssignmentTests.leastWorkloadIncludesSupplementButExcludesCompletedAndWritesAuditOnce», «AutomaticVerificationAssignmentTests.equalWorkloadPrioritizesStaffWhoHasNeverBeenAssigned».
+     * H09309 · users.
+     */
     private User user(UserRole role,UserStatus status) {
         return users.saveAndFlush(User.builder().email(UUID.randomUUID()+"@test.local")
             .fullName("Assignment test").passwordHash("test-only").role(role).status(status).build());
     }
+    /*
+     * Thao tác chính đi qua «registrations.saveAndFlush», «PropertyRegistration.builder».
+     * Đầu vào gồm «applicant» (User), «status» · trạng thái (RegistrationStatus), «staff» (User).
+     * Trả về «PropertyRegistration».
+     * Điểm gọi trong mã gồm «AutomaticVerificationAssignmentTests.leastWorkloadIncludesSupplementButExcludesCompletedAndWritesAuditOnce», «AutomaticVerificationAssignmentTests.equalWorkloadPrioritizesStaffWhoHasNeverBeenAssigned», «AutomaticVerificationAssignmentTests.noEligibleStaffStaysWaitingAndRetryPicksUpWhenStaffBecomesAvailable».
+     * H09310 · property_registrations.
+     */
     private PropertyRegistration row(User applicant, RegistrationStatus status,User staff) {
         return registrations.saveAndFlush(PropertyRegistration.builder().user(applicant).name("Test property")
             .status(status).assignedStaff(staff).build());
     }
+    /*
+     * Thao tác chính đi qua «tx.execute», «registrations.findById», «staff.getUserId».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Trả về «Integer».
+     * Điểm gọi trong mã gồm «AutomaticVerificationAssignmentTests.leastWorkloadIncludesSupplementButExcludesCompletedAndWritesAuditOnce», «AutomaticVerificationAssignmentTests.equalWorkloadPrioritizesStaffWhoHasNeverBeenAssigned», «AutomaticVerificationAssignmentTests.noEligibleStaffStaysWaitingAndRetryPicksUpWhenStaffBecomesAvailable».
+     * H09311 · property_registrations.
+     */
     private Integer assignedId(Integer id) {
         return tx.execute(s -> { var staff=registrations.findById(id).orElseThrow().getAssignedStaff();return staff==null?null:staff.getUserId(); });
     }
 
+    /* Thao tác chính đi qua «user», «row», «assertTrue», «assignment.assign», «pending.getRegistrationId». H09312 · property_assignment_events. T00738 đối chiếu qua assertTrue, assertEquals, assertFalse. */
     @Test void leastWorkloadIncludesSupplementButExcludesCompletedAndWritesAuditOnce() {
         var busy=user(UserRole.STAFF,UserStatus.ACTIVE);var free=user(UserRole.STAFF,UserStatus.ACTIVE);
         row(owner,RegistrationStatus.NEEDS_SUPPLEMENT,busy);
@@ -64,6 +95,7 @@ class AutomaticVerificationAssignmentTests {
         assertEquals(1,audit.get(0).getAssignmentVersion());assertEquals(free.getUserId(),audit.get(0).getNewStaffId());
     }
 
+    /* Thao tác chính đi qua «user», «row», «events.saveAndFlush», «PropertyAssignmentEvent.builder», «previous.getUserId». H09313 · property_assignment_events. T00739 đối chiếu qua assertEquals. */
     @Test void equalWorkloadPrioritizesStaffWhoHasNeverBeenAssigned() {
         var previous=user(UserRole.STAFF,UserStatus.ACTIVE);var never=user(UserRole.STAFF,UserStatus.ACTIVE);
         var closed=row(owner,RegistrationStatus.APPROVED,previous);
@@ -73,6 +105,7 @@ class AutomaticVerificationAssignmentTests {
         assertEquals(never.getUserId(),assignedId(pending.getRegistrationId()));
     }
 
+    /* Thao tác chính đi qua «user», «row», «assertFalse», «assignment.assign», «pending.getRegistrationId». H09314 · property_assignment_events, users. T00740 đối chiếu qua assertFalse, assertNull, assertEquals. */
     @Test void noEligibleStaffStaysWaitingAndRetryPicksUpWhenStaffBecomesAvailable() {
         user(UserRole.ADMIN,UserStatus.ACTIVE);user(UserRole.USER,UserStatus.ACTIVE);
         var inactive=user(UserRole.STAFF,UserStatus.INACTIVE);
@@ -83,6 +116,7 @@ class AutomaticVerificationAssignmentTests {
         assertEquals(inactive.getUserId(),assignedId(pending.getRegistrationId()));
     }
 
+    /* Thao tác chính đi qua «user», «row», «assertFalse», «assignment.assign», «pending.getRegistrationId». T00741 đối chiếu qua assertFalse, assertEquals. */
     @Test void applicantCannotReceiveTheirOwnApplication() {
         var applicant=user(UserRole.STAFF,UserStatus.ACTIVE);
         var pending=row(applicant,RegistrationStatus.PENDING,null);
@@ -91,6 +125,7 @@ class AutomaticVerificationAssignmentTests {
         assertEquals(other.getUserId(),assignedId(pending.getRegistrationId()));
     }
 
+    /* Thao tác chính đi qua «user», «row», «assertFalse», «assignment.assign», «supplement.getRegistrationId». H09316 · property_registrations, property_assignment_events. T00742 đối chiếu qua assertFalse, assertEquals. */
     @Test void resubmissionsKeepExistingStaffAndCompletedApplicationsAreNotAssigned() {
         var staff=user(UserRole.STAFF,UserStatus.ACTIVE);user(UserRole.STAFF,UserStatus.ACTIVE);
         var supplement=row(owner,RegistrationStatus.NEEDS_SUPPLEMENT,staff);
@@ -103,6 +138,7 @@ class AutomaticVerificationAssignmentTests {
         assertEquals(0,events.count());
     }
 
+    /* Thao tác chính đi qua «user», «properties.saveAndFlush», «Property.builder», «row», «pending.setTargetPropertyId». H09317 · properties, property_registrations. T00743 đối chiếu qua assertFalse, assertEquals. */
     @Test void linkedPropertyOwnerCannotBeAssignedEvenWhenAnotherAccountSubmitted() {
         var propertyOwner=user(UserRole.STAFF,UserStatus.ACTIVE);
         var property=properties.saveAndFlush(Property.builder().name("Owned property").owner(propertyOwner).build());
@@ -113,6 +149,7 @@ class AutomaticVerificationAssignmentTests {
         assertEquals(eligible.getUserId(),assignedId(pending.getRegistrationId()));
     }
 
+    /* Thao tác chính đi qua «user», «row», «events.saveAndFlush», «PropertyAssignmentEvent.builder», «staff.getUserId». H09318 · property_assignment_events, property_registrations. T00744 đối chiếu qua assertThrows, assertNull, assertEquals. */
     @Test void failedAuditRollsBackAssignmentAndLeavesApplicationWaiting() {
         var staff=user(UserRole.STAFF,UserStatus.ACTIVE);
         var pending=row(owner,RegistrationStatus.PENDING,null);
@@ -124,6 +161,7 @@ class AutomaticVerificationAssignmentTests {
         assertEquals(1,events.count());
     }
 
+    /* Thao tác chính đi qua «user», «tx.execute», «row», «publisher.publishEvent», «application.getRegistrationId». H09319 · property_assignment_events, property_registrations. T00745 đối chiếu qua assertNull, assertEquals. */
     @Test void submissionListenerRunsOnlyAfterSuccessfulCommit() {
         var staff=user(UserRole.STAFF,UserStatus.ACTIVE);
         var committed=tx.execute(s -> {
@@ -140,6 +178,7 @@ class AutomaticVerificationAssignmentTests {
         assertEquals(before,events.count());assertEquals(1,registrations.count());
     }
 
+    /* Thao tác chính đi qua «user», «ids.add», «row», «Executors.newFixedThreadPool», «tasks.add». H09320 · property_registrations, property_assignment_events. T00746 đối chiếu qua assertEquals. */
     @Test void concurrentWorkersBalanceAssignmentsAndNeverDuplicateAssignmentEvents() throws Exception {
         var a=user(UserRole.STAFF,UserStatus.ACTIVE);var b=user(UserRole.STAFF,UserStatus.ACTIVE);
         var ids=new ArrayList<Integer>();for(int i=0;i<8;i++) ids.add(row(owner,RegistrationStatus.PENDING,null).getRegistrationId());

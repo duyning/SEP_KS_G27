@@ -1,3 +1,10 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Mobile Expo.
+ * Cung cấp các thao tác thuê phòng · hợp đồng cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «host.ts», «rental-contracts.ts».
+ * Điểm đọc đầu tiên gồm «cleanupTemporaryContractExports», «exportContractDocument».
+ * rental-contract-export.web.ts · F01186 · docs/modules/M03.md.
+ */
 import { HostError } from './host';
 import {
   buildContractHtmlDocument,
@@ -5,10 +12,19 @@ import {
   type RentalContractRecord,
 } from './rental-contracts';
 
+/* Xử lý «cleanupTemporaryContractExports» trong phạm vi hợp đồng. */
 export async function cleanupTemporaryContractExports(): Promise<void> {
   // No persistent temporary files are written on web.
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!params.token», «!authoritative», «typeof document === 'undefined'».
+ * Nhận «params: { roomId: number contractId: number token: string signal: AbortSignal }» từ bên gọi.
+ * Điểm gọi chính gồm «fetchRoomContractsFull», «latestList.find», «buildContractHtmlDocument», «document.createElement», «iframe.setAttribute», «document.body.appendChild».
+ * Các lời gọi cập nhật gồm «setTimeout».
+ * Xử lý lỗi qua «HostError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 export async function exportContractDocument(params: {
   roomId: number;
   contractId: number;

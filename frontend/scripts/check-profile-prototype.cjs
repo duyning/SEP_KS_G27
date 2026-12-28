@@ -1,3 +1,8 @@
+/*
+ * Module Tài khoản và phân quyền · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-profile-prototype.cjs» cho tài khoản và phân quyền.
+ * check-profile-prototype.cjs · F00082 · docs/modules/M06.md.
+ */
 const assert=require('node:assert/strict');const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1WQAAAAASUVORK5CYII=','base64');
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});try{

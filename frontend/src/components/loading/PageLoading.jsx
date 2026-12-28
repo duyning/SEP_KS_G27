@@ -1,9 +1,23 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý «PageLoading».
+ * Phụ thuộc nội bộ gồm «BrandEmblem.jsx», «loading-policy.js».
+ * Được tham chiếu từ «index.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PageLoading».
+ * PageLoading.jsx · F00337 · docs/modules/M04.md.
+ */
 import BrandEmblem from './BrandEmblem.jsx';
 import {
   DEFAULT_PAGE_LOADING_MESSAGE,
   normalizeLoadingMessage
 } from './loading-policy.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «className».
+ * Nhận «{ message = DEFAULT_PAGE_LOADING_MESSAGE, logoSrc = '', className = '' }» từ bên gọi.
+ * Điểm gọi chính gồm «normalizeLoadingMessage».
+ * Trả về cây giao diện cho React render.
+ */
 /**
  * Content-area loader rendered inside an existing layout shell (e.g. PortalLayout)
  * while a lazy-loaded page or route transition is loading.

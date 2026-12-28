@@ -1,3 +1,9 @@
+/*
+ * Module Bản đồ và địa chỉ · Kiểm thử.
+ * Bao phủ các hành vi của bản đồ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «map-location.js».
+ * map-location.test.js · F00861 · docs/modules/M09.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { roomCoordinates, directionsUrl, accommodationDetailUrl } from '../src/services/map-location.js';

@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho tìm kiếm với nhóm bộ chọn như «.prototype-search», «.nh-search-origin-marker», «.nh-origin-pin-wrap», «.nh-origin-pin-label».
+ * Được tham chiếu từ «SearchPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * search-redesign.css · F00773 · docs/modules/M04.md.
+ */
 /* ==========================================================================
    NestHub | Modern Real Estate Marketplace Search & Map Redesign
    Scoped under .prototype-search to safely override .prototype-home resets.

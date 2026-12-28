@@ -1,3 +1,11 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho tài liệu.
+ * Phụ thuộc nội bộ gồm «DocumentDtos.java», «RentalContract.java», «RentalContractRepository.java».
+ * Được tham chiếu từ «DocumentProcessingOrchestrator.java», «DocumentIntelligenceBenchmarkTest.java», «DocumentIntelligenceUnitTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «DocumentBusinessValidator», «validateIdentityFields», «validateContractFields», «checkConflicts», «parseDate», «validateMoney», «validateNonNegativeDecimal».
+ * DocumentBusinessValidator.java · F01439 · docs/modules/M03.md. Bảng liên quan gồm rental_contracts.
+ */
 package org.hlrcs.document.validation;
 
 import lombok.RequiredArgsConstructor;
@@ -13,6 +21,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.*;
 
+/* Cung cấp «DocumentBusinessValidator» trong phạm vi tài liệu. */
 /**
  * Spring Boot domain & business rule validator for Identity Cards and Rental Contracts.
  * Validates string-preserved CCCD/CMND, date chronology, financial numbers, conflicts, and overlapping active contracts.
@@ -22,6 +31,12 @@ import java.util.*;
 public class DocumentBusinessValidator {
     private final RentalContractRepository contractRepository;
 
+    /*
+     * Thao tác chính đi qua «fields.isEmpty», «issues.add», «buildReport», «checkConflicts», «valueOf».
+     * Đầu vào gồm «fields» (Map<String, ExtractedField>).
+     * Trả về «ValidationReport».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.confirmExtraction», «DocumentProcessingOrchestrator.verifyIdentityFields», «DocumentProcessingOrchestrator.runIdentityPipeline».
+     */
     public ValidationReport validateIdentityFields(Map<String, ExtractedField> fields) {
         List<ValidationIssue> issues = new ArrayList<>();
         if (fields == null || fields.isEmpty()) {
@@ -73,6 +88,13 @@ public class DocumentBusinessValidator {
         return buildReport(issues);
     }
 
+    /*
+     * Thao tác chính đi qua «issues.add», «buildReport», «checkConflicts», «valueOf», «tenantName.isEmpty».
+     * Đầu vào gồm «fields» (Map<String, ExtractedField>), «roomId» · phòng cần xử lý (Integer), «strictForConfirmation» (boolean).
+     * Trả về «ValidationReport».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.confirmExtraction», «DocumentProcessingOrchestrator.previewContractTemplate», «DocumentProcessingOrchestrator.runContractPipeline».
+     * H06662 · rental_contracts.
+     */
     public ValidationReport validateContractFields(Map<String, ExtractedField> fields, Integer roomId, boolean strictForConfirmation) {
         List<ValidationIssue> issues = new ArrayList<>();
         if (fields == null) {
@@ -136,6 +158,11 @@ public class DocumentBusinessValidator {
         return buildReport(issues);
     }
 
+    /*
+     * Thao tác chính đi qua «fields.values», «field.verificationStatus», «issues.add», «field.fieldName».
+     * Đầu vào gồm «fields» (Map<String, ExtractedField>), «issues» (List<ValidationIssue>).
+     * Điểm gọi trong mã gồm «DocumentBusinessValidator.validateIdentityFields», «DocumentBusinessValidator.validateContractFields».
+     */
     private static void checkConflicts(Map<String, ExtractedField> fields, List<ValidationIssue> issues) {
         for (ExtractedField field : fields.values()) {
             if (field.verificationStatus() == VerificationStatus.CONFLICT) {
@@ -149,6 +176,13 @@ public class DocumentBusinessValidator {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «raw.isBlank», «LocalDate.parse», «raw.strip», «issues.add».
+     * Đầu vào gồm «raw» (String), «field» (String), «label» (String), «issues» (List<ValidationIssue>).
+     * Trả về «LocalDate» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(raw == null || raw.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «DocumentBusinessValidator.validateIdentityFields», «DocumentBusinessValidator.validateContractFields».
+     */
     private static LocalDate parseDate(String raw, String field, String label, List<ValidationIssue> issues) {
         if (raw == null || raw.isBlank()) return null;
         try {
@@ -159,6 +193,11 @@ public class DocumentBusinessValidator {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «raw.isBlank», «issues.add», «Long.parseLong», «raw.replaceAll».
+     * Đầu vào gồm «raw» (String), «field» (String), «label» (String), «required» (boolean), «mustBePositive» (boolean), «issues» (List<ValidationIssue>).
+     * Điểm gọi trong mã gồm «DocumentBusinessValidator.validateContractFields».
+     */
     private static void validateMoney(String raw, String field, String label, boolean required, boolean mustBePositive, List<ValidationIssue> issues) {
         if (raw == null || raw.isBlank()) {
             if (required) {
@@ -178,6 +217,12 @@ public class DocumentBusinessValidator {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «raw.isBlank», «raw.replace», «val.compareTo», «issues.add».
+     * Đầu vào gồm «raw» (String), «field» (String), «label» (String), «issues» (List<ValidationIssue>).
+     * Điểm dừng trong thân hàm gồm «(raw == null || raw.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «DocumentBusinessValidator.validateContractFields».
+     */
     private static void validateNonNegativeDecimal(String raw, String field, String label, List<ValidationIssue> issues) {
         if (raw == null || raw.isBlank()) return;
         try {
@@ -190,12 +235,25 @@ public class DocumentBusinessValidator {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «fields.get», «f.normalizedValue».
+     * Đầu vào gồm «fields» (Map<String, ExtractedField>), «key» (String).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(f == null || f.normalizedValue() == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «DocumentBusinessValidator.validateIdentityFields», «DocumentBusinessValidator.validateContractFields».
+     */
     private static String valueOf(Map<String, ExtractedField> fields, String key) {
         ExtractedField f = fields.get(key);
         if (f == null || f.normalizedValue() == null) return "";
         return String.valueOf(f.normalizedValue()).strip();
     }
 
+    /*
+     * Thao tác chính đi qua «issues.stream», «i.severity».
+     * Đầu vào gồm «issues» (List<ValidationIssue>).
+     * Trả về «ValidationReport».
+     * Điểm gọi trong mã gồm «DocumentBusinessValidator.validateIdentityFields», «DocumentBusinessValidator.validateContractFields».
+     */
     private static ValidationReport buildReport(List<ValidationIssue> issues) {
         int errors = (int) issues.stream().filter(i -> "ERROR".equals(i.severity())).count();
         int warnings = (int) issues.stream().filter(i -> "WARNING".equals(i.severity())).count();

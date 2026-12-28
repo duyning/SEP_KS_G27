@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp thành phần giao diện xử lý nhà trọ.
+ * Phụ thuộc nội bộ gồm «HostPlans.jsx», «MotionUI.jsx», «ApplicationActions.jsx», «ApplicationDetailDrawer.jsx», «ApplicationInformationCard.jsx», «ApplicationNextSteps.jsx», «ApplicationReviewProgress.jsx».
+ * Được tham chiếu từ «RegistrationWizard.jsx», «HostPropertyCreatePage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ApplicationStatusSkeleton», «PropertyApplicationStatusPage», «onVisible», «registrationRecords», «activeRecord», «handleSelectRecord», «handleRegisterAnotherClick».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * PropertyApplicationStatusPage.jsx · F00374 · docs/modules/M05.md. Các thao tác có thể đi qua A00271.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -41,6 +50,7 @@ const HERO_ICONS = {
   info: Info,
 };
 
+/* Trả về cây giao diện cho React render. */
 function ApplicationStatusSkeleton() {
   return (
     <div className="pas-root" role="status" aria-label="Đang tải thông tin hồ sơ đăng ký nhà trọ">
@@ -82,12 +92,22 @@ function ApplicationStatusSkeleton() {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «nextId != null», «controller.signal.aborted || !mountedRef.current», «Array.isArray(data?.records)».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []», «useEffect [requestedRegistrationId, initialApplication?.registrationId]», «useEffect [revision, initialApplication]».
+ * Điểm gọi chính gồm «useState», «useHostPlan», «hostPlan.remaining», «useRef», «Number», «document.addEventListener».
+ * Các lời gọi cập nhật gồm «setSelectedId», «setRecordsState», «setRegisterAnotherError», «setCheckingNew».
+ * Xử lý lỗi qua «err».
+ * Trả về cây giao diện cho React render.
+ */
 export default function PropertyApplicationStatusPage({
   initialApplication = null,
   requestedRegistrationId = null,
   onSelectApplication = null,
   onRegisterAnother = null,
 }) {
+  /* Trạng thái «recordsState» được cập nhật qua «setRecordsState» trong «PropertyApplicationStatusPage». */
   const [recordsState, setRecordsState] = useState({
     loading: !initialApplication,
     refreshing: false,
@@ -95,15 +115,21 @@ export default function PropertyApplicationStatusPage({
     error: '',
     unauthorized: false,
   });
+  /* Trạng thái «selectedId» được cập nhật qua «setSelectedId» trong «PropertyApplicationStatusPage». */
   const [selectedId, setSelectedId] = useState(
     () => requestedRegistrationId ?? initialApplication?.registrationId ?? null
   );
+  /* Trạng thái «drawerOpen» được cập nhật qua «setDrawerOpen». */
   const [drawerOpen, setDrawerOpen] = useState(false);
+  /* Trạng thái «checkingNew» được cập nhật qua «setCheckingNew» trong «PropertyApplicationStatusPage». */
   const [checkingNew, setCheckingNew] = useState(false);
   const hostPlan = useHostPlan();
   const propertyQuotaReached = hostPlan?.remaining('properties') === 0;
+  /* Trạng thái «registerAnotherError» được cập nhật qua «setRegisterAnotherError» trong «PropertyApplicationStatusPage». */
   const [registerAnotherError, setRegisterAnotherError] = useState('');
+  /* Trạng thái «revision» được cập nhật qua «setRevision». K01780 · Nơi đặt lại gồm onVisible. */
   const [revision, setRevision] = useState(0);
+  /* Giữ «mountedRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -113,13 +139,19 @@ export default function PropertyApplicationStatusPage({
     };
   }, []);
 
+  /* Hiệu ứng liên quan đến «setSelectedId», «Number» khi phụ thuộc thay đổi, gồm «requestedRegistrationId», «initialApplication.registrationId». */
   useEffect(() => {
     const nextId = requestedRegistrationId ?? initialApplication?.registrationId ?? null;
     if (nextId != null) setSelectedId(Number(nextId));
   }, [requestedRegistrationId, initialApplication?.registrationId]);
 
   // Refresh live status whenever the host returns to the tab (no polling interval loop)
+  /* Hiệu ứng liên quan đến «setRevision», «document.addEventListener», «document.removeEventListener» với danh sách phụ thuộc rỗng. Hàm trả về phụ trách dọn dẹp. K01784 · Có nhánh dọn tài nguyên qua document.removeEventListener. */
   useEffect(() => {
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «document.visibilityState === 'visible'».
+     * Các lời gọi cập nhật gồm «setRevision».
+     */
     const onVisible = () => {
       if (document.visibilityState === 'visible') setRevision((v) => v + 1);
     };
@@ -127,6 +159,7 @@ export default function PropertyApplicationStatusPage({
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
 
+  /* Hiệu ứng liên quan đến «setRecordsState», «Boolean», «catch» khi phụ thuộc thay đổi, gồm «revision», «initialApplication». Hàm trả về phụ trách dọn dẹp. K01785 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     const controller = new AbortController();
     setRecordsState((prev) => ({
@@ -163,6 +196,11 @@ export default function PropertyApplicationStatusPage({
     return () => controller.abort();
   }, [revision, initialApplication]);
 
+  /* Tính lại «registrationRecords» khi phụ thuộc thay đổi, gồm «recordsState.records», «initialApplication». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ».
+   * Điểm gọi chính gồm «filter», «list.some», «Number».
+   */
   const registrationRecords = useMemo(() => {
     const list = (recordsState.records || []).filter((item) => item?.registrationId != null);
     if (
@@ -174,6 +212,11 @@ export default function PropertyApplicationStatusPage({
     return list;
   }, [recordsState.records, initialApplication]);
 
+  /* Tính lại «activeRecord» khi phụ thuộc thay đổi, gồm «selectedId», «registrationRecords», «initialApplication», «recordsState.records». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «selectedId != null», «matchedFromList», «matchesInitial».
+   * Điểm gọi chính gồm «findApplicationById», «Number», «mergeApplicationRecord», «registrationRecords.find», «includes», «normalizeApplicationStatus».
+   */
   const activeRecord = useMemo(() => {
     const matchedFromList =
       selectedId != null ? findApplicationById(registrationRecords, selectedId) : null;
@@ -206,6 +249,12 @@ export default function PropertyApplicationStatusPage({
     return initialApplication || null;
   }, [selectedId, registrationRecords, initialApplication, recordsState.records]);
 
+  /* Giữ tham chiếu hàm «handleSelectRecord» khi phụ thuộc thay đổi, gồm «onSelectApplication». */
+  /*
+   * Điểm gọi chính gồm «Number», «onSelectApplication».
+   * Nhận «registrationId» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setSelectedId», «setRegisterAnotherError».
+   */
   const handleSelectRecord = useCallback(
     (registrationId) => {
       setSelectedId(Number(registrationId));
@@ -215,6 +264,13 @@ export default function PropertyApplicationStatusPage({
     [onSelectApplication]
   );
 
+  /* Giữ tham chiếu hàm «handleRegisterAnotherClick» khi phụ thuộc thay đổi, gồm «checkingNew», «onRegisterAnother», «propertyQuotaReached». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «checkingNew || propertyQuotaReached», «!mountedRef.current», «eligibility?.canRegister».
+   * Điểm gọi chính gồm «hostApi.registrationEligibility», «onRegisterAnother».
+   * Các lời gọi cập nhật gồm «setCheckingNew», «setRegisterAnotherError».
+   * Xử lý lỗi qua «err».
+   */
   const handleRegisterAnotherClick = useCallback(async () => {
     if (checkingNew || propertyQuotaReached) return;
     setCheckingNew(true);
@@ -254,7 +310,7 @@ export default function PropertyApplicationStatusPage({
         <h2>Không có quyền truy cập hồ sơ</h2>
         <p>Tài khoản của bạn không có quyền xem hồ sơ này hoặc phiên đăng nhập đã hết hạn.</p>
         <div className="pas-state-actions">
-          <Link className="pas-btn pas-btn-primary" to="/host/property">
+          <Link className="pas-btn pas-btn-primary" /* «Về Nhà trọ của tôi» · Đích «/host/property». E01956. */ to="/host/property">
             Về Nhà trọ của tôi
           </Link>
         </div>
@@ -274,12 +330,12 @@ export default function PropertyApplicationStatusPage({
           <MotionButton
             type="button"
             className="pas-btn pas-btn-primary"
-            onClick={() => setRevision((v) => v + 1)}
+            /* cập nhật qua setRevision. E01957. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setRevision((v) => v + 1)}
           >
             <RefreshCw size={15} aria-hidden="true" />
             <span>Thử lại</span>
           </MotionButton>
-          <Link className="pas-btn pas-btn-secondary" to="/host/property">
+          <Link className="pas-btn pas-btn-secondary" /* «Về Nhà trọ của tôi» · Đích «/host/property». E01958. */ to="/host/property">
             Về Nhà trọ của tôi
           </Link>
         </div>
@@ -309,19 +365,19 @@ export default function PropertyApplicationStatusPage({
             <MotionButton
               type="button"
               className="pas-btn pas-btn-primary"
-              onClick={handleRegisterAnotherClick}
+              /* khóa khi checkingNew || propertyQuotaReached · hiển thị phụ thuộc nhánh của onRegisterAnother · xét checkingNew || propertyQuotaReached · có thể gọi GET /api/host/property-registrations/eligibility · cập nhật qua setCheckingNew, setRegisterAnotherError. E01959 → H01585. Tra nơi truyền E02018, E02735. Đích có thể có A00271. */ onClick={handleRegisterAnotherClick}
               disabled={checkingNew || propertyQuotaReached}
             >
               <Plus size={16} aria-hidden="true" />
               <span>{propertyQuotaReached ? 'Đã đạt hạn mức nhà trọ' : 'Đăng ký nhà trọ'}</span>
             </MotionButton>
           ) : (
-            <Link className="pas-btn pas-btn-primary" to="/host/property/new?mode=create">
+            <Link className="pas-btn pas-btn-primary" /* Đích «/host/property/new?mode=create» · hiển thị phụ thuộc nhánh của onRegisterAnother. E01960. */ to="/host/property/new?mode=create">
               <Plus size={16} aria-hidden="true" />
               <span>Đăng ký nhà trọ</span>
             </Link>
           )}
-          <Link className="pas-btn pas-btn-secondary" to="/host/property">
+          <Link className="pas-btn pas-btn-secondary" /* «Nhà trọ của tôi» · Đích «/host/property». E01961. */ to="/host/property">
             Nhà trọ của tôi
           </Link>
         </div>
@@ -338,19 +394,19 @@ export default function PropertyApplicationStatusPage({
     <div className="pas-root" data-status={status}>
       {/* BREADCRUMB */}
       <nav className="pas-breadcrumb" aria-label="Đường dẫn trang">
-        <Link to="/host/property">Quản lý nhà trọ</Link>
+        <Link /* «Quản lý nhà trọ» · Đích «/host/property». E01962. */ to="/host/property">Quản lý nhà trọ</Link>
         <ChevronRight size={14} aria-hidden="true" />
         {onRegisterAnother ? (
           <button
             type="button"
             className="pas-breadcrumb-link"
-            onClick={handleRegisterAnotherClick}
+            /* khóa khi checkingNew || propertyQuotaReached · hiển thị phụ thuộc nhánh của onRegisterAnother · xét checkingNew || propertyQuotaReached · có thể gọi GET /api/host/property-registrations/eligibility · cập nhật qua setCheckingNew, setRegisterAnotherError. E01963 → H01585. Tra nơi truyền E02018, E02735. Đích có thể có A00271. */ onClick={handleRegisterAnotherClick}
             disabled={checkingNew || propertyQuotaReached}
           >
             {propertyQuotaReached ? 'Đã đạt hạn mức nhà trọ' : 'Đăng ký nhà trọ'}
           </button>
         ) : (
-          <Link to="/host/property/new?mode=create">Đăng ký nhà trọ</Link>
+          <Link /* «Đăng ký nhà trọ» · Đích «/host/property/new?mode=create» · hiển thị phụ thuộc nhánh của onRegisterAnother. E01964. */ to="/host/property/new?mode=create">Đăng ký nhà trọ</Link>
         )}
         <ChevronRight size={14} aria-hidden="true" />
         <span aria-current="page">Theo dõi hồ sơ</span>
@@ -372,7 +428,7 @@ export default function PropertyApplicationStatusPage({
           type="button"
           className="pas-refresh-btn"
           disabled={recordsState.refreshing}
-          onClick={() => setRevision((v) => v + 1)}
+          /* «Kiểm tra lại trạng thái mới nhất từ hệ thống» · khóa khi recordsState.refreshing · cập nhật qua setRevision. E01965. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setRevision((v) => v + 1)}
           title="Kiểm tra lại trạng thái mới nhất từ hệ thống"
         >
           <RefreshCw
@@ -402,7 +458,7 @@ export default function PropertyApplicationStatusPage({
                   role="tab"
                   aria-selected={isSelected}
                   className={`pas-switcher-chip${isSelected ? ' is-active' : ''}`}
-                  onClick={() => handleSelectRecord(item.registrationId)}
+                  /* hiển thị phụ thuộc registrationRecords.length > 1 · cập nhật qua setSelectedId, setRegisterAnotherError. E01966 → H01584. Tra nơi truyền E02734. */ onClick={() => handleSelectRecord(item.registrationId)}
                 >
                   <span className={`pas-dot is-${itemMeta.tone}`} aria-hidden="true" />
                   <span className="pas-switcher-name">{item.name}</span>
@@ -419,7 +475,7 @@ export default function PropertyApplicationStatusPage({
         <div className="pas-inline-alert" role="alert">
           <AlertCircle size={16} aria-hidden="true" />
           <span>Không thể đồng bộ lại trạng thái mới nhất: {recordsState.error}</span>
-          <button type="button" onClick={() => setRevision((v) => v + 1)}>
+          <button type="button" /* «Thử lại» · hiển thị phụ thuộc recordsState.error · cập nhật qua setRevision. E01967. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setRevision((v) => v + 1)}>
             Thử lại
           </button>
         </div>
@@ -483,7 +539,7 @@ export default function PropertyApplicationStatusPage({
           <ApplicationActions
             record={activeRecord}
             loadingDetail={recordsState.refreshing && !activeRecord.address && !activeRecord.documents}
-            onViewDetail={() => setDrawerOpen(true)}
+            /* cập nhật qua setDrawerOpen. E01968. Setter cục bộ, xem effect khi giá trị đổi. */ onViewDetail={() => setDrawerOpen(true)}
           />
         </div>
 
@@ -497,7 +553,7 @@ export default function PropertyApplicationStatusPage({
                 type="button"
                 className="pas-register-another-btn"
                 disabled={checkingNew || propertyQuotaReached}
-                onClick={handleRegisterAnotherClick}
+                /* khóa khi checkingNew || propertyQuotaReached · hiển thị phụ thuộc onRegisterAnother · xét checkingNew || propertyQuotaReached · có thể gọi GET /api/host/property-registrations/eligibility · cập nhật qua setCheckingNew, setRegisterAnotherError. E01969 → H01585. Tra nơi truyền E02018, E02735. Đích có thể có A00271. */ onClick={handleRegisterAnotherClick}
               >
                 {checkingNew ? (
                   <LoaderCircle size={15} className="spin" aria-hidden="true" />
@@ -521,7 +577,7 @@ export default function PropertyApplicationStatusPage({
         open={drawerOpen}
         record={activeRecord}
         loading={recordsState.refreshing && !activeRecord.documents}
-        onClose={() => setDrawerOpen(false)}
+        /* cập nhật qua setDrawerOpen. E01970. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setDrawerOpen(false)}
       />
     </div>
   );

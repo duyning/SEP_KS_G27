@@ -1,3 +1,9 @@
+/*
+ * Module Xem phòng và lịch hẹn · Kiểm thử.
+ * Bao phủ các hành vi của lịch xem phòng qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «loadTs», «require», «createViewingModule», «getApiBase», «get», «requestJson».
+ * viewing-appointments.test.ts · F01239 · docs/modules/M11.md.
+ */
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,6 +14,12 @@ import { runInNewContext } from 'node:vm';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 
+/*
+ * Điểm gọi chính gồm «readFileSync», «ts.transpileModule», «runInNewContext».
+ * Nhận «relPath: string», «mocks: Record<string, unknown> = {}» từ bên gọi.
+ * Điểm gọi trong mã gồm «createViewingModule».
+ * H05990 được tham chiếu từ createViewingModule.
+ */
 function loadTs<T>(relPath: string, mocks: Record<string, unknown> = {}): T {
   const src = readFileSync(new URL(relPath, import.meta.url), 'utf8');
   const transpiled = ts.transpileModule(src, {
@@ -17,6 +29,11 @@ function loadTs<T>(relPath: string, mocks: Record<string, unknown> = {}): T {
   runInNewContext(transpiled, {
     module: mod,
     exports: mod.exports,
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «id in mocks».
+     * Nhận «id: string» từ bên gọi.
+     * Xử lý lỗi qua «Error».
+     */
     require: (id: string) => {
       if (id in mocks) return mocks[id];
       throw new Error(`Unexpected require: ${id}`);
@@ -43,6 +60,10 @@ function loadTs<T>(relPath: string, mocks: Record<string, unknown> = {}): T {
   return mod.exports as T;
 }
 
+/*
+ * Điểm gọi chính gồm «loadTs».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ */
 function createViewingModule(options: {
   token?: string | null;
   requestJson?: (url: string, init: RequestInit) => Promise<{ response: Response; result: unknown }>;
@@ -51,6 +72,7 @@ function createViewingModule(options: {
     '../src/services/viewing-appointments.ts',
     {
       './accommodations': {
+        /* Đọc hoặc tra cứu «getApiBase» trong phạm vi lịch xem phòng. */
         getApiBase: () => 'https://api.nesthub.test',
         requestJson:
           options.requestJson ??
@@ -60,6 +82,10 @@ function createViewingModule(options: {
       },
       './auth': {
         tokenStore: {
+          /*
+           * Các điều kiện ảnh hưởng đến kết quả gồm «options.token === undefined».
+           * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+           */
           get: async () => (options.token === undefined ? 'jwt-renter' : options.token),
         },
       },
@@ -185,6 +211,12 @@ test('canModifyPendingViewing and groupAppointments match exact backend rules', 
 test('viewingApi calls exact Spring Boot endpoints for create, update, cancel, pending, and list', async () => {
   const calls: { url: string; method?: string; body?: string }[] = [];
   const mod = createViewingModule({
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «url.includes('/cancel')», «url.includes('?page=')».
+     * Nhận «url» · địa chỉ, «init» từ bên gọi.
+     * Điểm gọi chính gồm «calls.push», «url.includes».
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     requestJson: async (url, init) => {
       calls.push({ url, method: init.method, body: init.body as string | undefined });
       if (url.includes('/cancel')) {

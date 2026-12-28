@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «community-feed.js», «community.js».
+ * Điểm đọc đầu tiên gồm «getItem», «reply».
+ * community-feed.test.js · F00830 · docs/modules/M08.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFeedFilters, appendFeedPosts, retryFeedRead } from '../src/services/community-feed.js';
@@ -33,11 +40,15 @@ test('appending feed batches preserves order and removes duplicated IDs', () => 
 });
 
 test('feed API sends the cursor with filters and rejects unapproved public posts or repeated cursors', async () => {
-  globalThis.localStorage = { getItem: () => null };
-  globalThis.sessionStorage = { getItem: () => null };
+  globalThis.localStorage = { /* Đọc hoặc tra cứu «getItem» trong phạm vi cộng đồng. */ getItem: () => null };
+  globalThis.sessionStorage = { /* Đọc hoặc tra cứu «getItem» trong phạm vi cộng đồng. */ getItem: () => null };
   const counts = { ALL: 1, ROOMMATE: 1, ROOM_TRANSFER: 0, SECOND_HAND: 0 };
   const saved = { id: 1, type: 'ROOMMATE', title: 'Tìm người ở ghép', content: 'Phòng có điều hòa',
     authorName: 'Người đăng', status: 'APPROVED', price: null };
+  /*
+   * Xử lý «reply» trong phạm vi cộng đồng.
+   * Nhận «data» từ bên gọi.
+   */
   const reply = data => new Response(JSON.stringify({ success: true, data }), { status: 200 });
   globalThis.fetch = async url => {
     const params = new URL(url, 'https://local.test').searchParams;

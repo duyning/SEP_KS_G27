@@ -1,3 +1,12 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Web React.
+ * Cung cấp thành phần giao diện xử lý phòng · điện nước.
+ * Phụ thuộc nội bộ gồm «HostManagementShell.jsx», «PortalUI.jsx», «MotionUI.jsx», «useRealtime.js», «host-management.js», «room-types.js», «room-utilities.js».
+ * Được tham chiếu từ «HostRoomsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «amountText», «UtilityField», «UtilityRoomCard», «markTouched», «visibleErrors», «handleChange», «renderInput».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * RoomUtilitiesPage.jsx · F00237 · docs/modules/M01.md. Các thao tác có thể đi qua A00349.
+ */
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import useRealtime from '../hooks/useRealtime.js';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -47,8 +56,21 @@ import '../styles/room-utilities.css';
 
 const PAGE_SIZE = 25;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value === null || value === undefined».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «money».
+ * Điểm gọi trong mã gồm «UtilityRoomCard».
+ * H00959 được tham chiếu từ UtilityRoomCard.
+ */
 const amountText = value => (value === null || value === undefined ? '—' : money(value));
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «errorMessage», «hint», «suffix».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useId», «join», «filter», «Boolean».
+ * Trả về cây giao diện cho React render.
+ */
 function UtilityField({
   label,
   name,
@@ -86,11 +108,11 @@ function UtilityField({
           aria-labelledby={`${id}-label`}
           aria-invalid={Boolean(errorMessage)}
           aria-describedby={describedBy}
-          onChange={event =>
+          /* «placeholder» · điểm xử lý onChange, event.target.value.replace. E00885. */ onChange={event =>
             onChange(name, type === 'text' ? event.target.value.replace(',', '.') : event.target.value)
           }
-          onBlur={() => onBlurField?.(name)}
-          onKeyDown={onEnterKey}
+          /* «placeholder» · điểm xử lý onBlurField. E00886. */ onBlur={() => onBlurField?.(name)}
+          /* «placeholder» · điểm xử lý onEnterKey. E00887. */ onKeyDown={onEnterKey}
         />
         {suffix && <span className="hu-suffix" aria-hidden="true">{suffix}</span>}
       </span>
@@ -100,7 +122,7 @@ function UtilityField({
   );
 }
 
-const UtilityRoomCard = memo(function UtilityRoomCard({
+const UtilityRoomCard = memo(/* Các điều kiện ảnh hưởng đến kết quả gồm «!edited», «prev[fieldName]», «showAllErrors». Nhận «giá trị theo khai báo» từ bên gọi. Hook và phụ thuộc trực tiếp gồm «useEffect [edited]», «useCallback []», «useMemo [showAllErrors, validation.errors, touchedFields, edited]». Điểm gọi chính gồm «useId», «useShouldReduceMotion», «useState», «filter», «key.endsWith», «isUtilityRowFinal». Các lời gọi cập nhật gồm «setTouchedFields». Trả về cây giao diện cho React render. */ function UtilityRoomCard({
   rowKeyId,
   propertyId,
   row,
@@ -119,16 +141,29 @@ const UtilityRoomCard = memo(function UtilityRoomCard({
 }) {
   const titleId = useId();
   const reduceMotion = useShouldReduceMotion();
+  /* Trạng thái «touchedFields» được cập nhật qua «setTouchedFields» trong «UtilityRoomCard». */
   const [touchedFields, setTouchedFields] = useState({});
 
+  /* Hiệu ứng liên quan đến «setTouchedFields» khi phụ thuộc thay đổi, gồm «edited». */
   useEffect(() => {
     if (!edited) setTouchedFields({});
   }, [edited]);
 
+  /* Giữ tham chiếu hàm «markTouched» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «prev[fieldName]».
+   * Nhận «fieldName» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setTouchedFields».
+   */
   const markTouched = useCallback(fieldName => {
     setTouchedFields(prev => (prev[fieldName] ? prev : { ...prev, [fieldName]: true }));
   }, []);
 
+  /* Tính lại «visibleErrors» khi phụ thuộc thay đổi, gồm «showAllErrors», «validation.errors», «touchedFields», «edited». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «showAllErrors», «touchedFields[key]».
+   * Điểm gọi chính gồm «filter», «key.endsWith».
+   */
   const visibleErrors = useMemo(() => {
     if (showAllErrors) return validation.errors;
     return Object.fromEntries(
@@ -171,20 +206,31 @@ const UtilityRoomCard = memo(function UtilityRoomCard({
   const effectiveOccupants =
     draft.occupantCount === '' ? draft.suggestedOccupants : draft.occupantCount;
 
+  /* Giữ tham chiếu hàm «handleChange» khi phụ thuộc thay đổi, gồm «onFieldChange», «row». */
+  /*
+   * Điểm gọi chính gồm «onFieldChange».
+   * Nhận «name» · tên, «value» từ bên gọi.
+   */
   const handleChange = useCallback(
     (name, value) => onFieldChange(row, name, value),
     [onFieldChange, row]
   );
 
+  /*
+   * Trả về cây giao diện cho React render.
+   * Nhận «name» · tên, «label», «options = {}» từ bên gọi.
+   * Điểm gọi trong mã gồm «UtilityRoomCard».
+   * H00965 được tham chiếu từ UtilityRoomCard.
+   */
   const renderInput = (name, label, options = {}) => (
     <UtilityField
       name={name}
       label={label}
       draft={draft}
       errors={visibleErrors}
-      onChange={handleChange}
-      onBlurField={markTouched}
-      onEnterKey={onEnterKey}
+      /* «label» · gọi tiếp onFieldChange. E00888 → H00964. */ onChange={handleChange}
+      /* «label» · xét prev[fieldName] · cập nhật qua setTouchedFields. E00889 → H00962. */ onBlurField={markTouched}
+      /* «label» · điểm xử lý onEnterKey. E00890. */ onEnterKey={onEnterKey}
       {...options}
     />
   );
@@ -272,7 +318,7 @@ const UtilityRoomCard = memo(function UtilityRoomCard({
           <button
             type="button"
             className="hm-btn hu-tenancy-link"
-            onClick={() => onNavigateTenancy(`/host/rooms?propertyId=${propertyId}&detailRoomId=${row.roomId}`)}
+            /* hiển thị phụ thuộc nhánh của row.issue. E00891. */ onClick={() => onNavigateTenancy(`/host/rooms?propertyId=${propertyId}&detailRoomId=${row.roomId}`)}
           >
             <span>Bổ sung hồ sơ đợt thuê</span>
             <ExternalLink size={14} aria-hidden="true" />
@@ -324,8 +370,8 @@ const UtilityRoomCard = memo(function UtilityRoomCard({
                 aria-labelledby={`${titleId}-water-mode`}
                 data-utility-input="true"
                 value={draft.waterMode}
-                onChange={event => handleChange('waterMode', event.target.value)}
-                onKeyDown={onEnterKey}
+                /* hiển thị phụ thuộc nhánh của row.issue. E00892 → H00964. */ onChange={event => handleChange('waterMode', event.target.value)}
+                /* hiển thị phụ thuộc nhánh của row.issue. E00893. */ onKeyDown={onEnterKey}
               >
                 <option value="METER">Theo đồng hồ (m³)</option>
                 <option value="PER_PERSON">Theo đầu người</option>
@@ -405,6 +451,14 @@ const UtilityRoomCard = memo(function UtilityRoomCard({
   );
 });
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Object.keys(edits).length», «!controller.signal.aborted», «!hasEdits».
+ * Nhận «{ property, properties }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [month, propertyId, retried]», «useEffect []», «useMemo [ledgerRows, edits]».
+ * Điểm gọi chính gồm «useId», «useNavigate», «useToast», «useSearchParams», «params.get», «utilityCurrentMonth».
+ * Các lời gọi cập nhật gồm «setNotice», «setRetried», «setLedger», «setError», «setEdits», «setAttempted».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RoomUtilitiesPage({ property, properties }) {
   const filtersId = useId();
   const navigate = useNavigate();
@@ -412,33 +466,49 @@ export default function RoomUtilitiesPage({ property, properties }) {
   const [params, setParams] = useSearchParams();
   const month = params.get('month') || utilityCurrentMonth();
 
+  /* Trạng thái «ledger» được cập nhật qua «setLedger» trong «RoomUtilitiesPage». K00951 · Nơi đặt lại gồm saveValidBatch. */
   const [ledger, setLedger] = useState(null);
+  /* Trạng thái «error» được cập nhật qua «setError» trong «RoomUtilitiesPage». K00952 · Nơi đặt lại gồm onConfirm, showFailure, saveValidBatch. */
   const [error, setError] = useState('');
+  /* Trạng thái «notice» được cập nhật qua «setNotice» trong «RoomUtilitiesPage». K00953 · Nơi đặt lại gồm onConfirm, saveValidBatch. */
   const [notice, setNotice] = useState('');
+  /* Trạng thái «pending» được cập nhật qua «setPending». K00954 · Nơi đặt lại gồm saveValidBatch. */
   const [pending, setPending] = useState(false);
+  /* Trạng thái «retried» được cập nhật qua «setRetried» trong «RoomUtilitiesPage». */
   const [retried, setRetried] = useState(0);
+  /* Trạng thái «edits» được cập nhật qua «setEdits» trong «RoomUtilitiesPage». K00956 · Nơi đặt lại gồm onConfirm, saveValidBatch. */
   const [edits, setEdits] = useState({});
   useRealtime(()=>{
     if(Object.keys(edits).length){setNotice('Có dữ liệu điện nước mới. Hãy lưu hoặc bỏ bản chỉnh sửa rồi làm mới để đối chiếu.');return;}
     setRetried(value=>value+1);
   },{types:['utility.*']});
+  /* Trạng thái «attempted» được cập nhật qua «setAttempted» trong «RoomUtilitiesPage». K00958 · Nơi đặt lại gồm onConfirm, focusFirstInvalidCard, saveValidBatch. */
   const [attempted, setAttempted] = useState(false);
+  /* Trạng thái «justSavedKeys» được cập nhật qua «setJustSavedKeys». K00959 · Nơi đặt lại gồm saveValidBatch. */
   const [justSavedKeys, setJustSavedKeys] = useState(() => new Set());
+  /* Trạng thái «searchQuery» được cập nhật qua «setSearchQuery». K00960 · Nơi đặt lại gồm handlePropertyChange, handleMonthChange, clearLocalFilters. */
   const [searchQuery, setSearchQuery] = useState(params.get('q') || '');
+  /* Trạng thái «page» · trang kết quả được cập nhật qua «setPage» trong «RoomUtilitiesPage». K00961 · Nơi đặt lại gồm focusFirstInvalidCard. */
   const [page, setPage] = useState(1);
+  /* Trạng thái «pendingLeave» được cập nhật qua «setPendingLeave» trong «RoomUtilitiesPage». K00962 · Nơi đặt lại gồm onConfirm, handleDiscardEdits. */
   const [pendingLeave, setPendingLeave] = useState(null); // { title, message, confirmLabel, onConfirm }
 
   const floor = params.get('floor') || '';
   const roomFilter = params.get('roomId') || '';
   const needsWork = params.get('pending') === '1';
 
+  /* Giữ «requestRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const requestRef = useRef(null);
+  /* Giữ «errorRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const errorRef = useRef(null);
+  /* Giữ «listRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const listRef = useRef(null);
+  /* Giữ «savedFlashTimerRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const savedFlashTimerRef = useRef(null);
 
   const { propertyId } = property;
 
+  /* Hiệu ứng liên quan đến «setLedger», «setError», «setNotice» khi phụ thuộc thay đổi, gồm «month», «propertyId», «retried». Hàm trả về phụ trách dọn dẹp. K00967 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     const controller = new AbortController();
     setLedger(null);
@@ -458,6 +528,7 @@ export default function RoomUtilitiesPage({ property, properties }) {
     return () => controller.abort();
   }, [month, propertyId, retried]);
 
+  /* Hiệu ứng liên quan đến «clearTimeout» với danh sách phụ thuộc rỗng. K00968 · Có nhánh dọn tài nguyên qua requestRef.current?.abort, clearTimeout. */
   useEffect(() => () => {
     requestRef.current?.abort();
     clearTimeout(savedFlashTimerRef.current);
@@ -465,7 +536,11 @@ export default function RoomUtilitiesPage({ property, properties }) {
 
   const ledgerRows = ledger?.rows || [];
   const previewMonth = Boolean(ledger && ledger.month > ledger.currentMonth);
+  /* Tính lại «batch» khi phụ thuộc thay đổi, gồm «ledgerRows», «edits». */
+  /* Điểm gọi chính gồm «partitionUtilitySaveBatch». */
   const batch = useMemo(() => partitionUtilitySaveBatch(ledgerRows, edits), [ledgerRows, edits]);
+  /* Tính lại «stats» khi phụ thuộc thay đổi, gồm «ledgerRows», «edits». */
+  /* Điểm gọi chính gồm «summarizeUtilityStats». */
   const stats = useMemo(() => summarizeUtilityStats(ledgerRows, edits), [ledgerRows, edits]);
 
   const hasEdits = stats.dirty > 0;
@@ -473,9 +548,15 @@ export default function RoomUtilitiesPage({ property, properties }) {
   const invalidDirtyCount = stats.invalidDirty;
 
   // Warn browser tab close/reload if unsaved changes exist.
+  /* Hiệu ứng liên quan đến «event.preventDefault», «window.addEventListener», «window.removeEventListener» khi phụ thuộc thay đổi, gồm «hasEdits». Hàm trả về phụ trách dọn dẹp. K00971 · Có nhánh dọn tài nguyên qua window.removeEventListener. */
   useEffect(() => {
     if (!hasEdits) return undefined;
+    /*
+     * Điểm gọi chính gồm «event.preventDefault».
+     * Nhận «event» · sự kiện từ bên gọi.
+     */
     const onBeforeUnload = event => {
+      /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
       event.preventDefault();
       event.returnValue = '';
     };
@@ -483,11 +564,18 @@ export default function RoomUtilitiesPage({ property, properties }) {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [hasEdits]);
 
+  /* Tính lại «floors» khi phụ thuộc thay đổi, gồm «ledgerRows». */
+  /* Điểm gọi chính gồm «sort», «ledgerRows.map», «formatFloorHeading». */
   const floors = useMemo(
     () => [...new Set(ledgerRows.map(row => formatFloorHeading(row.floor)))].sort(compareFloorNames),
     [ledgerRows]
   );
 
+  /* Tính lại «roomOptions» khi phụ thuộc thay đổi, gồm «ledgerRows», «floor». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «floor».
+   * Điểm gọi chính gồm «ledgerRows.filter», «formatFloorHeading», «scoped.map», «String».
+   */
   const roomOptions = useMemo(() => {
     const scoped = floor
       ? ledgerRows.filter(row => formatFloorHeading(row.floor) === floor)
@@ -495,6 +583,11 @@ export default function RoomUtilitiesPage({ property, properties }) {
     return [...new Map(scoped.map(row => [String(row.roomId), row.roomNumber]))];
   }, [ledgerRows, floor]);
 
+  /* Tính lại «filteredRows» khi phụ thuộc thay đổi, gồm «ledgerRows», «floor», «roomFilter», «needsWork», «searchQuery». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «floor && formatFloorHeading(row.floor) !== floor», «roomFilter && String(row.roomId) !== roomFilter», «needsWork && !row.issue && isUtilityRowFinal(row)».
+   * Điểm gọi chính gồm «toLowerCase», «searchQuery.trim», «ledgerRows.filter», «formatFloorHeading», «String», «isUtilityRowFinal».
+   */
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return ledgerRows.filter(row => {
@@ -512,11 +605,21 @@ export default function RoomUtilitiesPage({ property, properties }) {
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
+  /* Tính lại «visibleRows» khi phụ thuộc thay đổi, gồm «filteredRows», «safePage». */
+  /* Điểm gọi chính gồm «filteredRows.slice». */
   const visibleRows = useMemo(() => {
     const start = (safePage - 1) * PAGE_SIZE;
     return filteredRows.slice(start, start + PAGE_SIZE);
   }, [filteredRows, safePage]);
 
+  /* Giữ tham chiếu hàm «updateFilterParam» khi phụ thuộc thay đổi, gồm «params», «setParams». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «value === null || value === undefined || value === '' || value === false».
+   * Nhận «updates» từ bên gọi.
+   * Điểm gọi chính gồm «forEach», «next.delete», «next.set», «String».
+   * Các lời gọi cập nhật gồm «setPage», «setParams».
+   * Điểm gọi trong mã gồm «clearLocalFilters».
+   */
   const updateFilterParam = useCallback(
     updates => {
       const next = new URLSearchParams(params);
@@ -533,6 +636,14 @@ export default function RoomUtilitiesPage({ property, properties }) {
     [params, setParams]
   );
 
+  /* Giữ tham chiếu hàm «guardNavigation» khi phụ thuộc thay đổi, gồm «hasEdits», «stats.dirty». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!hasEdits».
+   * Nhận «actionLabel», «onProceed» từ bên gọi.
+   * Điểm gọi chính gồm «onProceed».
+   * Các lời gọi cập nhật gồm «setPendingLeave».
+   * Điểm gọi trong mã gồm «RoomUtilitiesPage», «handlePropertyChange», «handleMonthChange».
+   */
   const guardNavigation = useCallback(
     (actionLabel, onProceed) => {
       if (!hasEdits) {
@@ -543,6 +654,10 @@ export default function RoomUtilitiesPage({ property, properties }) {
         title: 'Bạn có thay đổi chưa lưu',
         message: `Hiện có ${stats.dirty} bản ghi điện nước đã chỉnh sửa nhưng chưa lưu. Nếu ${actionLabel}, các thay đổi này sẽ bị hủy.`,
         confirmLabel: 'Bỏ thay đổi & tiếp tục',
+        /*
+         * Điểm gọi chính gồm «onProceed».
+         * Các lời gọi cập nhật gồm «setPendingLeave», «setEdits», «setAttempted».
+         */
         onConfirm: () => {
           setPendingLeave(null);
           setEdits({});
@@ -554,6 +669,13 @@ export default function RoomUtilitiesPage({ property, properties }) {
     [hasEdits, stats.dirty]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «String(nextPropertyId) === String(propertyId)».
+   * Nhận «nextPropertyId» từ bên gọi.
+   * Điểm gọi chính gồm «String», «guardNavigation».
+   * Các lời gọi cập nhật gồm «setSearchQuery», «setParams».
+   * H00977 nhận thao tác từ E00897.
+   */
   const handlePropertyChange = nextPropertyId => {
     if (String(nextPropertyId) === String(propertyId)) return;
     guardNavigation('chuyển nhà trọ', () => {
@@ -562,6 +684,13 @@ export default function RoomUtilitiesPage({ property, properties }) {
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!nextMonth || nextMonth === month», «floor», «roomFilter».
+   * Nhận «nextMonth» từ bên gọi.
+   * Điểm gọi chính gồm «guardNavigation», «String», «next.set».
+   * Các lời gọi cập nhật gồm «setSearchQuery», «setParams».
+   * H00978 nhận thao tác từ E00898.
+   */
   const handleMonthChange = nextMonth => {
     if (!nextMonth || nextMonth === month) return;
     guardNavigation('đổi tháng ghi', () => {
@@ -573,12 +702,18 @@ export default function RoomUtilitiesPage({ property, properties }) {
     });
   };
 
+  /* Điểm gọi chính gồm «guardNavigation», «navigate». H00979 nhận thao tác từ E00894, E00908. */
   const handleBackToRooms = () => {
     guardNavigation('rời trang Ghi điện nước', () => {
       navigate(`/host/rooms?propertyId=${propertyId}`);
     });
   };
 
+  /* Giữ tham chiếu hàm «handleNavigateTenancy» khi phụ thuộc thay đổi, gồm «guardNavigation», «navigate». */
+  /*
+   * Điểm gọi chính gồm «guardNavigation», «navigate».
+   * Nhận «href» từ bên gọi.
+   */
   const handleNavigateTenancy = useCallback(
     href => {
       guardNavigation('mở hồ sơ đợt thuê', () => navigate(href));
@@ -586,12 +721,21 @@ export default function RoomUtilitiesPage({ property, properties }) {
     [guardNavigation, navigate]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!hasEdits || pending».
+   * Các lời gọi cập nhật gồm «setPendingLeave».
+   * H00981 nhận thao tác từ E00895, E00914.
+   */
   const handleDiscardEdits = () => {
     if (!hasEdits || pending) return;
     setPendingLeave({
       title: 'Bỏ toàn bộ thay đổi chưa lưu?',
       message: `Khôi phục ${stats.dirty} mục điện nước về dữ liệu đã lưu gần nhất trên hệ thống.`,
       confirmLabel: 'Bỏ thay đổi',
+      /*
+       * Xử lý thao tác «onConfirm» trong phạm vi phòng · điện nước.
+       * Các lời gọi cập nhật gồm «setPendingLeave», «setEdits», «setAttempted», «setError», «setNotice».
+       */
       onConfirm: () => {
         setPendingLeave(null);
         setEdits({});
@@ -602,11 +746,23 @@ export default function RoomUtilitiesPage({ property, properties }) {
     });
   };
 
+  /*
+   * Điểm gọi chính gồm «updateFilterParam».
+   * Các lời gọi cập nhật gồm «setSearchQuery».
+   * Điểm gọi trong mã gồm «focusFirstInvalidCard».
+   * H00983 nhận thao tác từ E00904, E00907.
+   */
   const clearLocalFilters = () => {
     setSearchQuery('');
     updateFilterParam({ floor: '', roomId: '', pending: '', q: '' });
   };
 
+  /* Giữ tham chiếu hàm «handleFieldChange» với danh sách phụ thuộc rỗng. */
+  /*
+   * Điểm gọi chính gồm «utilityRowKey».
+   * Nhận «row», «key», «value» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setError», «setNotice», «setEdits».
+   */
   const handleFieldChange = useCallback((row, key, value) => {
     setError('');
     setNotice('');
@@ -618,6 +774,12 @@ export default function RoomUtilitiesPage({ property, properties }) {
   }, []);
 
   // Fast bulk entry: Enter advances focus to the next editable utility control; Shift+Enter moves backward.
+  /* Giữ tham chiếu hàm «handleEnterKey» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «event.key !== 'Enter'», «!container», «idx < 0».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «container.querySelectorAll», «controls.indexOf», «event.preventDefault», «target.focus», «target.select».
+   */
   const handleEnterKey = useCallback(event => {
     if (event.key !== 'Enter') return;
     const container = listRef.current;
@@ -625,6 +787,7 @@ export default function RoomUtilitiesPage({ property, properties }) {
     const controls = Array.from(container.querySelectorAll('[data-utility-input="true"]:not(:disabled)'));
     const idx = controls.indexOf(event.currentTarget);
     if (idx < 0) return;
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     event.preventDefault();
     const target = controls[idx + (event.shiftKey ? -1 : 1)];
     if (target) {
@@ -635,6 +798,13 @@ export default function RoomUtilitiesPage({ property, properties }) {
     }
   }, []);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!firstInvalid», «isHidden», «targetIdx >= 0».
+   * Điểm gọi chính gồm «filteredRows.some», «utilityRowKey», «clearLocalFilters», «findIndex», «requestAnimationFrame», «listRef.current.querySelector».
+   * Các lời gọi cập nhật gồm «setAttempted», «setPage».
+   * Điểm gọi trong mã gồm «saveValidBatch».
+   * H00986 nhận thao tác từ E00906.
+   */
   const focusFirstInvalidCard = () => {
     setAttempted(true);
     const firstInvalid = batch.invalidItems[0];
@@ -657,12 +827,26 @@ export default function RoomUtilitiesPage({ property, properties }) {
     });
   };
 
+  /*
+   * Điểm gọi chính gồm «toast», «requestAnimationFrame», «errorRef.current.focus».
+   * Nhận «message» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setError».
+   * Điểm gọi trong mã gồm «saveValidBatch».
+   * H00987 được tham chiếu từ saveValidBatch.
+   */
   const showFailure = message => {
     setError(message);
     toast?.(message, 'error');
     requestAnimationFrame(() => errorRef.current?.focus());
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «requestRef.current || pending || !ledger?.editable», «batch.validItems.length === 0», «batch.invalidItems.length > 0».
+   * Điểm gọi chính gồm «focusFirstInvalidCard», «showFailure», «batch.validItems.map», «roomUtilitiesApi.save», «utilityPayload», «filter».
+   * Các lời gọi cập nhật gồm «setAttempted», «setPending», «setError», «setLedger», «setEdits», «setJustSavedKeys».
+   * Xử lý lỗi qua «failure».
+   * H00988 nhận thao tác từ E00896, E00915.
+   */
   async function saveValidBatch() {
     if (requestRef.current || pending || !ledger?.editable) return;
     setAttempted(true);
@@ -723,6 +907,8 @@ export default function RoomUtilitiesPage({ property, properties }) {
     }
   }
 
+  /* Tính lại «rowContexts» khi phụ thuộc thay đổi, gồm «visibleRows», «ledgerRows», «edits», «batch.invalidItems». */
+  /* Điểm gọi chính gồm «map», «batch.invalidItems.filter», «visibleRows.map», «utilityRowKey», «findCarriedHandover», «buildUtilityDraft». */
   const rowContexts = useMemo(() => {
     const blockedKeys = new Set(batch.invalidItems.filter(i => i.blockedByPrior).map(i => i.key));
     return visibleRows.map(row => {
@@ -754,7 +940,7 @@ export default function RoomUtilitiesPage({ property, properties }) {
             <button
               type="button"
               className="hm-btn hu-back-btn"
-              onClick={handleBackToRooms}
+              /* «Quay lại Danh sách phòng» · gọi tiếp guardNavigation, navigate. E00894 → H00979. */ onClick={handleBackToRooms}
               title="Quay lại Danh sách phòng"
             >
               <ArrowLeft size={16} aria-hidden="true" />
@@ -781,7 +967,7 @@ export default function RoomUtilitiesPage({ property, properties }) {
                 type="button"
                 className="hm-btn hu-discard-btn"
                 disabled={pending}
-                onClick={handleDiscardEdits}
+                /* khóa khi pending · hiển thị phụ thuộc hasEdits · xét !hasEdits || pending · cập nhật qua setPendingLeave. E00895 → H00981. */ onClick={handleDiscardEdits}
               >
                 <RotateCcw size={15} aria-hidden="true" />
                 <span>Bỏ thay đổi</span>
@@ -791,7 +977,7 @@ export default function RoomUtilitiesPage({ property, properties }) {
               type="button"
               className="hm-btn hm-btn-primary hu-save-btn"
               disabled={validDirtyCount === 0 || pending || !ledger?.editable}
-              onClick={saveValidBatch}
+              /* khóa khi validDirtyCount === 0 || pending || !ledger?.editable · xét requestRef.current || pending || !ledger?.editable · có thể gọi POST /api/host/room-utilities · cập nhật qua setAttempted, setPending, setError. E00896 → H00988. Đích có thể có A00349. */ onClick={saveValidBatch}
               title={
                 validDirtyCount === 0 && invalidDirtyCount > 0
                   ? `Có ${invalidDirtyCount} bản ghi chưa hợp lệ cần sửa trước khi lưu`
@@ -821,7 +1007,7 @@ export default function RoomUtilitiesPage({ property, properties }) {
                 aria-labelledby={`${filtersId}-property`}
                 value={propertyId}
                 disabled={pending}
-                onChange={event => handlePropertyChange(event.target.value)}
+                /* khóa khi pending · xét String(nextPropertyId) === String(propertyId) · cập nhật qua setSearchQuery, setParams. E00897 → H00977. */ onChange={event => handlePropertyChange(event.target.value)}
               >
                 {properties.map(item => (
                   <option key={item.propertyId} value={item.propertyId}>
@@ -840,7 +1026,7 @@ export default function RoomUtilitiesPage({ property, properties }) {
                 min="1900-01"
                 max="9998-12"
                 disabled={pending}
-                onChange={event => handleMonthChange(event.target.value)}
+                /* khóa khi pending · xét !nextMonth || nextMonth === month · cập nhật qua setSearchQuery, setParams. E00898 → H00978. */ onChange={event => handleMonthChange(event.target.value)}
               />
             </label>
 
@@ -849,7 +1035,7 @@ export default function RoomUtilitiesPage({ property, properties }) {
               <select
                 aria-labelledby={`${filtersId}-floor`}
                 value={floor}
-                onChange={event => updateFilterParam({ floor: event.target.value, roomId: '' })}
+                /* xét value === null || value === undefined || value === '' || value === false · cập nhật qua setPage, setParams. E00899 → H00974. */ onChange={event => updateFilterParam({ floor: event.target.value, roomId: '' })}
               >
                 <option value="">Tất cả tầng</option>
                 {floors.map(value => (
@@ -865,7 +1051,7 @@ export default function RoomUtilitiesPage({ property, properties }) {
               <select
                 aria-labelledby={`${filtersId}-room`}
                 value={roomFilter}
-                onChange={event => updateFilterParam({ roomId: event.target.value })}
+                /* xét value === null || value === undefined || value === '' || value === false · cập nhật qua setPage, setParams. E00900 → H00974. */ onChange={event => updateFilterParam({ roomId: event.target.value })}
               >
                 <option value="">Tất cả phòng</option>
                 {roomOptions.map(([id, number]) => (
@@ -885,7 +1071,7 @@ export default function RoomUtilitiesPage({ property, properties }) {
                   type="search"
                   placeholder="Mã phòng, tên người thuê…"
                   value={searchQuery}
-                  onChange={event => {
+                  /* «Mã phòng, tên người thuê…» · cập nhật qua setSearchQuery, setPage. E00901. */ onChange={event => {
                     const val = event.target.value;
                     setSearchQuery(val);
                     setPage(1);
@@ -896,7 +1082,7 @@ export default function RoomUtilitiesPage({ property, properties }) {
                     type="button"
                     className="hu-search-clear"
                     aria-label="Xóa từ khóa tìm kiếm"
-                    onClick={() => {
+                    /* «Xóa từ khóa tìm kiếm» · hiển thị phụ thuộc searchQuery · cập nhật qua setSearchQuery, setPage. E00902. */ onClick={() => {
                       setSearchQuery('');
                       setPage(1);
                     }}
@@ -911,7 +1097,7 @@ export default function RoomUtilitiesPage({ property, properties }) {
               <input
                 type="checkbox"
                 checked={needsWork}
-                onChange={event => updateFilterParam({ pending: event.target.checked ? '1' : '' })}
+                /* xét value === null || value === undefined || value === '' || value === false · cập nhật qua setPage, setParams. E00903 → H00974. */ onChange={event => updateFilterParam({ pending: event.target.checked ? '1' : '' })}
               />
               <span>Chỉ hiện mục chưa chốt</span>
             </label>
@@ -953,7 +1139,7 @@ export default function RoomUtilitiesPage({ property, properties }) {
               )}
 
               {hasActiveLocalFilters && (
-                <button type="button" className="hu-clear-filters-btn" onClick={clearLocalFilters}>
+                <button type="button" className="hu-clear-filters-btn" /* hiển thị phụ thuộc hasActiveLocalFilters · cập nhật qua setSearchQuery. E00904 → H00983. */ onClick={clearLocalFilters}>
                   <Filter size={13} aria-hidden="true" />
                   <span>Xóa bộ lọc</span>
                 </button>
@@ -975,7 +1161,7 @@ export default function RoomUtilitiesPage({ property, properties }) {
             <AlertCircle size={17} aria-hidden="true" />
             <span>{error}</span>
             {!ledger && (
-              <button type="button" className="hm-btn hu-retry-btn" onClick={() => setRetried(v => v + 1)}>
+              <button type="button" className="hm-btn hu-retry-btn" /* «Thử lại» · hiển thị phụ thuộc !ledger · cập nhật qua setRetried. E00905. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setRetried(v => v + 1)}>
                 Thử lại
               </button>
             )}
@@ -1005,7 +1191,7 @@ export default function RoomUtilitiesPage({ property, properties }) {
                 ? ` Bạn vẫn có thể lưu ngay ${validDirtyCount} mục hợp lệ.`
                 : ' Hoàn thiện các trường lỗi để bật nút lưu.'}
             </span>
-            <button type="button" className="hu-inline-link" onClick={focusFirstInvalidCard}>
+            <button type="button" className="hu-inline-link" /* «Đi tới mục cần sửa» · hiển thị phụ thuộc invalidDirtyCount > 0 · xét !firstInvalid · cập nhật qua setAttempted, setPage. E00906 → H00986. */ onClick={focusFirstInvalidCard}>
               Đi tới mục cần sửa
             </button>
           </div>
@@ -1043,11 +1229,11 @@ export default function RoomUtilitiesPage({ property, properties }) {
                     : 'Chỉ các phòng có hồ sơ đợt thuê hoạt động trong tháng hoặc đang thuê cần bổ sung hồ sơ mới hiển thị tại đây.'}
                 </p>
                 {ledgerRows.length > 0 ? (
-                  <button type="button" className="hm-btn" onClick={clearLocalFilters}>
+                  <button type="button" className="hm-btn" /* «Hiển thị tất cả phòng ( )» · hiển thị phụ thuộc nhánh của ledgerRows.length > 0 · cập nhật qua setSearchQuery. E00907 → H00983. */ onClick={clearLocalFilters}>
                     Hiển thị tất cả phòng ({ledgerRows.length})
                   </button>
                 ) : (
-                  <button type="button" className="hm-btn" onClick={handleBackToRooms}>
+                  <button type="button" className="hm-btn" /* «Về danh sách phòng» · hiển thị phụ thuộc nhánh của ledgerRows.length > 0. E00908 → H00979. */ onClick={handleBackToRooms}>
                     Về danh sách phòng
                   </button>
                 )}
@@ -1080,9 +1266,9 @@ export default function RoomUtilitiesPage({ property, properties }) {
                       editable={ledger.editable && !pending}
                       preview={previewMonth}
                       carried={ctx.carried}
-                      onFieldChange={handleFieldChange}
-                      onEnterKey={handleEnterKey}
-                      onNavigateTenancy={handleNavigateTenancy}
+                      /* hiển thị phụ thuộc nhánh của filteredRows.length === 0 · cập nhật qua setError, setNotice, setEdits. E00909 → H00984. */ onFieldChange={handleFieldChange}
+                      /* hiển thị phụ thuộc nhánh của filteredRows.length === 0 · xét event.key !== 'Enter'. E00910 → H00985. */ onEnterKey={handleEnterKey}
+                      /* hiển thị phụ thuộc nhánh của filteredRows.length === 0. E00911 → H00980. */ onNavigateTenancy={handleNavigateTenancy}
                     />
                   ))}
                 </div>
@@ -1098,7 +1284,7 @@ export default function RoomUtilitiesPage({ property, properties }) {
                         type="button"
                         className="hm-btn"
                         disabled={safePage <= 1}
-                        onClick={() => setPage(p => Math.max(1, p - 1))}
+                        /* khóa khi safePage <= 1 · hiển thị phụ thuộc totalPages > 1 · cập nhật qua setPage. E00912. */ onClick={() => setPage(p => Math.max(1, p - 1))}
                       >
                         <ChevronLeft size={15} aria-hidden="true" />
                         <span>Trang trước</span>
@@ -1107,7 +1293,7 @@ export default function RoomUtilitiesPage({ property, properties }) {
                         type="button"
                         className="hm-btn"
                         disabled={safePage >= totalPages}
-                        onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                        /* khóa khi safePage >= totalPages · hiển thị phụ thuộc totalPages > 1 · cập nhật qua setPage. E00913. */ onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                       >
                         <span>Trang sau</span>
                         <ChevronRight size={15} aria-hidden="true" />
@@ -1127,14 +1313,14 @@ export default function RoomUtilitiesPage({ property, properties }) {
                       </span>
                     </div>
                     <div className="hu-sticky-actions">
-                      <button type="button" className="hm-btn" disabled={pending} onClick={handleDiscardEdits}>
+                      <button type="button" className="hm-btn" disabled={pending} /* «Bỏ thay đổi» · khóa khi pending · hiển thị phụ thuộc hasEdits · xét !hasEdits || pending · cập nhật qua setPendingLeave. E00914 → H00981. */ onClick={handleDiscardEdits}>
                         Bỏ thay đổi
                       </button>
                       <MotionButton
                         type="button"
                         className="hm-btn hm-btn-primary"
                         disabled={validDirtyCount === 0 || pending || !ledger?.editable}
-                        onClick={saveValidBatch}
+                        /* khóa khi validDirtyCount === 0 || pending || !ledger?.editable · hiển thị phụ thuộc hasEdits · xét requestRef.current || pending || !ledger?.editable · có thể gọi POST /api/host/room-utilities · cập nhật qua setAttempted, setPending, setError. E00915 → H00988. Đích có thể có A00349. */ onClick={saveValidBatch}
                       >
                         {pending ? <LoaderCircle size={15} className="spin" aria-hidden="true" /> : <Save size={15} aria-hidden="true" />}
                         <span>{pending ? 'Đang lưu…' : `Lưu và chốt (${validDirtyCount})`}</span>
@@ -1149,16 +1335,16 @@ export default function RoomUtilitiesPage({ property, properties }) {
 
         {/* UNSAVED CHANGES / DISCARD CONFIRMATION MODAL */}
         {pendingLeave && (
-          <Modal title={pendingLeave.title} onClose={() => setPendingLeave(null)} className="hu-confirm-modal">
+          <Modal title={pendingLeave.title} /* «pendingLeave.title» · hiển thị phụ thuộc pendingLeave · cập nhật qua setPendingLeave. E00916. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setPendingLeave(null)} className="hu-confirm-modal">
             <p className="hu-confirm-copy">{pendingLeave.message}</p>
             <footer className="hu-confirm-footer">
-              <MotionButton type="button" className="hm-btn" onClick={() => setPendingLeave(null)}>
+              <MotionButton type="button" className="hm-btn" /* «Ở lại trang» · hiển thị phụ thuộc pendingLeave · cập nhật qua setPendingLeave. E00917. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setPendingLeave(null)}>
                 Ở lại trang
               </MotionButton>
               <MotionButton
                 type="button"
                 className="hm-btn hm-btn-primary"
-                onClick={pendingLeave.onConfirm}
+                /* hiển thị phụ thuộc pendingLeave. E00918. */ onClick={pendingLeave.onConfirm}
               >
                 {pendingLeave.confirmLabel}
               </MotionButton>

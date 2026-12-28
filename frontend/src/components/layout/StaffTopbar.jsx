@@ -1,8 +1,21 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý vận hành.
+ * Phụ thuộc nội bộ gồm «Button.jsx», «AuthContext.jsx».
+ * Điểm đọc đầu tiên gồm «StaffTopbar».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * StaffTopbar.jsx · F00332 · docs/modules/M04.md.
+ */
 import UIButton from '../common/Button.jsx';
 import { Link } from 'react-router-dom';
 import { Bell, ExternalLink, Menu, User } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 
+/*
+ * Điểm gọi chính gồm «useAuth».
+ * Nhận «{ title = 'Bảng điều khiển Nhân viên', onToggleSidebar }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export default function StaffTopbar({ title = 'Bảng điều khiển Nhân viên', onToggleSidebar }) {
   const { user } = useAuth();
 
@@ -14,7 +27,7 @@ export default function StaffTopbar({ title = 'Bảng điều khiển Nhân viê
           id="btnToggleSidebarMobile"
           className="btn-toggle-sidebar"
           aria-label="Mở menu điều hướng"
-          onClick={onToggleSidebar}
+          /* «Mở menu điều hướng» · điểm xử lý onToggleSidebar. E01698. */ onClick={onToggleSidebar}
         >
           <Menu size={22} />
         </UIButton>
@@ -29,14 +42,14 @@ export default function StaffTopbar({ title = 'Bảng điều khiển Nhân viê
 
       <div className="topbar-right">
         {/* View Public Site CTA */}
-        <Link to="/" className="btn-view-public-site" title="Xem giao diện tìm kiếm phòng của người thuê">
+        <Link /* «Xem giao diện tìm kiếm phòng của người thuê» · Đích «/». E01699. */ to="/" className="btn-view-public-site" title="Xem giao diện tìm kiếm phòng của người thuê">
           <ExternalLink size={15} />
           <span className="hide-mobile">Trang người thuê</span>
         </Link>
 
         {/* Topbar Notification Bell */}
         <Link
-          to="/notifications"
+          /* «Thông báo» · Đích «/notifications». E01700. */ to="/notifications"
           className="p-icon"
           title="Thông báo"
           aria-label="Thông báo"
@@ -59,7 +72,7 @@ export default function StaffTopbar({ title = 'Bảng điều khiển Nhân viê
         {/* User profile link */}
         {user && (
           <Link
-            to="/profile"
+            /* «Hồ sơ cá nhân» · Đích «/profile» · hiển thị phụ thuộc user. E01701. */ to="/profile"
             className="user-profile-badge"
             title="Hồ sơ cá nhân"
             style={{

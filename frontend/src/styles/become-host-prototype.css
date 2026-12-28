@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ với nhóm bộ chọn như «.prototype-become-host».
+ * Được tham chiếu từ «BecomeHostPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * become-host-prototype.css · F00651 · docs/modules/M04.md.
+ */
 /* Original become-host.css scoped to the React page. */
 /**
  * HL_RCS | BECOME A HOST STYLESHEET (become-host.css)

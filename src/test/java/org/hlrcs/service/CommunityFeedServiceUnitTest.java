@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng · dịch vụ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «AuthService.java», «CommunityService.java».
+ * Điểm đọc đầu tiên gồm «CommunityFeedServiceUnitTest», «F», «token», «feedCases».
+ * CommunityFeedServiceUnitTest.java · F01957 · docs/modules/M08.md. Bảng liên quan gồm posts.
+ */
 package org.hlrcs.service;
 import jakarta.persistence.*;
 import jakarta.persistence.criteria.*;
@@ -11,19 +18,39 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng · dịch vụ.
+ * Kế thừa «CommunityUnitSupport».
+ */
 class CommunityFeedServiceUnitTest extends CommunityUnitSupport {
+    /* Cung cấp «F» trong phạm vi «F». */
     static class F {
         EntityManager em=mock(EntityManager.class);PostRepository posts=mock(PostRepository.class);CommunityService community=mock(CommunityService.class);AuthService auth=mock(AuthService.class);
-        CommunityFeedService s=new CommunityFeedService(em,posts,community,auth,JSON);Post p=post();
+        CommunityFeedService s=new CommunityFeedService(em,posts,community,auth,JSON,mock(AdvertisementDeliveryService.class));Post p=post();
         @SuppressWarnings("unchecked") TypedQuery<Post> query=mock(TypedQuery.class,RETURNS_SELF);
         @SuppressWarnings("unchecked") TypedQuery<Object[]> totals=mock(TypedQuery.class,RETURNS_SELF);
+        /*
+         * Khởi tạo «F» và nhận cấu hình hoặc phụ thuộc qua tham số.
+         * Thao tác chính đi qua «when», «auth.getCurrentUser», «p.getAuthor», «posts.findById», «Optional.of».
+         * H10212 · posts.
+         */
         @SuppressWarnings("unchecked") F(){when(auth.getCurrentUser()).thenReturn(p.getAuthor());when(posts.findById(10)).thenReturn(Optional.of(p));
             CriteriaBuilder cb=mock(CriteriaBuilder.class,RETURNS_DEEP_STUBS);when(em.getCriteriaBuilder()).thenReturn(cb);
             when(em.createQuery(any(CriteriaQuery.class))).thenReturn(query);when(query.getResultList()).thenReturn(List.of());
             when(em.createQuery(anyString(),eq(Object[].class))).thenReturn(totals);when(totals.getResultList()).thenReturn(List.of());
             when(community.responses(anyList(),anyBoolean())).thenAnswer(i->{List<Post> rows=i.getArgument(0);return rows.stream().map(x->new org.hlrcs.dto.response.CommunityPostResponse(x.getPostId(),1,"ROOMMATE","Roommate",x.getTitle(),x.getDescription(),x.getPrice(),x.getLocation(),"Contact",null,null,null,x.getStatus().name(),null,null,null,null,null,List.of(),List.of(),0,null)).toList();});}
+        /*
+         * Thao tác chính đi qua «c.put», «JSON.writeValueAsString», «Arrays.asList», «c.putAll», «Base64.getUrlEncoder».
+         * Đầu vào gồm «change» (Map<String, Object>).
+         * Trả về «String».
+         */
         String token(Map<String,Object> change){var c=new HashMap<String,Object>();c.put("id",10);c.put("time","2026-11-20T00:00:00");c.put("price",1000);c.put("scope",JSON.writeValueAsString(Arrays.asList(null,"ALL","","all","newest")));c.putAll(change);return Base64.getUrlEncoder().withoutPadding().encodeToString(JSON.writeValueAsBytes(c));}
     }
+    /*
+     * Thao tác chính đi qua «add», «when», «f.posts.countByAuthor_UserId», «assertEquals», «f.s.mineCount».
+     * Trả về «List<DynamicTest>» với các giá trị trực tiếp như «cases».
+     * T01188 đối chiếu qua assertEquals, verifyNoInteractions, assertFalse. Thiết lập phụ thuộc qua when.
+     */
     @TestFactory List<DynamicTest> feedCases(){
         add("CommunityFeedService.mineCount","Normal","caller=1; repository count=7","Count restricted to caller",()->{F f=new F();when(f.posts.countByAuthor_UserId(1)).thenReturn(7L);assertEquals(7,f.s.mineCount());});
         for(boolean mine:List.of(false,true))for(String condition:List.of("missing","approved-owner","pending-owner","approved-other","pending-other"))add("CommunityFeedService.one","Normal","mine="+mine+", "+condition,"Public requires APPROVED; private requires ownership; absent =>404",()->{

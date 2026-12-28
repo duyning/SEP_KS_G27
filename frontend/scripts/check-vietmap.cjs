@@ -1,3 +1,8 @@
+/*
+ * Module Bản đồ và địa chỉ · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-vietmap.cjs» cho bản đồ và địa chỉ.
+ * check-vietmap.cjs · F00134 · docs/modules/M09.md.
+ */
 // API data are fixtures. LIVE_VIETMAP=1 additionally uses real paid raster tiles.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');

@@ -1,13 +1,22 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho cộng đồng · báo cáo · AI.
+ * Điểm đọc đầu tiên gồm «CommunityReportAiPolicy», «Rule», «Finding», «system», «schema», «uncertain», «validate».
+ * CommunityReportAiPolicy.java · F01749 · docs/modules/M08.md.
+ */
 package org.hlrcs.service;
 
 import tools.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.util.*;
 
+/* Cung cấp «CommunityReportAiPolicy» trong phạm vi cộng đồng · báo cáo · AI. */
 /** Shared source of policy labels, prompt and server-side recommendation guards. */
 public final class CommunityReportAiPolicy {
+    /* Khởi tạo «CommunityReportAiPolicy» và nhận cấu hình hoặc phụ thuộc qua tham số. */
     private CommunityReportAiPolicy() {}
     public static final String VERSION = "REPORT_ASSIST_V1";
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Rule». */
     public record Rule(String code, String label, String criteria) {}
     public static final List<Rule> RULES = List.of(
             new Rule("EXPLICIT_SEXUAL", "Tình dục hoặc khỏa thân rõ ràng", "Hành vi tình dục, bộ phận sinh dục hoặc khỏa thân mang tính tình dục rõ ràng. Bikini, vai trần, bán thân hay trang phục thông thường không tự động vi phạm."),
@@ -23,9 +32,14 @@ public final class CommunityReportAiPolicy {
             new Rule("NO_VISIBLE_VIOLATION", "Chưa thấy vi phạm trong dữ liệu", "Chỉ mô tả phạm vi dữ liệu đã xem; không có nghĩa report sai hoặc người đăng đáng tin tuyệt đối.")
     );
     private static final Set<String> DIRECT = Set.of("EXPLICIT_SEXUAL", "THREATS_HARASSMENT", "GRAPHIC_VIOLENCE", "ILLEGAL_TRADE", "EXPLICIT_SCAM", "SPAM", "DIRECT_CONTRADICTION", "OFF_TOPIC");
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Finding». */
     public record Finding(String source, Integer mediaId, String assessment, String rule, String explanation,
                           String postQuote, String postQuote2, String reportQuote, Integer timestampSeconds) {}
 
+    /*
+     * Thao tác chính đi qua «RULES.stream», «r.code», «r.criteria», «java.util.stream.Collectors.joining».
+     * Trả về «String».
+     */
     public static String system() {
         return """
             You assist an ADMIN reviewing a report on a Vietnamese student housing/community post.
@@ -49,6 +63,10 @@ public final class CommunityReportAiPolicy {
             Rules:
             """ + RULES.stream().map(r -> r.code() + ": " + r.criteria()).collect(java.util.stream.Collectors.joining("\n"));
     }
+    /*
+     * Thao tác chính đi qua «RULES.stream».
+     * Trả về «Map<String, Object>».
+     */
     public static Map<String, Object> schema() {
         return Map.of("type", "object", "properties", Map.of(
                 "assessment", Map.of("type", "string", "enum", List.of("VIOLATION", "NEEDS_REVIEW", "NO_VISIBLE_VIOLATION")),
@@ -57,9 +75,22 @@ public final class CommunityReportAiPolicy {
                 "reportQuote", Map.of("type", "string"), "timestampSeconds", Map.of("type", "integer")),
                 "required", List.of("assessment", "rule", "explanation", "postQuote", "postQuote2", "reportQuote"));
     }
+    /*
+     * Xử lý «uncertain» trong phạm vi cộng đồng · báo cáo · AI.
+     * Đầu vào gồm «source» (String), «mediaId» (Integer), «message» (String).
+     * Trả về «Finding».
+     * Điểm gọi trong mã gồm «CommunityReportAiPolicy.validate».
+     */
     public static Finding uncertain(String source, Integer mediaId, String message) {
         return new Finding(source, mediaId, "NEEDS_REVIEW", "INSUFFICIENT_EVIDENCE", message, "", "", "", null);
     }
+    /*
+     * Thao tác chính đi qua «result.path», «uncertain», «text», «RULES.stream», «r.code».
+     * Đầu vào gồm «result» (JsonNode), «source» (String), «mediaId» (Integer), «postText» (String), «reportText» (String), «video» (boolean).
+     * Trả về «Finding».
+     * Có nhánh phát sinh «IOException».
+     * Điểm dừng trong thân hàm gồm «(….equals(result.path(…).asText())) → trả về sớm».
+     */
     public static Finding validate(JsonNode result, String source, Integer mediaId, String postText, String reportText, boolean video) throws IOException {
         if ("UNSURE".equals(result.path("code").asText())) return uncertain(source, mediaId, "Nhà cung cấp AI không trả đủ dữ liệu; admin cần kiểm tra trực tiếp.");
         String assessment = text(result, "assessment", 40), rule = text(result, "rule", 50);
@@ -82,11 +113,25 @@ public final class CommunityReportAiPolicy {
                 && timestamp.asInt() < CommunityVideoService.MAX_SECONDS ? timestamp.asInt() : null;
         return new Finding(source, mediaId, assessment, rule, explanation, quote, quote2, reportQuote, seconds);
     }
+    /*
+     * Thao tác chính đi qua «node.path», «value.isTextual», «value.asText».
+     * Đầu vào gồm «node» (JsonNode), «name» · tên (String), «max» (int).
+     * Trả về «String».
+     * Có nhánh phát sinh «IOException».
+     * Điểm dừng trong thân hàm gồm «(!value.isTextual() || value.asText().length() > max) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityReportAiPolicy.validate».
+     */
     private static String text(JsonNode node, String name, int max) throws IOException {
         var value = node.path(name);
         if (!value.isTextual() || value.asText().length() > max) throw new IOException("Invalid report AI field");
         return value.asText().strip();
     }
+    /*
+     * Thao tác chính đi qua «findings.stream», «f.assessment», «DIRECT.contains», «f.rule», «f.source».
+     * Đầu vào gồm «findings» (List<Finding>).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(findings.isEmpty() || findings.stream().anyMatch((f)->….equals(f.assessment()))) → trả về sớm».
+     */
     public static String recommendation(List<Finding> findings) {
         if (findings.stream().anyMatch(f -> "VIOLATION".equals(f.assessment()) && DIRECT.contains(f.rule())
                 && Set.of("POST_TEXT", "POST_MEDIA").contains(f.source()))) return "SUGGEST_HIDE";

@@ -1,9 +1,20 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-availability-confirmation.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «main», «summary».
+ * check-availability-confirmation.cjs · F00039 · docs/modules/M04.md.
+ */
 // Browser fixtures only: every application API is intercepted; no MySQL writes.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');const path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.env.AVAILABILITY_TEST_URL||'http://127.0.0.1:5187';
 const output=path.resolve(__dirname,'../../target/availability-browser');
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «window !== window.top || location.origin !== origin», «location.pathname.startsWith('/host/')», «p==='/api/auth/me'».
+ * Điểm gọi chính gồm «fs.mkdirSync», «chromium.launch», «browser.newPage», «page.on», «errors.push», «page.addInitScript».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function main(){
  fs.mkdirSync(output,{recursive:true});
  const browser=await chromium.launch({channel:'msedge',headless:true});
@@ -16,6 +27,11 @@ async function main(){
  const type={roomTypeId:12,propertyId:1,roomType:'Studio kiểm tra độ mới',price:2200000,areaSqm:25,capacity:2,deposit:2200000,amenities:[],images:[],rooms:[],totalRooms:5,vacantRooms:2,createdAt:'2026-11-01T00:00:00Z',availabilityConfirmedAt:null,availabilityConfirmationStatus:'UNCONFIRMED',availabilityStale:false};
  const property={propertyId:1,name:'Nhà trọ kiểm thử',address:'Tân Xã, Hòa Lạc',status:'ACTIVE'};
  let fail=false,writes=0;
+ /*
+  * Xử lý «summary» trong phạm vi «check-availability-confirmation.cjs».
+  * Điểm gọi trong mã gồm «main».
+  * H00068 được tham chiếu từ main.
+  */
  const summary=()=>({propertyId:1,roomTypeId:12,propertyName:property.name,roomTypeName:type.roomType,address:property.address,price:type.price,areaSqm:25,availableRooms:type.vacantRooms,verificationStatus:'APPROVED',amenities:[],availabilityConfirmedAt:type.availabilityConfirmedAt,availabilityConfirmationStatus:type.availabilityConfirmationStatus,availabilityStale:type.availabilityStale});
  await page.route('https://**/*',route=>route.abort());
  await page.route('**/api/**',async route=>{

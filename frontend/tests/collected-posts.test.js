@@ -1,11 +1,22 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của tổng hợp qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «collected-posts.js».
+ * Điểm đọc đầu tiên gồm «getItem», «reply».
+ * collected-posts.test.js · F00827 · docs/modules/M08.md.
+ */
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { collectedPostsApi } from '../src/services/collected-posts.js';
 
 const original = { fetch: globalThis.fetch, sessionStorage: globalThis.sessionStorage, localStorage: globalThis.localStorage };
-globalThis.sessionStorage = { getItem: () => 'staff-token' };
-globalThis.localStorage = { getItem: () => null };
+globalThis.sessionStorage = { /* Đọc hoặc tra cứu «getItem» trong phạm vi tổng hợp. */ getItem: () => 'staff-token' };
+globalThis.localStorage = { /* Đọc hoặc tra cứu «getItem» trong phạm vi tổng hợp. */ getItem: () => null };
 after(() => Object.assign(globalThis, original));
+/*
+ * Xử lý «reply» trong phạm vi tổng hợp.
+ * Nhận «data» từ bên gọi.
+ */
 const reply = data => new Response(JSON.stringify({ success: true, data }));
 
 test('public lazy feed uses cursor without sending a platform token', async () => {

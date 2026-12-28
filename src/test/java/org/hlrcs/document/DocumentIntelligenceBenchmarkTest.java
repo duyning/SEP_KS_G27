@@ -1,3 +1,10 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Kiểm thử.
+ * Bao phủ các hành vi của tài liệu qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «DocumentDtos.java», «DocxContractReader.java», «DocumentReconciliationEngine.java», «DocumentBusinessValidator.java», «RentalContractRepository.java», «CitizenIdentityQr.java», «ExternalContractOcrParser.java».
+ * Điểm đọc đầu tiên gồm «DocumentIntelligenceBenchmarkTest», «CccdFixture», «ContractFixture», «runRealBenchmarkAndPrintMeasuredReport», «legacySinglePassDecode», «buildSyntheticContractDocx», «toVnDate».
+ * DocumentIntelligenceBenchmarkTest.java · F01944 · docs/modules/M03.md.
+ */
 package org.hlrcs.document;
 
 import com.google.zxing.*;
@@ -26,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 
+/* Kiểm thử các trường hợp của tài liệu. */
 /**
  * Executable real benchmark comparing Legacy Baseline vs Upgraded Hybrid Java Pipeline
  * across anonymized synthetic Vietnamese CCCD cards and Rental Contracts (DOCX/Text).
@@ -34,13 +42,16 @@ import static org.mockito.Mockito.when;
  */
 class DocumentIntelligenceBenchmarkTest {
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «CccdFixture». */
     private record CccdFixture(String id, String payload, int rotationDeg, boolean embedTopRight, boolean lowContrast,
                                String expectedId, String expectedName, String ocrIdCandidate) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý hợp đồng. */
     private record ContractFixture(String id, String tenantName, String tenantId, String tenantPhone,
                                    String startDate, String endDate, String rent, String deposit,
                                    String electricityPrice, String waterPrice, String initElec) {}
 
+    /* Thao tác chính đi qua «Runtime.getRuntime», «rt.gc», «rt.totalMemory», «rt.freeMemory», «DocumentIntelligenceUnitTests.generateQrCardPng». T01163 đối chiếu qua expectedMap.entrySet, assertThat. Thiết lập phụ thuộc qua Mockito.mock, when. */
     @Test
     void runRealBenchmarkAndPrintMeasuredReport() throws Exception {
         Runtime rt = Runtime.getRuntime();
@@ -190,6 +201,12 @@ class DocumentIntelligenceBenchmarkTest {
         assertThat(numericAccPct).isGreaterThanOrEqualTo(90.0);
     }
 
+    /*
+     * Thao tác chính đi qua «ImageIO.read», «img.getRGB», «img.getWidth», «img.getHeight», «StandardCharsets.UTF_8.name».
+     * Đầu vào gồm «bytes» (byte[]).
+     * Trả về «boolean» với các giá trị trực tiếp như «false».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceBenchmarkTest.runRealBenchmarkAndPrintMeasuredReport».
+     */
     private static boolean legacySinglePassDecode(byte[] bytes) {
         try {
             BufferedImage img = ImageIO.read(new ByteArrayInputStream(bytes));
@@ -203,6 +220,12 @@ class DocumentIntelligenceBenchmarkTest {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «doc.createParagraph», «cf.id», «cf.tenantName», «cf.tenantId», «cf.tenantPhone».
+     * Đầu vào gồm «cf» (ContractFixture).
+     * Trả về «byte[]».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceBenchmarkTest.runRealBenchmarkAndPrintMeasuredReport».
+     */
     private static byte[] buildSyntheticContractDocx(ContractFixture cf) throws Exception {
         try (XWPFDocument doc = new XWPFDocument()) {
             doc.createParagraph().createRun().setText("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM");
@@ -233,16 +256,34 @@ class DocumentIntelligenceBenchmarkTest {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «iso.split».
+     * Đầu vào gồm «iso» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceBenchmarkTest.buildSyntheticContractDocx».
+     */
     private static String toVnDate(String iso) {
         String[] p = iso.split("-");
         return p[2] + "/" + p[1] + "/" + p[0];
     }
 
+    /*
+     * Thao tác chính đi qua «Long.parseLong».
+     * Đầu vào gồm «digits» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceBenchmarkTest.buildSyntheticContractDocx».
+     */
     private static String formatDot(String digits) {
         long val = Long.parseLong(digits);
         return String.format(Locale.GERMANY, "%,d", val);
     }
 
+    /*
+     * Thao tác chính đi qua «a.length», «b.length», «a.charAt», «b.charAt».
+     * Đầu vào gồm «a» (String), «b» (String).
+     * Trả về «int».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceBenchmarkTest.runRealBenchmarkAndPrintMeasuredReport».
+     */
     private static int levenshtein(String a, String b) {
         int[][] dp = new int[a.length() + 1][b.length() + 1];
         for (int i = 0; i <= a.length(); i++) dp[i][0] = i;

@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho hóa đơn · thanh toán · dịch vụ.
+ * Phụ thuộc nội bộ gồm «RoomBillingRequest.java», «InvoicePaymentSetting.java», «Service.java», «AppException.java», «BadRequestException.java», «ResourceNotFoundException.java», «VietQrGenerator.java».
+ * Được tham chiếu từ «InvoicePaymentController.java», «DynamicVietQrAndEmailRedesignTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «InvoicePaymentService», «DraftPaymentPreviewRequest», «DraftPaymentPreviewResponse», «PaymentDisplayConfig», «InvoicePaymentDetails», «QrBinaryResponse», «previewDraftPayment».
+ * InvoicePaymentService.java · F01786 · docs/modules/M02.md. Bảng liên quan gồm properties, room_bills, invoice_payment_snapshots, room_bill_payment_proofs.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -20,6 +28,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.*;
 
+/* Cung cấp «InvoicePaymentService» trong phạm vi hóa đơn · thanh toán · dịch vụ. */
 /**
  * Coordinates invoice payment previews, immutable snapshot payment details,
  * dynamic VietQR (for MANUAL_ACCOUNT) or original uploaded QR image (for UPLOADED_QR),
@@ -47,6 +56,7 @@ public class InvoicePaymentService {
     private final TenantBillingService tenantBillingService;
     private final PaymentAuditService audit;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý thanh toán. */
     public record DraftPaymentPreviewRequest(
             Integer propertyId,
             Integer roomId,
@@ -60,6 +70,7 @@ public class InvoicePaymentService {
             boolean hasServices
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý thanh toán. */
     public record DraftPaymentPreviewResponse(
             boolean bankConfigured,
             boolean dynamicQr,
@@ -83,6 +94,7 @@ public class InvoicePaymentService {
             PaymentDisplayConfig displayConfig
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý thanh toán. */
     public record PaymentDisplayConfig(
             boolean showQr,
             boolean showBankInformation,
@@ -92,6 +104,7 @@ public class InvoicePaymentService {
             AllowedPaymentMethods allowedPaymentMethods
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý hóa đơn · thanh toán. */
     public record InvoicePaymentDetails(
             Long invoiceId,
             String billCode,
@@ -133,6 +146,7 @@ public class InvoicePaymentService {
             List<TenantBillingService.PaymentProofView> paymentConfirmations
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý mã QR. */
     public record QrBinaryResponse(
             byte[] pngBytes,
             String contentType,
@@ -149,6 +163,16 @@ public class InvoicePaymentService {
             String transferContent
     ) {}
 
+    /*
+     * Thao tác chính đi qua «req.propertyId», «auth.getCurrentUser», «properties.findById», «p.getOwner», «invoiceSettings.resolveEntityForLandlord».
+     * Đầu vào gồm «req» (DraftPaymentPreviewRequest).
+     * Trả về «DraftPaymentPreviewResponse».
+     * Thực thi trong transaction chỉ đọc.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(req == null || req.propertyId() == null) → dừng bằng ngoại lệ», «(!resolved.isValid() || !setting.allowsBankTransfer()) → trả về sớm».
+     * Điểm gọi trong mã gồm «InvoicePaymentController.draftPaymentPreview», «DynamicVietQrAndEmailRedesignTests.nonVietQrUploadedImageFallsBackToStaticWarningWithoutFabricatingBankData».
+     * H08159 · properties.
+     */
     @Transactional(readOnly = true)
     public DraftPaymentPreviewResponse previewDraftPayment(DraftPaymentPreviewRequest req) {
         if (req == null || req.propertyId() == null) {
@@ -252,6 +276,14 @@ public class InvoicePaymentService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «bills.findByIdAndOwnerId», «buildPaymentDetails».
+     * Đầu vào gồm «invoiceId» · hóa đơn (Long).
+     * Trả về «InvoicePaymentDetails».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «InvoicePaymentController.hostPreview».
+     * H08160 · room_bills.
+     */
     @Transactional(readOnly = true)
     public InvoicePaymentDetails getHostPaymentPreview(Long invoiceId) {
         Integer landlordId = auth.getCurrentUser().getUserId();
@@ -260,6 +292,13 @@ public class InvoicePaymentService {
         return buildPaymentDetails(bill, true);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «requireAuthorizedBill», «bill.getOwnerId», «current.getUserId», «buildPaymentDetails».
+     * Đầu vào gồm «invoiceId» · hóa đơn (Long).
+     * Trả về «InvoicePaymentDetails».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «InvoicePaymentController.paymentDetails», «DynamicVietQrAndEmailRedesignTests.uploadedVietQrRebuildsDynamicQrStrippingFixedAmountAndDetectsConflicts».
+     */
     @Transactional(readOnly = true)
     public InvoicePaymentDetails getPaymentDetails(Long invoiceId) {
         User current = auth.getCurrentUser();
@@ -268,6 +307,16 @@ public class InvoicePaymentService {
         return buildPaymentDetails(bill, isOwner);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «requireAuthorizedBill», «bill.getOwnerId», «current.getUserId», «bill.isCancelled».
+     * Đầu vào gồm «invoiceId» · hóa đơn (Long), «size» · kích thước (int).
+     * Trả về «QrBinaryResponse».
+     * Thực thi trong transaction chỉ đọc.
+     * Có nhánh phát sinh «AppException», «ResourceNotFoundException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(bill.isCancelled()) → dừng bằng ngoại lệ», «(bill.getIssuedAt() != null && remaining.signum() <= 0) → dừng bằng ngoại lệ», «(!display.allowsBankTransfer()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «InvoicePaymentController.paymentQr», «DynamicVietQrAndEmailRedesignTests.uploadedVietQrRebuildsDynamicQrStrippingFixedAmountAndDetectsConflicts».
+     * H08162 · invoice_payment_snapshots.
+     */
     @Transactional(readOnly = true)
     public QrBinaryResponse getInvoicePaymentQr(Long invoiceId, int size) {
         User current = auth.getCurrentUser();
@@ -331,6 +380,15 @@ public class InvoicePaymentService {
                 remaining, transferText);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «requireTenantBill», «bill.isCancelled», «request.idempotencyKey», «proofs.findByBillIdAndIdempotencyKey».
+     * Đầu vào gồm «invoiceId» · hóa đơn (Long), «request» · yêu cầu (RoomBillingRequest.ProofSubmit).
+     * Trả về «TenantBillingService.TenantBillDetail» với các giá trị trực tiếp như «detail».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(bill.isCancelled()) → dừng bằng ngoại lệ», «(idempotencyKey != null && proofs.findByBillIdAndIdempotencyKey(bill.getId(), idempotencyKey).isPresent()) → trả về sớm», «(pendingCount >= 5) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «InvoicePaymentController.submitPaymentConfirmation».
+     */
     /**
      * Tenant "Tôi đã thanh toán" submission with idempotency & anti-spam protection.
      * Creates a PENDING Payment Submission only — NEVER auto-updates paidAmount or marks PAID!
@@ -375,6 +433,14 @@ public class InvoicePaymentService {
         return detail;
     }
 
+    /*
+     * Thao tác chính đi qua «remainingAmount», «bill.getIssuedAt», «bill.isCancelled», «remaining.signum», «invoiceSettings.resolveEntityForLandlord».
+     * Đầu vào gồm «bill» (RoomBill).
+     * Trả về «PropertyBillingConfigService.PaymentQrView».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm dừng trong thân hàm gồm «(!display.allowsBankTransfer() || cancelled) → trả về sớm», «(paid) → trả về sớm», «(!resolved.isValid()) → trả về sớm».
+     * H08164 · invoice_payment_snapshots.
+     */
     @Transactional(readOnly = true)
     public PropertyBillingConfigService.PaymentQrView buildUnifiedPaymentQrView(RoomBill bill) {
         BigDecimal remaining = remainingAmount(bill);
@@ -481,6 +547,13 @@ public class InvoicePaymentService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «properties.findById», «bill.getPropertyId», «remainingAmount», «bill.getIssuedAt», «bill.isCancelled».
+     * Đầu vào gồm «bill» (RoomBill), «isOwner» (boolean).
+     * Trả về «InvoicePaymentDetails».
+     * Điểm gọi trong mã gồm «InvoicePaymentService.getHostPaymentPreview», «InvoicePaymentService.getPaymentDetails».
+     * H08165 · properties, room_bill_payments, room_bill_payment_proofs.
+     */
     private InvoicePaymentDetails buildPaymentDetails(RoomBill bill, boolean isOwner) {
         Property property = properties.findById(bill.getPropertyId()).orElse(null);
         BigDecimal remaining = remainingAmount(bill);
@@ -627,10 +700,17 @@ public class InvoicePaymentService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «transferContentService.paymentMemo».
+     * Đầu vào gồm «bill» (RoomBill), «snapshot» (InvoicePaymentSnapshot).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «InvoicePaymentService.getInvoicePaymentQr», «InvoicePaymentService.buildUnifiedPaymentQrView», «InvoicePaymentService.buildPaymentDetails».
+     */
     public String resolveTransferContent(RoomBill bill, InvoicePaymentSnapshot snapshot) {
         return transferContentService.paymentMemo(bill, snapshot);
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý mã QR. */
     public record ResolvedQrOutput(
             boolean dynamicQr,
             VietQrGenerator.Result qrResult,
@@ -647,6 +727,12 @@ public class InvoicePaymentService {
             String warningMessage
     ) {}
 
+    /*
+     * Thao tác chính đi qua «qrAssetService.getRecipient», «decodedOpt.isPresent», «decodedOpt.get», «decoded.bankBin», «decoded.accountNumber».
+     * Đầu vào gồm «setupMethod» (BankAccount.SetupMethod), «bankBin» (String), «bankCode» (String), «bankName» (String), «bankShortName» (String), «bankLogoUrl» (String), «accountNumber» (String), «accountHolder» (String), «qrImageId» (String), «landlordId» (Integer), «amount» · số tiền (BigDecimal), «transferContent» (String), «imageSize» (int), «renderImage» (boolean).
+     * Trả về «ResolvedQrOutput».
+     * Điểm gọi trong mã gồm «InvoicePaymentService.previewDraftPayment», «InvoicePaymentService.getInvoicePaymentQr», «InvoicePaymentService.buildUnifiedPaymentQrView».
+     */
     /**
      * Generates a dynamic VietQR whenever valid NAPAS recipient coordinates exist:
      * - For MANUAL_ACCOUNT: uses saved BIN + accountNumber.
@@ -746,6 +832,12 @@ public class InvoicePaymentService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «qrAssetService.loadRawAsset», «raw.contentType», «Base64.getEncoder», «raw.bytes», «BankAccount.SetupMethod.UPLOADED_QR.name».
+     * Đầu vào gồm «qrImageId» (String), «qrImageUrl» (String), «bankBin» (String), «bankName» (String), «accountNumber» (String), «accountHolder» (String), «remaining» (BigDecimal), «paymentCode» (String).
+     * Trả về «QrBinaryResponse».
+     * Điểm gọi trong mã gồm «InvoicePaymentService.getInvoicePaymentQr».
+     */
     private QrBinaryResponse buildUploadedQrBinary(String qrImageId, String qrImageUrl,
                                                    String bankBin, String bankName,
                                                    String accountNumber, String accountHolder,
@@ -770,6 +862,14 @@ public class InvoicePaymentService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «bills.findById», «bill.getOwnerId», «current.getUserId», «verifyTenantAccess».
+     * Đầu vào gồm «invoiceId» · hóa đơn (Long), «current» (User).
+     * Trả về «RoomBill» với các giá trị trực tiếp như «bill».
+     * Điểm dừng trong thân hàm gồm «(bill.getOwnerId().equals(current.getUserId())) → trả về sớm».
+     * Điểm gọi trong mã gồm «InvoicePaymentService.getPaymentDetails», «InvoicePaymentService.getInvoicePaymentQr».
+     * H08169 · room_bills.
+     */
     private RoomBill requireAuthorizedBill(Long invoiceId, User current) {
         RoomBill bill = bills.findById(invoiceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn."));
@@ -779,6 +879,13 @@ public class InvoicePaymentService {
         return verifyTenantAccess(bill, current);
     }
 
+    /*
+     * Thao tác chính đi qua «bills.findById», «b.getIssuedAt», «verifyTenantAccess».
+     * Đầu vào gồm «invoiceId» · hóa đơn (Long), «current» (User).
+     * Trả về «RoomBill».
+     * Điểm gọi trong mã gồm «InvoicePaymentService.submitTenantPaymentConfirmation».
+     * H08170 · room_bills.
+     */
     private RoomBill requireTenantBill(Long invoiceId, User current) {
         RoomBill bill = bills.findById(invoiceId)
                 .filter(b -> b.getIssuedAt() != null)
@@ -786,6 +893,15 @@ public class InvoicePaymentService {
         return verifyTenantAccess(bill, current);
     }
 
+    /*
+     * Thao tác chính đi qua «bill.getIssuedAt», «user.getUserId», «bill.getTenantUserId», «BillingNotificationService.phoneVariants», «user.getPhoneNumber».
+     * Đầu vào gồm «bill» (RoomBill), «user» (User).
+     * Trả về «RoomBill» với các giá trị trực tiếp như «bill».
+     * Có nhánh phát sinh «ResourceNotFoundException».
+     * Điểm dừng trong thân hàm gồm «(bill.getIssuedAt() == null) → dừng bằng ngoại lệ», «(user.getUserId().equals(bill.getTenantUserId())) → trả về sớm», «(bill.getTenantUserId() != null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «InvoicePaymentService.requireAuthorizedBill», «InvoicePaymentService.requireTenantBill».
+     * H08171 · room_tenancies.
+     */
     private RoomBill verifyTenantAccess(RoomBill bill, User user) {
         if (bill.getIssuedAt() == null) {
             throw new ResourceNotFoundException("Không tìm thấy hóa đơn thuộc tài khoản của bạn.");
@@ -809,11 +925,23 @@ public class InvoicePaymentService {
         throw new ResourceNotFoundException("Không tìm thấy hóa đơn thuộc tài khoản của bạn.");
     }
 
+    /*
+     * Thao tác chính đi qua «bill.getTotalAmount», «bill.getPaidAmount», «open.signum».
+     * Đầu vào gồm «bill» (RoomBill).
+     * Trả về «BigDecimal».
+     * Điểm gọi trong mã gồm «InvoicePaymentService.getInvoicePaymentQr», «InvoicePaymentService.buildUnifiedPaymentQrView», «InvoicePaymentService.buildPaymentDetails».
+     */
     private static BigDecimal remainingAmount(RoomBill bill) {
         BigDecimal open = bill.getTotalAmount().subtract(bill.getPaidAmount());
         return open.signum() < 0 ? BigDecimal.ZERO : open;
     }
 
+    /*
+     * Thao tác chính đi qua «qr.qrPngBytes», «BankAccount.SetupMethod.MANUAL_ACCOUNT.name», «qr.qrSvg», «qr.qrPayload», «qr.qrPngDataUrl».
+     * Đầu vào gồm «qr» (VietQrGenerator.Result), «setupMethod» (String), «qrImageUrl» (String).
+     * Trả về «QrBinaryResponse».
+     * Điểm gọi trong mã gồm «InvoicePaymentService.getInvoicePaymentQr».
+     */
     private static QrBinaryResponse toQrBinary(VietQrGenerator.Result qr, String setupMethod, String qrImageUrl) {
         return new QrBinaryResponse(
                 qr.qrPngBytes(),

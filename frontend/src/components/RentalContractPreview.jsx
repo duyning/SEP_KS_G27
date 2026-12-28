@@ -1,13 +1,33 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Web React.
+ * Cung cấp thành phần giao diện xử lý thuê phòng · hợp đồng.
+ * Phụ thuộc nội bộ gồm «ContractSigningForm.jsx», «MotionUI.jsx», «rental-contracts.js».
+ * Được tham chiếu từ «ExternalContractWizard.jsx», «RoomContractsPanel.jsx», «RoomStatusModal.jsx», «ContractSigningPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «DocValue», «ContractSignatures», «ContractOccupantList», «HouseRentalDocument», «renderFields», «formatPaymentMethod», «ExternalArchiveSignatures».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * RentalContractPreview.jsx · F00217 · docs/modules/M03.md.
+ */
 import {ArrowLeft,Eye,FileText,Maximize2} from 'lucide-react';
 import {MotionButton} from './motion/MotionUI.jsx';
 import { formatSigningDate, SignatureStrokes } from './ContractSigningForm.jsx';
 import {buildContractModel,HOUSE_RENTAL_TEMPLATE,houseRentalSections,parseSystemTermsSections} from '../services/rental-contracts.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value», «required».
+ * Nhận «{value,fallback='Chưa điền',required=false}» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function DocValue({value,fallback='Chưa điền',required=false}){
   if(value)return <span className="rc-doc-val">{value}</span>;
   return <span className={`rc-doc-empty ${required?'is-required':''}`}>{fallback}</span>;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «signature?.method === 'OTP'», «signature», «signature?.method === 'DRAWN'».
+ * Nhận «{ model, tenantLabel = 'ĐẠI DIỆN BÊN B', ownerLabel = 'ĐẠI DIỆN BÊN A' }» từ bên gọi.
+ * Điểm gọi chính gồm «map», «formatSigningDate».
+ * Trả về cây giao diện cho React render.
+ */
 function ContractSignatures({ model, tenantLabel = 'ĐẠI DIỆN BÊN B', ownerLabel = 'ĐẠI DIỆN BÊN A' }) {
   return (
     <section className="rc-paper-signatures" aria-label="Phần chữ ký">
@@ -33,6 +53,12 @@ function ContractSignatures({ model, tenantLabel = 'ĐẠI DIỆN BÊN B', owner
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!occupants.length».
+ * Nhận «{occupants}» từ bên gọi.
+ * Điểm gọi chính gồm «occupants.map».
+ * Trả về cây giao diện cho React render.
+ */
 function ContractOccupantList({occupants}){
   if(!occupants.length)return null;
   return <section className="rc-official-section">
@@ -50,7 +76,18 @@ function ContractOccupantList({occupants}){
   </section>;
 }
 
+/*
+ * Điểm gọi chính gồm «map», «houseRentalSections», «renderFields», «section.groups.map», «section.body.trim».
+ * Nhận «{model}» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function HouseRentalDocument({model}){
+  /*
+   * Điểm gọi chính gồm «fields.map».
+   * Nhận «fields» từ bên gọi.
+   * Điểm gọi trong mã gồm «HouseRentalDocument».
+   * H00765 được tham chiếu từ HouseRentalDocument.
+   */
   const renderFields=fields=>fields.map(([label,value])=><p className="rc-house-field" key={label}><strong>{label}</strong>: {value}</p>);
   return <article className="rc-paper rc-paper-full rc-official-doc rc-house-doc">
     <header className="rc-official-head">
@@ -76,6 +113,12 @@ function HouseRentalDocument({model}){
   </article>;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!paymentDay», «paymentMethod».
+ * Nhận «{paymentMethod,paymentDay}» từ bên gọi.
+ * Điểm gọi trong mã gồm «RentalContractDocument», «RentalContractPreview».
+ * H00766 được tham chiếu từ RentalContractDocument, RentalContractPreview.
+ */
 function formatPaymentMethod({paymentMethod,paymentDay}){
   if(!paymentDay)return paymentMethod;
   return paymentMethod
@@ -83,6 +126,10 @@ function formatPaymentMethod({paymentMethod,paymentDay}){
     :`Thanh toán vào ngày ${paymentDay} hằng tháng`;
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ model }» từ bên gọi.
+ */
 function ExternalArchiveSignatures({ model }) {
   return (
     <section className="rc-archive-stamp" aria-label="Xác nhận lưu trữ hợp đồng bên ngoài">
@@ -109,6 +156,12 @@ function ExternalArchiveSignatures({ model }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «model.scanFullDocument», «externalArchive», «model.template===HOUSE_RENTAL_TEMPLATE».
+ * Nhận «{model,showDraftStatus=false,externalArchive=false}» từ bên gọi.
+ * Điểm gọi chính gồm «formatPaymentMethod», «map», «model.extraUtilities.filter», «model.officialSections.partyA.body.trim», «model.officialSections.partyB.body.trim», «model.officialSections.general.body.trim».
+ * Trả về cây giao diện cho React render.
+ */
 export function RentalContractDocument({model,showDraftStatus=false,externalArchive=false}){
   if(model.scanFullDocument){
     return <article className="rc-paper rc-paper-full rc-official-doc rc-official-terms" aria-label="Nội dung mẫu đã quét">
@@ -291,6 +344,12 @@ export function RentalContractDocument({model,showDraftStatus=false,externalArch
   </article>;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «model.template!=='OWNER_SCAN'», «model.template==='OWNER_SCAN'», «model.sourceName».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «buildContractModel», «parseSystemTermsSections», «formatPaymentMethod», «model.terms.slice», «model.utilities.map», «sections.map».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RentalContractPreview({
   draft,
   room,
@@ -331,7 +390,7 @@ export default function RentalContractPreview({
             {model.roomNumber&&<span className="rc-pill is-room">Phòng {model.roomNumber}</span>}
             <span className="rc-pill is-unsigned">{model.contractStatus}</span>
           </div>
-          <MotionButton type="button" className="p-button rc-preview-back-btn" onClick={onCloseFull}>
+          <MotionButton type="button" className="p-button rc-preview-back-btn" /* onClick của MotionButton chuyển tới onCloseFull. E00586. Tra nơi truyền E00803, E00812. */ onClick={onCloseFull}>
             <ArrowLeft size={15} aria-hidden="true"/>
             <span>Quay lại bước {step}</span>
           </MotionButton>
@@ -352,7 +411,7 @@ export default function RentalContractPreview({
           <span className="rc-preview-eyebrow"><Eye size={14} aria-hidden="true"/> Bản xem trước</span>
           <span className="rc-pill is-unsigned">{model.contractStatus}</span>
         </div>
-        <MotionButton type="button" className="p-button rc-btn-compact" onClick={onOpenFull}>
+        <MotionButton type="button" className="p-button rc-btn-compact" /* onClick của MotionButton chuyển tới onOpenFull. E00587. Tra nơi truyền E00811. */ onClick={onOpenFull}>
           <Maximize2 size={14} aria-hidden="true"/>
           <span>Xem bản đầy đủ</span>
         </MotionButton>
@@ -454,7 +513,7 @@ export default function RentalContractPreview({
           <span className={`rc-review-tag ${draft.reviewed?'is-done':''}`}>
             {draft.reviewed?'Đã đối chiếu nội dung':'Chưa xác nhận đối chiếu'}
           </span>
-          <button type="button" className="rc-text-link" onClick={onOpenFull}>
+          <button type="button" className="rc-text-link" /* «Đọc toàn văn & chữ ký» · hiển thị phụ thuộc nhánh của model.scanFullDocument. E00588. Tra nơi truyền E00811. */ onClick={onOpenFull}>
             Đọc toàn văn &amp; chữ ký
           </button>
         </footer>

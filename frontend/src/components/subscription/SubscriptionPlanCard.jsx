@@ -1,3 +1,12 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Cung cấp thành phần giao diện xử lý gói sử dụng.
+ * Phụ thuộc nội bộ gồm «PlanFeatureList.jsx», «subscription-helpers.js».
+ * Được tham chiếu từ «HostPlans.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SubscriptionPlanCard».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * SubscriptionPlanCard.jsx · F00405 · docs/modules/M07.md.
+ */
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -26,6 +35,12 @@ const QUOTA_ICONS = {
   maxImages: ImageIcon,
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «current», «free», «!plan.active».
+ * Nhận «{ plan, current, onBuy, loadingPlanId, hasPendingOrder = false, highlightedFeatureLabel = null, }» từ bên gọi.
+ * Điểm gọi chính gồm «isFreePlan», «extractPlanFeatures», «buildPlanQuotas», «plan.description.trim», «formatVndPrice», «formatPlanCycle».
+ * Trả về cây giao diện cho React render.
+ */
 export default function SubscriptionPlanCard({
   plan,
   current,
@@ -119,7 +134,7 @@ export default function SubscriptionPlanCard({
             type="button"
             className="hs-btn hs-btn-full hs-btn-primary"
             disabled={loadingPlanId != null}
-            onClick={() => onBuy(plan)}
+            /* khóa khi loadingPlanId != null · hiển thị phụ thuộc nhánh của onBuy && plan.active && !free. E02190. Tra nơi truyền E00378. */ onClick={() => onBuy(plan)}
           >
             <span>
               {loadingPlanId === plan.id
@@ -134,7 +149,7 @@ export default function SubscriptionPlanCard({
           </button>
         ) : (
           <Link
-            to="/host/support"
+            /* Đích «/host/support» · hiển thị phụ thuộc nhánh của onBuy && plan.active && !free. E02191. */ to="/host/support"
             className={`hs-btn hs-btn-full ${isUpgradeCta ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
           >
             {isUpgradeCta ? (

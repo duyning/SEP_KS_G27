@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý chủ trọ · đăng ký mới.
+ * Phụ thuộc nội bộ gồm «MotionUI.jsx».
+ * Được tham chiếu từ «HostOnboardingPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HostOnboardingStatus».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * HostOnboardingStatus.jsx · F00190 · docs/modules/M04.md. Các thao tác có thể đi qua A00138, A00134.
+ */
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -51,6 +60,12 @@ const STATUS_META = {
   }
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «registration.createdAt», «date && !Number.isNaN(date.getTime())», «approved».
+ * Nhận «{ registration, refreshing, editing, error, onRefresh, onEdit }» từ bên gọi.
+ * Điểm gọi chính gồm «includes», «date.getTime», «format», «registration.status.toLowerCase».
+ * Trả về cây giao diện cho React render.
+ */
 export default function HostOnboardingStatus({
   registration,
   refreshing,
@@ -176,13 +191,13 @@ export default function HostOnboardingStatus({
               type="button"
               className="hob-btn hob-btn-primary"
               disabled={refreshing || editing}
-              onClick={onEdit}
+              /* khóa khi refreshing || editing · hiển thị phụ thuộc needsAction. E00358. Tra nơi truyền E02515. Đích có thể có A00138. */ onClick={onEdit}
             >
               {editing ? 'Đang mở hồ sơ…' : 'Bổ sung & gửi lại hồ sơ'}
             </MotionButton>
           )}
           {approved && (
-            <Link className="hob-btn hob-btn-primary" to="/host">
+            <Link className="hob-btn hob-btn-primary" /* Đích «/host» · hiển thị phụ thuộc approved. E00359. */ to="/host">
               <span>Vào Host Portal</span>
               <ArrowRight size={16} aria-hidden="true" />
             </Link>
@@ -191,7 +206,7 @@ export default function HostOnboardingStatus({
             type="button"
             className="hob-btn hob-btn-secondary onboarding-review-refresh"
             disabled={refreshing || editing}
-            onClick={onRefresh}
+            /* khóa khi refreshing || editing. E00360. Tra nơi truyền E02514. Đích có thể có A00134. */ onClick={onRefresh}
           >
             <RefreshCw size={15} className={refreshing ? 'spin' : ''} aria-hidden="true" />
             <span>{refreshing ? 'Đang cập nhật…' : 'Cập nhật trạng thái'}</span>

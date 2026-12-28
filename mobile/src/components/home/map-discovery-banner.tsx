@@ -1,13 +1,28 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý bản đồ.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx».
+ * Được tham chiếu từ «tenant-home.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «MapDiscoveryBannerProps», «MapDiscoveryBanner».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * map-discovery-banner.tsx · F01039 · docs/modules/M05.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { authColors, authRadius, authSpacing } from '@/components/auth/tokens';
 import { AnimatedPressable } from './animated-pressable';
 
+/* Khai báo cấu trúc dữ liệu dùng cho bản đồ. */
 interface MapDiscoveryBannerProps {
   onOpenMap: () => void;
 }
 
+/*
+ * Điểm gọi chính gồm «delay», «FadeInDown.duration».
+ * Nhận «{ onOpenMap }: MapDiscoveryBannerProps» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function MapDiscoveryBanner({ onOpenMap }: MapDiscoveryBannerProps) {
   return (
     <Animated.View
@@ -35,7 +50,7 @@ export function MapDiscoveryBanner({ onOpenMap }: MapDiscoveryBannerProps) {
           </View>
 
           <AnimatedPressable
-            onPress={onOpenMap}
+            /* onPress của AnimatedPressable chuyển tới onOpenMap. E04758. Tra nơi truyền E04780. */ onPress={onOpenMap}
             style={styles.mapButton}
             accessibilityLabel="Mở bản đồ tìm phòng trọ"
           >

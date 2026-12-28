@@ -1,6 +1,20 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp thành phần giao diện xử lý «FieldWrapper».
+ * Phụ thuộc nội bộ gồm «Field.jsx».
+ * Được tham chiếu từ «PropertyAmenitiesStep.jsx», «PropertyBasicInfoStep.jsx», «PropertyLocationStep.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «FieldWrapper».
+ * FieldWrapper.jsx · F00375 · docs/modules/M05.md.
+ */
 import { AlertCircle } from 'lucide-react';
 import UIField from '../common/Field.jsx';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «error», «count > max * 0.9», «count > max».
+ * Nhận «{ name, label, required = false, optional = false, count, max, hint, error, children }» từ bên gọi.
+ * Điểm gọi chính gồm «toLocaleString», «Number», «max.toLocaleString».
+ * Trả về cây giao diện cho React render.
+ */
 export default function FieldWrapper({
   name,
   label,

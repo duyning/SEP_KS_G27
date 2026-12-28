@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho dịch vụ · bố cục với nhóm bộ chọn như «.portal-app», «.breadcrumb-mobile-back», «.svc-detail-page», «.svc-detail-media».
+ * Được tham chiếu từ «ServicesCatalog.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * service-detail-layout.css · F00779 · docs/modules/M04.md.
+ */
 /* Service detail only; registration/review galleries keep their existing layout. */
 .portal-app .portal-content:has(.svc-detail-page){padding-top:var(--space-4)}
 .portal-app .portal-breadcrumbs:has(+ .svc-detail-page){margin-bottom:var(--space-4)}

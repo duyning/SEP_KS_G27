@@ -1,6 +1,21 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp thành phần giao diện xử lý đăng ký.
+ * Phụ thuộc nội bộ gồm «property-registration.js».
+ * Được tham chiếu từ «RegistrationWizard.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RegistrationProgress».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * RegistrationProgress.jsx · F00383 · docs/modules/M05.md.
+ */
 import { AlertCircle, Check } from 'lucide-react';
 import { STEPS } from '../../services/property-registration.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «hasError», «isCurrent», «isDone».
+ * Nhận «{ step, furthestStep, stepErrors = {}, disabled = false, onSelectStep }» từ bên gọi.
+ * Điểm gọi chính gồm «STEPS.map», «Boolean».
+ * Trả về cây giao diện cho React render.
+ */
 /**
  * 6-step horizontal progress indicator for Property Registration.
  * Shows clear visual states: upcoming, current, done (Check), error (AlertCircle).
@@ -52,7 +67,7 @@ export default function RegistrationProgress({
               className={`prw-step-btn ${stateClass}`}
               disabled={!canJump}
               aria-current={isCurrent ? 'step' : undefined}
-              onClick={() => onSelectStep(index)}
+              /* khóa khi !canJump. E02017. Tra nơi truyền E02019. */ onClick={() => onSelectStep(index)}
             >
               <span className="prw-step-circle" aria-hidden="true">
                 {hasError ? (

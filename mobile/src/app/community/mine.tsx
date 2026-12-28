@@ -1,3 +1,11 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Mobile Expo.
+ * Màn hình hoặc route cho «mine».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «community-sheets.tsx», «animated-pressable.tsx», «motion.ts», «auth-context.tsx», «use-realtime-resource.ts», «auth.ts».
+ * Điểm đọc đầu tiên gồm «SectionTab», «StatusFilter», «toneStyles», «MyCommunityPostsScreen», «loadMyData», «loadMorePosts», «statusCounts».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * mine.tsx · F00965 · docs/modules/M08.md. Mở qua /community/mine. Kiểm tra layout và phiên theo màn hình.
+ */
 import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -35,7 +43,9 @@ import {
   fetchMyCommunityReports,
 } from '@/services/community-api';
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng và kiểm duyệt. */
 type SectionTab = 'posts' | 'reports';
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng và kiểm duyệt. */
 type StatusFilter = 'ALL' | CommunityPostStatus;
 
 const STATUS_TABS: { id: StatusFilter; label: string }[] = [
@@ -47,6 +57,11 @@ const STATUS_TABS: { id: StatusFilter; label: string }[] = [
   { id: 'HIDDEN', label: 'Đã bị ẩn' },
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «tone».
+ * Nhận «tone: 'success' | 'warning' | 'danger' | 'muted' | 'info'» từ bên gọi.
+ * H03968 được tham chiếu từ MyCommunityPostsScreen.
+ */
 function toneStyles(tone: 'success' | 'warning' | 'danger' | 'muted' | 'info') {
   switch (tone) {
     case 'success':
@@ -62,26 +77,57 @@ function toneStyles(tone: 'success' | 'warning' | 'danger' | 'muted' | 'info') {
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!user», «signal?.aborted», «!token».
+ * Hook và phụ thuộc trực tiếp gồm «useCallback [user]», «useFocusEffect», «useCallback [loadMyData]».
+ * Điểm gọi chính gồm «useAuth», «useState», «tokenStore.get», «fetchCommunityFeed», «fetchMyCommunityReports», «loadMyData».
+ * Các lời gọi cập nhật gồm «setPosts», «setReports», «setPostsLoading», «setAuthToken», «setPostsError», «setPostsCursor».
+ * Xử lý lỗi qua «err».
+ * Trả về cây giao diện cho React render.
+ */
 export default function MyCommunityPostsScreen() {
   const { user } = useAuth();
+  /* Trạng thái «section» được cập nhật qua «setSection». */
   const [section, setSection] = useState<SectionTab>('posts');
+  /* Trạng thái «statusFilter» được cập nhật qua «setStatusFilter». */
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
 
+  /* Trạng thái «posts» được cập nhật qua «setPosts» trong «MyCommunityPostsScreen». K03498 · Nơi đặt lại gồm loadMorePosts, handleConfirmDelete. */
   const [posts, setPosts] = useState<CommunityPost[]>([]);
+  /* Trạng thái «postsCursor» được cập nhật qua «setPostsCursor» trong «MyCommunityPostsScreen». K03499 · Nơi đặt lại gồm loadMorePosts. */
   const [postsCursor, setPostsCursor] = useState<string | null>(null);
+  /* Trạng thái «postsHasMore» được cập nhật qua «setPostsHasMore» trong «MyCommunityPostsScreen». K03500 · Nơi đặt lại gồm loadMorePosts. */
   const [postsHasMore, setPostsHasMore] = useState(false);
+  /* Trạng thái «postsLoading» được cập nhật qua «setPostsLoading» trong «MyCommunityPostsScreen». */
   const [postsLoading, setPostsLoading] = useState(true);
+  /* Trạng thái «postsError» được cập nhật qua «setPostsError» trong «MyCommunityPostsScreen». */
   const [postsError, setPostsError] = useState<string | null>(null);
+  /* Trạng thái «authToken» được cập nhật qua «setAuthToken» trong «MyCommunityPostsScreen». */
   const [authToken, setAuthToken] = useState<string | null>(null);
 
+  /* Trạng thái «reports» được cập nhật qua «setReports» trong «MyCommunityPostsScreen». */
   const [reports, setReports] = useState<CommunityReportReceipt[]>([]);
+  /* Trạng thái «reportsLoading» được cập nhật qua «setReportsLoading» trong «MyCommunityPostsScreen». */
   const [reportsLoading, setReportsLoading] = useState(false);
+  /* Trạng thái «reportsError» được cập nhật qua «setReportsError» trong «MyCommunityPostsScreen». */
   const [reportsError, setReportsError] = useState<string | null>(null);
 
+  /* Trạng thái «deleteTarget» được cập nhật qua «setDeleteTarget». K03507 · Nơi đặt lại gồm handleConfirmDelete. */
   const [deleteTarget, setDeleteTarget] = useState<CommunityPost | null>(null);
+  /* Trạng thái «deleteBusy» được cập nhật qua «setDeleteBusy». K03508 · Nơi đặt lại gồm handleConfirmDelete. */
   const [deleteBusy, setDeleteBusy] = useState(false);
+  /* Trạng thái «deleteError» được cập nhật qua «setDeleteError». K03509 · Nơi đặt lại gồm handleConfirmDelete. */
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  /* Giữ tham chiếu hàm «loadMyData» khi phụ thuộc thay đổi, gồm «user». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!user», «signal?.aborted», «!token».
+   * Nhận «signal?: AbortSignal» từ bên gọi.
+   * Điểm gọi chính gồm «tokenStore.get», «fetchCommunityFeed», «fetchMyCommunityReports».
+   * Các lời gọi cập nhật gồm «setPosts», «setReports», «setPostsLoading», «setAuthToken», «setPostsError», «setPostsCursor».
+   * Xử lý lỗi qua «err».
+   * Điểm gọi trong mã gồm «MyCommunityPostsScreen».
+   */
   const loadMyData = useCallback(
     async (signal?: AbortSignal) => {
       if (!user) {
@@ -152,6 +198,13 @@ export default function MyCommunityPostsScreen() {
   );
 
   useRealtimeResource(['community.*'],()=>{void loadMyData();},Boolean(user));
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!postsHasMore || !postsCursor || !authToken».
+   * Điểm gọi chính gồm «fetchCommunityFeed», «values», «map».
+   * Các lời gọi cập nhật gồm «setPosts», «setPostsCursor», «setPostsHasMore».
+   * Xử lý lỗi qua «catch».
+   * H03971 nhận thao tác từ E03887.
+   */
   const loadMorePosts = async () => {
     if (!postsHasMore || !postsCursor || !authToken) return;
     try {
@@ -173,6 +226,8 @@ export default function MyCommunityPostsScreen() {
     }
   };
 
+  /* Tính lại «statusCounts» khi phụ thuộc thay đổi, gồm «posts». */
+  /* Xử lý «statusCounts» trong phạm vi «mine.tsx». */
   const statusCounts = useMemo(() => {
     const map: Record<StatusFilter, number> = {
       ALL: posts.length,
@@ -188,6 +243,11 @@ export default function MyCommunityPostsScreen() {
     return map;
   }, [posts]);
 
+  /* Tính lại «filteredPosts» khi phụ thuộc thay đổi, gồm «posts», «statusFilter». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «statusFilter === 'ALL'».
+   * Điểm gọi chính gồm «posts.filter».
+   */
   const filteredPosts = useMemo(
     () =>
       statusFilter === 'ALL'
@@ -196,6 +256,14 @@ export default function MyCommunityPostsScreen() {
     [posts, statusFilter]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «deleteBusy», «!token», «err instanceof Error».
+   * Nhận «post: CommunityPost» từ bên gọi.
+   * Điểm gọi chính gồm «tokenStore.get», «deleteCommunityPost», «prev.filter», «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setDeleteError», «setDeleteBusy», «setPosts», «setDeleteTarget».
+   * Xử lý lỗi qua «err».
+   * H03974 nhận thao tác từ E03897.
+   */
   const handleConfirmDelete = async (post: CommunityPost) => {
     if (deleteBusy) return;
     const token = await tokenStore.get();
@@ -217,6 +285,11 @@ export default function MyCommunityPostsScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «router.canGoBack()».
+   * Điểm gọi chính gồm «router.canGoBack», «router.back», «router.replace».
+   * H03975 nhận thao tác từ E03880.
+   */
   const handleBack = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/community');
@@ -226,7 +299,7 @@ export default function MyCommunityPostsScreen() {
     <SafeAreaView style={s.screen} edges={['top', 'bottom', 'left', 'right']}>
       {/* Header */}
       <View style={s.header}>
-        <AnimatedPressable style={s.iconBtn} accessibilityLabel="Quay lại" onPress={handleBack}>
+        <AnimatedPressable style={s.iconBtn} accessibilityLabel="Quay lại" /* xét router.canGoBack(). E03880 → H03975. */ onPress={handleBack}>
           <Feather name="arrow-left" size={20} color={c.forestInk} />
         </AnimatedPressable>
         <View style={{ flex: 1 }}>
@@ -236,7 +309,7 @@ export default function MyCommunityPostsScreen() {
         {user && (
           <AnimatedPressable
             style={s.createBtn}
-            onPress={() => router.push('/community/create')}
+            /* hiển thị phụ thuộc user. E03881. */ onPress={() => router.push('/community/create')}
           >
             <Feather name="plus" size={16} color="#FFFFFF" />
             <Text style={s.createBtnText}>Đăng bài</Text>
@@ -253,7 +326,7 @@ export default function MyCommunityPostsScreen() {
           <Text style={s.emptySub}>
             Xem tiến độ duyệt bài, phản hồi từ nhân viên và lịch sử báo cáo của bạn.
           </Text>
-          <AnimatedPressable style={s.primaryBtn} onPress={() => router.push('/login')}>
+          <AnimatedPressable style={s.primaryBtn} /* hiển thị phụ thuộc nhánh của !user. E03882. */ onPress={() => router.push('/login')}>
             <Text style={s.primaryBtnText}>Đăng nhập</Text>
           </AnimatedPressable>
         </View>
@@ -264,7 +337,7 @@ export default function MyCommunityPostsScreen() {
             <View style={s.segmentTrack}>
               <AnimatedPressable
                 style={[s.segmentBtn, section === 'posts' && s.segmentBtnActive]}
-                onPress={() => setSection('posts')}
+                /* hiển thị phụ thuộc nhánh của !user · cập nhật qua setSection. E03883. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSection('posts')}
               >
                 <Text style={[s.segmentText, section === 'posts' && s.segmentTextActive]}>
                   Bài viết ({posts.length})
@@ -272,7 +345,7 @@ export default function MyCommunityPostsScreen() {
               </AnimatedPressable>
               <AnimatedPressable
                 style={[s.segmentBtn, section === 'reports' && s.segmentBtnActive]}
-                onPress={() => setSection('reports')}
+                /* hiển thị phụ thuộc nhánh của !user · cập nhật qua setSection. E03884. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSection('reports')}
               >
                 <Text style={[s.segmentText, section === 'reports' && s.segmentTextActive]}>
                   Báo cáo của tôi ({reports.length})
@@ -295,7 +368,7 @@ export default function MyCommunityPostsScreen() {
                       <AnimatedPressable
                         key={tab.id}
                         style={[s.statusChip, active && s.statusChipActive]}
-                        onPress={() => {
+                        /* hiển thị phụ thuộc nhánh của section === 'posts' · cập nhật qua setStatusFilter. E03885 → H04970. */ onPress={() => {
                           void triggerHaptic('selection');
                           setStatusFilter(tab.id);
                         }}
@@ -319,9 +392,9 @@ export default function MyCommunityPostsScreen() {
                 keyExtractor={item => String(item.id)}
                 contentContainerStyle={s.listContent}
                 refreshing={postsLoading}
-                onRefresh={() => void loadMyData()}
-                onEndReached={() => void loadMorePosts()}
-                onEndReachedThreshold={0.3}
+                /* hiển thị phụ thuộc nhánh của section === 'posts' · xét !user · cập nhật qua setPosts, setReports, setPostsLoading. E03886 → H03970. */ onRefresh={() => void loadMyData()}
+                /* hiển thị phụ thuộc nhánh của section === 'posts' · xét !postsHasMore || !postsCursor || !authToken · cập nhật qua setPosts, setPostsCursor, setPostsHasMore. E03887 → H03971. */ onEndReached={() => void loadMorePosts()}
+                /* hiển thị phụ thuộc nhánh của section === 'posts'. E03888. */ onEndReachedThreshold={0.3}
                 renderItem={({ item }) => {
                   const cat = categoryMeta(item.type);
                   const meta = COMMUNITY_STATUS_META[item.status];
@@ -333,7 +406,7 @@ export default function MyCommunityPostsScreen() {
                     <View style={s.postCard}>
                       <AnimatedPressable
                         style={s.postTopRow}
-                        onPress={() =>
+                        /* hiển thị phụ thuộc nhánh của section === 'posts'. E03889. */ onPress={() =>
                           router.push({
                             pathname: '/community/[postId]',
                             params: { postId: String(item.id), mine: '1' },
@@ -393,7 +466,7 @@ export default function MyCommunityPostsScreen() {
                       <View style={s.cardActions}>
                         <AnimatedPressable
                           style={s.actionOutline}
-                          onPress={() =>
+                          /* hiển thị phụ thuộc nhánh của section === 'posts'. E03890. */ onPress={() =>
                             router.push({
                               pathname: '/community/[postId]',
                               params: { postId: String(item.id), mine: '1' },
@@ -406,7 +479,7 @@ export default function MyCommunityPostsScreen() {
                         {allowEdit && (
                           <AnimatedPressable
                             style={s.actionPrimary}
-                            onPress={() =>
+                            /* hiển thị phụ thuộc allowEdit. E03891. */ onPress={() =>
                               router.push({
                                 pathname: '/community/create',
                                 params: { editPostId: String(item.id) },
@@ -421,7 +494,7 @@ export default function MyCommunityPostsScreen() {
                         <AnimatedPressable
                           style={s.deleteIconBtn}
                           accessibilityLabel={`Xóa bài viết ${item.title}`}
-                          onPress={() => {
+                          /* hiển thị phụ thuộc nhánh của section === 'posts' · cập nhật qua setDeleteError, setDeleteTarget. E03892. */ onPress={() => {
                             setDeleteError(null);
                             setDeleteTarget(item);
                           }}
@@ -439,7 +512,7 @@ export default function MyCommunityPostsScreen() {
                     <View style={s.emptyWrap}>
                       <Text style={s.emptyTitle}>Không thể tải bài viết của bạn</Text>
                       <Text style={s.emptySub}>{postsError}</Text>
-                      <AnimatedPressable style={s.primaryBtn} onPress={() => void loadMyData()}>
+                      <AnimatedPressable style={s.primaryBtn} /* hiển thị phụ thuộc nhánh của postsError · xét !user · cập nhật qua setPosts, setReports, setPostsLoading. E03893 → H03970. */ onPress={() => void loadMyData()}>
                         <Text style={s.primaryBtnText}>Thử lại</Text>
                       </AnimatedPressable>
                     </View>
@@ -458,7 +531,7 @@ export default function MyCommunityPostsScreen() {
                       </Text>
                       <AnimatedPressable
                         style={s.primaryBtn}
-                        onPress={() => router.push('/community/create')}
+                        /* hiển thị phụ thuộc nhánh của postsError. E03894. */ onPress={() => router.push('/community/create')}
                       >
                         <Text style={s.primaryBtnText}>Đăng bài viết đầu tiên</Text>
                       </AnimatedPressable>
@@ -473,7 +546,7 @@ export default function MyCommunityPostsScreen() {
               keyExtractor={item => String(item.id)}
               contentContainerStyle={s.listContent}
               refreshing={reportsLoading}
-              onRefresh={() => void loadMyData()}
+              /* hiển thị phụ thuộc nhánh của section === 'posts' · xét !user · cập nhật qua setPosts, setReports, setPostsLoading. E03895 → H03970. */ onRefresh={() => void loadMyData()}
               renderItem={({ item }) => (
                 <View style={s.reportCard}>
                   <View style={s.reportTop}>
@@ -520,8 +593,8 @@ export default function MyCommunityPostsScreen() {
         post={deleteTarget}
         busy={deleteBusy}
         error={deleteError}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={handleConfirmDelete}
+        /* cập nhật qua setDeleteTarget. E03896. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setDeleteTarget(null)}
+        /* xét deleteBusy · cập nhật qua setDeleteError, setDeleteBusy, setPosts. E03897 → H03974. */ onConfirm={handleConfirmDelete}
       />
     </SafeAreaView>
   );

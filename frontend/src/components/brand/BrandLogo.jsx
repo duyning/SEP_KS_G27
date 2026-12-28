@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý «BrandLogo».
+ * Phụ thuộc nội bộ gồm «BrandIcon.jsx», «brand.js».
+ * Được tham chiếu từ «index.js», «RoomDepositPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «BrandLogo».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * BrandLogo.jsx · F00308 · docs/modules/M04.md.
+ */
 import { Link } from 'react-router-dom';
 import { BRAND } from '../../config/brand.js';
 import BrandIcon from './BrandIcon.jsx';
@@ -8,6 +17,11 @@ const SIZE_MAP = {
   lg: { icon: 44, textClass: 'is-lg' }
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «tone === 'dark'», «className», «subtitle».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 /**
  * Centralized NestHub BrandLogo component.
  * - size: 'sm' | 'md' | 'lg'
@@ -47,8 +61,8 @@ export default function BrandLogo({
   if (to) {
     return (
       <Link
-        to={to}
-        onClick={onClick}
+        /* Đích theo to. E01531. */ to={to}
+        /* onClick của Link chuyển tới onClick. E01532. */ onClick={onClick}
         className={rootClass}
         aria-label={ariaLabel || `${BRAND.name} - ${BRAND.tagline}`}
       >

@@ -1,3 +1,10 @@
+/*
+ * Module Tài khoản và phân quyền · Kiểm thử.
+ * Bao phủ các hành vi của Google · tài khoản và xác thực qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «User.java», «MediaType.java», «UserRole.java», «UserStatus.java», «UserRepository.java», «GoogleTokenVerifier.java», «GeminiAccommodationClient.java».
+ * Điểm đọc đầu tiên gồm «GoogleAuthTests», «setUp», «createsUserWithDefaultRoleAndReusesGoogleSubject», «rejectsUnlinkedEmailAndInactiveAccount», «rejectsForgedAndInvalidCredentials», «expoBrowserHandoffChecksSignedNonceAndCreatesSessionOnlyAtRedemption», «googleLogin».
+ * GoogleAuthTests.java · F01911 · docs/modules/M06.md. Bảng liên quan gồm users.
+ */
 package org.hlrcs;
 
 import com.nimbusds.jose.JOSEObjectType;
@@ -40,6 +47,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/* Kiểm thử các trường hợp của Google · tài khoản và xác thực. */
 @SpringBootTest(properties = {
         "app.google.client-id=test-client", "app.google.mobile-browser-origin=https://login.example.com"
 })
@@ -56,6 +64,7 @@ class GoogleAuthTests {
     private String subject;
     private String email;
 
+    /* Thao tác chính đi qua «KeyPairGenerator.getInstance», «NimbusJwtDecoder.withPublicKey», «keys.getPublic», «ReflectionTestUtils.setField», «UUID.randomUUID». */
     @BeforeEach
     void setUp() throws Exception {
         keys = KeyPairGenerator.getInstance("RSA").generateKeyPair();
@@ -65,6 +74,7 @@ class GoogleAuthTests {
         email = subject + "@gmail.com";
     }
 
+    /* Thao tác chính đi qua «googleLogin», «token», «status», «jsonPath», «users.findByGoogleSubject». H09599 · users. T00877 đối chiếu qua assertEquals. Thiết lập phụ thuộc qua mockMvc.perform. */
     @Test
     void createsUserWithDefaultRoleAndReusesGoogleSubject() throws Exception {
         String response = googleLogin(token(email, "test-client", true, 300))
@@ -91,6 +101,7 @@ class GoogleAuthTests {
                 .andExpect(jsonPath("$.data.role").value("ROOM_HOST"));
     }
 
+    /* Thao tác chính đi qua «users.save», «User.builder», «token», «googleLogin», «status». H09600 · users. */
     @Test
     void rejectsUnlinkedEmailAndInactiveAccount() throws Exception {
         User account = users.save(User.builder()
@@ -105,6 +116,7 @@ class GoogleAuthTests {
         googleLogin(token).andExpect(status().isForbidden());
     }
 
+    /* Thao tác chính đi qua «googleLogin», «status», «token», «signed.lastIndexOf», «signed.substring». H09601 · users. */
     @Test
     void rejectsForgedAndInvalidCredentials() throws Exception {
         googleLogin("").andExpect(status().isBadRequest());
@@ -122,6 +134,7 @@ class GoogleAuthTests {
         org.junit.jupiter.api.Assertions.assertFalse(users.existsByEmail(email));
     }
 
+    /* Thao tác chính đi qua «objectMapper.readTree», «mockMvc.perform», «post», «status», «attempt.path». H09602 · users. T00880 đối chiếu qua assertFalse. Thiết lập phụ thuộc qua mockMvc.perform. */
     @Test
     void expoBrowserHandoffChecksSignedNonceAndCreatesSessionOnlyAtRedemption() throws Exception {
         String base = "/api/auth/google/mobile";
@@ -157,15 +170,33 @@ class GoogleAuthTests {
                 .andExpect(status().isGone());
     }
 
+    /*
+     * Thao tác chính đi qua «mockMvc.perform», «post», «objectMapper.writeValueAsString».
+     * Đầu vào gồm «idToken» (String).
+     * Trả về «org.springframework.test.web.servlet.ResultActions».
+     * Điểm gọi trong mã gồm «GoogleAuthTests.createsUserWithDefaultRoleAndReusesGoogleSubject», «GoogleAuthTests.rejectsUnlinkedEmailAndInactiveAccount», «GoogleAuthTests.rejectsForgedAndInvalidCredentials».
+     */
     private org.springframework.test.web.servlet.ResultActions googleLogin(String idToken) throws Exception {
         return mockMvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of("idToken", idToken, "role", "ADMIN"))));
     }
 
+    /*
+     * Thao tác chính đi qua «token».
+     * Đầu vào gồm «email» · địa chỉ thư điện tử (String), «audience» (String), «verified» (boolean), «expiresInSeconds» (long).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «GoogleAuthTests.createsUserWithDefaultRoleAndReusesGoogleSubject», «GoogleAuthTests.rejectsUnlinkedEmailAndInactiveAccount», «GoogleAuthTests.rejectsForgedAndInvalidCredentials».
+     */
     private String token(String email, String audience, boolean verified, long expiresInSeconds) throws Exception {
         return token(email, audience, verified, expiresInSeconds, null);
     }
 
+    /*
+     * Thao tác chính đi qua «Date.from», «Instant.now», «jwt.sign», «keys.getPrivate», «jwt.serialize».
+     * Đầu vào gồm «email» · địa chỉ thư điện tử (String), «audience» (String), «verified» (boolean), «expiresInSeconds» (long), «nonce» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «GoogleAuthTests.createsUserWithDefaultRoleAndReusesGoogleSubject», «GoogleAuthTests.rejectsUnlinkedEmailAndInactiveAccount», «GoogleAuthTests.rejectsForgedAndInvalidCredentials».
+     */
     private String token(String email, String audience, boolean verified, long expiresInSeconds, String nonce) throws Exception {
         var claims = new JWTClaimsSet.Builder()
                 .issuer("https://accounts.google.com")

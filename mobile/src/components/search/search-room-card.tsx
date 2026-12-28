@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý tìm kiếm · phòng.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «favorite-header-button.tsx», «animated-pressable.tsx», «motion.ts», «accommodations.ts», «room-search.ts».
+ * Được tham chiếu từ «explore.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SearchRoomCardProps», «SearchRoomCardInner», «handleHeartPress».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * search-room-card.tsx · F01102 · docs/modules/M05.md.
+ */
 import { memo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -20,6 +29,7 @@ import {
 } from '@/services/accommodations';
 import { formatDistanceKm } from '@/services/room-search';
 
+/* Khai báo cấu trúc dữ liệu dùng cho tìm kiếm · phòng. */
 export interface SearchRoomCardProps {
   item: AccommodationSummary;
   isFavorite: boolean;
@@ -32,6 +42,12 @@ export interface SearchRoomCardProps {
 
 const FALLBACK_IMAGE = require('@/assets/images/room-fallback.jpg');
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «resolvedImage && !imageError», «Array.isArray(item.amenities)», «reduceMotion».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «useReducedMotionPreference», «useSharedValue», «resolveImageUrl», «join», «slice».
+ * Trả về cây giao diện cho React render.
+ */
 function SearchRoomCardInner({
   item,
   isFavorite,
@@ -41,6 +57,7 @@ function SearchRoomCardInner({
   onToggleFavorite,
   onPressCard,
 }: SearchRoomCardProps) {
+  /* Trạng thái «imageError» được cập nhật qua «setImageError». */
   const [imageError, setImageError] = useState(false);
   const reduceMotion = useReducedMotionPreference();
   const heartScale = useSharedValue(1);
@@ -64,6 +81,11 @@ function SearchRoomCardInner({
   const priceText = formatExactPriceVND(item.price);
   const priceNumber = priceText.replace('/tháng', '');
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «favoritePending || !favoriteEnabled», «!reduceMotion».
+   * Điểm gọi chính gồm «triggerHaptic», «withSequence», «withSpring», «onToggleFavorite».
+   * H04895 nhận thao tác từ E05853.
+   */
   const handleHeartPress = () => {
     if (favoritePending || !favoriteEnabled) return;
     void triggerHaptic('selection');
@@ -87,7 +109,7 @@ function SearchRoomCardInner({
       style={s.card}
       accessibilityRole="button"
       accessibilityLabel={`${item.roomTypeName} tại ${item.propertyName}, giá ${priceText}`}
-      onPress={() => onPressCard(item)}
+      /* onPress của AnimatedPressable chuyển tới onPressCard. E05851. */ onPress={() => onPressCard(item)}
     >
       {/* Khu vực 1 — Ảnh & Badges */}
       <View style={s.mediaWrap}>
@@ -97,7 +119,7 @@ function SearchRoomCardInner({
           contentFit="cover"
           recyclingKey={`search-room-${item.roomTypeId}`}
           transition={reduceMotion ? 0 : 180}
-          onError={() => setImageError(true)}
+          /* cập nhật qua setImageError. E05852. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setImageError(true)}
         />
 
         {/* Top-left badges */}
@@ -124,7 +146,8 @@ function SearchRoomCardInner({
             accessibilityLabel={isFavorite ? 'Bỏ lưu phòng yêu thích' : 'Lưu phòng yêu thích'}
             accessibilityState={{ selected: isFavorite, busy: favoritePending }}
             style={[s.heartBtn, isFavorite && s.heartBtnActive]}
-            onPress={event => {
+            /* khóa khi favoritePending · hiển thị phụ thuộc favoriteEnabled · xét favoritePending || !favoriteEnabled. E05853 → H04895. */ onPress={event => {
+              /* Chặn sự kiện lan lên phần tử cha để tránh chạy thêm thao tác của vùng bao ngoài. */
               event.stopPropagation();
               handleHeartPress();
             }}

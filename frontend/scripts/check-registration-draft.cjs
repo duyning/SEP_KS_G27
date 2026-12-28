@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-registration-draft.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «next».
+ * check-registration-draft.cjs · F00097 · docs/modules/M04.md.
+ */
 // Uses mocked HTTP responses and in-memory uploads; never writes to the database.
 const assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -20,6 +26,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
    const data=path==='/api/auth/me'?{userId:20,role:'ROOM_HOST',fullName:'Chủ trọ kiểm thử',email:'draft@test.local',phoneNumber:'0912345678'}:path.endsWith('/eligibility')?{canRegister:true,reason:'ELIGIBLE'}:[];
    return route.fulfill({json:{success:true,data}});
   });
+  /* Điểm gọi chính gồm «click», «page.getByRole». */
   const next=()=>page.getByRole('button',{name:'Tiếp tục',exact:true}).click();
   await page.goto(base+'/host/property/new');
   await page.locator('#name').fill('Nhà trọ kiểm thử bản nháp');

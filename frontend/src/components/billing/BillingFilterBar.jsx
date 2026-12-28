@@ -1,9 +1,26 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý hóa đơn và công nợ.
+ * Phụ thuộc nội bộ gồm «host-billing-helpers.js», «host-management.js», «room-billing.js».
+ * Được tham chiếu từ «RoomBillingPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «BillingFilterBar», «onDown», «onKey».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * BillingFilterBar.jsx · F00284 · docs/modules/M02.md.
+ */
 import { useEffect, useRef, useState } from 'react';
 import { Plus, RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
 import { formatRoomCode } from '../../services/room-billing.js';
 import { formatFloorHeading } from '../../services/host-management.js';
 import { countActiveAdvancedFilters } from './host-billing-helpers.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «localQuery === query», «!popoverOpen», «isUtilities».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [query]», «useEffect [localQuery, query, onQueryChange]», «useEffect [popoverOpen]».
+ * Điểm gọi chính gồm «useState», «useRef», «window.setTimeout», «onQueryChange», «document.addEventListener», «countActiveAdvancedFilters».
+ * Các lời gọi cập nhật gồm «setLocalQuery».
+ * Trả về cây giao diện cho React render.
+ */
 export default function BillingFilterBar({
   roomFilter = '',
   roomOptions = [],
@@ -28,15 +45,20 @@ export default function BillingFilterBar({
   onClearFilters,
   onCreate,
 }) {
+  /* Trạng thái «localQuery» được cập nhật qua «setLocalQuery» trong «BillingFilterBar». */
   const [localQuery, setLocalQuery] = useState(query);
+  /* Trạng thái «popoverOpen» được cập nhật qua «setPopoverOpen». K01356 · Nơi đặt lại gồm onDown, onKey. */
   const [popoverOpen, setPopoverOpen] = useState(false);
+  /* Giữ «popoverRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const popoverRef = useRef(null);
 
+  /* Hiệu ứng liên quan đến «setLocalQuery» khi phụ thuộc thay đổi, gồm «query». */
   useEffect(() => {
     setLocalQuery(query);
   }, [query]);
 
   // 250ms debounce for search input
+  /* Hiệu ứng liên quan đến «window.setTimeout», «window.clearTimeout» khi phụ thuộc thay đổi, gồm «localQuery», «query», «onQueryChange». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     if (localQuery === query) return;
     const timer = window.setTimeout(() => {
@@ -45,13 +67,25 @@ export default function BillingFilterBar({
     return () => window.clearTimeout(timer);
   }, [localQuery, query, onQueryChange]);
 
+  /* Hiệu ứng liên quan đến «popoverRef.current.contains», «setPopoverOpen», «document.addEventListener» khi phụ thuộc thay đổi, gồm «popoverOpen». Hàm trả về phụ trách dọn dẹp. K01360 · Có nhánh dọn tài nguyên qua document.removeEventListener. */
   useEffect(() => {
     if (!popoverOpen) return;
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «popoverRef.current && !popoverRef.current.contains(e.target)».
+     * Nhận «e» từ bên gọi.
+     * Điểm gọi chính gồm «popoverRef.current.contains».
+     * Các lời gọi cập nhật gồm «setPopoverOpen».
+     */
     const onDown = e => {
       if (popoverRef.current && !popoverRef.current.contains(e.target)) {
         setPopoverOpen(false);
       }
     };
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «e.key === 'Escape'».
+     * Nhận «e» từ bên gọi.
+     * Các lời gọi cập nhật gồm «setPopoverOpen».
+     */
     const onKey = e => {
       if (e.key === 'Escape') setPopoverOpen(false);
     };
@@ -86,14 +120,14 @@ export default function BillingFilterBar({
             aria-label="Tìm theo mã phòng, người thuê, email hoặc mã hóa đơn"
             value={localQuery}
             placeholder="Tìm phòng P.101, người thuê, email, mã HĐ…"
-            onChange={e => setLocalQuery(e.target.value)}
+            /* «Tìm theo mã phòng, người thuê, email hoặc mã hóa đơn» · cập nhật qua setLocalQuery. E01344. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setLocalQuery(e.target.value)}
           />
           {localQuery && (
             <button
               type="button"
               className="hb-search-clear"
               aria-label="Xóa từ khóa tìm kiếm"
-              onClick={() => {
+              /* «Xóa từ khóa tìm kiếm» · hiển thị phụ thuộc localQuery · cập nhật qua setLocalQuery. E01345. Tra nơi truyền E00682. */ onClick={() => {
                 setLocalQuery('');
                 onQueryChange?.('');
               }}
@@ -110,7 +144,7 @@ export default function BillingFilterBar({
             className="hb-btn hb-btn-secondary hb-btn-sm"
             aria-expanded={popoverOpen}
             aria-haspopup="dialog"
-            onClick={() => setPopoverOpen(o => !o)}
+            /* cập nhật qua setPopoverOpen. E01346. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setPopoverOpen(o => !o)}
           >
             <SlidersHorizontal size={14} aria-hidden="true" />
             <span>Bộ lọc</span>
@@ -123,7 +157,7 @@ export default function BillingFilterBar({
                 {floorOptions.length > 0 && (
                   <label className="hb-adv-field">
                     <span>Tầng</span>
-                    <select value={floorFilter} onChange={e => onFloorChange?.(e.target.value)}>
+                    <select value={floorFilter} /* hiển thị phụ thuộc floorOptions.length > 0. E01347. Tra nơi truyền E00677. */ onChange={e => onFloorChange?.(e.target.value)}>
                       <option value="">Tất cả tầng</option>
                       {floorOptions.map(fl => (
                         <option key={fl} value={fl}>
@@ -136,7 +170,7 @@ export default function BillingFilterBar({
 
                 <label className="hb-adv-field">
                   <span>Phòng</span>
-                  <select value={roomFilter} onChange={e => onRoomChange?.(e.target.value)}>
+                  <select value={roomFilter} /* hiển thị phụ thuộc popoverOpen. E01348. Tra nơi truyền E00676. */ onChange={e => onRoomChange?.(e.target.value)}>
                     <option value="">Tất cả phòng</option>
                     {roomOptions.map(([rId, num]) => (
                       <option key={rId} value={rId}>
@@ -149,7 +183,7 @@ export default function BillingFilterBar({
                 {!isUtilities && (
                   <label className="hb-adv-field">
                     <span>Chu kỳ thanh toán</span>
-                    <select value={cycleFilter} onChange={e => onCycleChange?.(e.target.value)}>
+                    <select value={cycleFilter} /* hiển thị phụ thuộc !isUtilities. E01349. Tra nơi truyền E00678. */ onChange={e => onCycleChange?.(e.target.value)}>
                       <option value="">Tất cả chu kỳ</option>
                       <option value="1">Hằng tháng</option>
                       <option value="2">2 tháng/lần</option>
@@ -164,7 +198,7 @@ export default function BillingFilterBar({
                   <span>Trạng thái hóa đơn</span>
                   <select
                     value={invoiceStatusFilter}
-                    onChange={e => onInvoiceStatusChange?.(e.target.value)}
+                    /* hiển thị phụ thuộc popoverOpen. E01350. Tra nơi truyền E00679. */ onChange={e => onInvoiceStatusChange?.(e.target.value)}
                   >
                     <option value="ALL">Tất cả trạng thái</option>
                     <option value="READY">Cần lập hóa đơn</option>
@@ -183,7 +217,7 @@ export default function BillingFilterBar({
 
                 <label className="hb-adv-field">
                   <span>Trạng thái gửi email</span>
-                  <select value={emailStatus} onChange={e => onEmailStatusChange?.(e.target.value)}>
+                  <select value={emailStatus} /* hiển thị phụ thuộc popoverOpen. E01351. Tra nơi truyền E00680. */ onChange={e => onEmailStatusChange?.(e.target.value)}>
                     <option value="ALL">Tất cả trạng thái email</option>
                     <option value="NOT_SENT">Chưa gửi email</option>
                     <option value="PENDING">Đang gửi email</option>
@@ -194,7 +228,7 @@ export default function BillingFilterBar({
 
                 <label className="hb-adv-field">
                   <span>Xác nhận thanh toán</span>
-                  <select value={proofStatus} onChange={e => onProofStatusChange?.(e.target.value)}>
+                  <select value={proofStatus} /* hiển thị phụ thuộc popoverOpen. E01352. Tra nơi truyền E00681. */ onChange={e => onProofStatusChange?.(e.target.value)}>
                     <option value="ALL">Tất cả</option>
                     <option value="HAS_PENDING">Đang chờ xác nhận</option>
                     <option value="NONE">Không có yêu cầu chờ</option>
@@ -207,7 +241,7 @@ export default function BillingFilterBar({
                   type="button"
                   className="hb-btn hb-btn-ghost hb-btn-sm"
                   disabled={!hasAnyFilter}
-                  onClick={() => {
+                  /* khóa khi !hasAnyFilter · hiển thị phụ thuộc popoverOpen · cập nhật qua setLocalQuery. E01353. Tra nơi truyền E00683. */ onClick={() => {
                     setLocalQuery('');
                     onClearFilters?.();
                   }}
@@ -218,7 +252,7 @@ export default function BillingFilterBar({
                 <button
                   type="button"
                   className="hb-btn hb-btn-primary hb-btn-sm"
-                  onClick={() => setPopoverOpen(false)}
+                  /* «Áp dụng» · hiển thị phụ thuộc popoverOpen · cập nhật qua setPopoverOpen. E01354. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setPopoverOpen(false)}
                 >
                   Áp dụng
                 </button>
@@ -231,7 +265,7 @@ export default function BillingFilterBar({
           <button
             type="button"
             className="hb-btn hb-btn-ghost hb-btn-sm"
-            onClick={() => {
+            /* hiển thị phụ thuộc hasAnyFilter · cập nhật qua setLocalQuery. E01355. Tra nơi truyền E00683. */ onClick={() => {
               setLocalQuery('');
               onClearFilters?.();
             }}
@@ -248,7 +282,7 @@ export default function BillingFilterBar({
           type="button"
           className="hb-btn hb-btn-primary"
           disabled={!canCreate}
-          onClick={onCreate}
+          /* khóa khi !canCreate · hiển thị phụ thuộc onCreate. E01356. Tra nơi truyền E00684. */ onClick={onCreate}
         >
           <Plus size={15} aria-hidden="true" />
           <span>

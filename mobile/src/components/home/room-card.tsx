@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý phòng.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «favorite-header-button.tsx», «animated-pressable.tsx», «motion.ts», «accommodations.ts».
+ * Được tham chiếu từ «[roomTypeId].tsx», «featured-section.tsx», «tenant-home.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomCardProps», «RoomCard», «handleFavoritePress».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * room-card.tsx · F01040 · docs/modules/M05.md.
+ */
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
@@ -14,6 +23,7 @@ import { MotionTokens, triggerHaptic, useReducedMotionPreference } from '@/const
 import { AccommodationSummary, AMENITY_LABELS, formatPriceVND, resolveImageUrl } from '@/services/accommodations';
 import { AnimatedPressable } from './animated-pressable';
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng. */
 interface RoomCardProps {
   item: AccommodationSummary;
   variant?: 'featured' | 'list' | 'compact';
@@ -25,6 +35,12 @@ interface RoomCardProps {
   onPressCard?: (item: AccommodationSummary) => void;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduceMotion», «item.areaSqm», «Array.isArray(item.amenities)».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «useWindowDimensions», «useReducedMotionPreference», «useSharedValue», «resolveImageUrl», «useAnimatedStyle».
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomCard({
   item,
   variant = 'featured',
@@ -35,6 +51,7 @@ export function RoomCard({
   onToggleFavorite,
   onPressCard,
 }: RoomCardProps) {
+  /* Trạng thái «imageError» được cập nhật qua «setImageError». */
   const [imageError, setImageError] = useState(false);
   const { fontScale } = useWindowDimensions();
   const reduceMotion = useReducedMotionPreference();
@@ -42,6 +59,11 @@ export function RoomCard({
 
   const resolvedImage = resolveImageUrl(item.imageUrl);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «favoritePending || !favoriteEnabled», «!reduceMotion».
+   * Điểm gọi chính gồm «triggerHaptic», «withSequence», «withSpring», «onToggleFavorite».
+   * H04415 nhận thao tác từ E04761, E04762, E04765.
+   */
   const handleFavoritePress = () => {
     if (favoritePending || !favoriteEnabled) return;
     void triggerHaptic('selection');
@@ -80,15 +102,15 @@ export function RoomCard({
       <AnimatedPressable
         accessibilityRole="link"
         accessibilityLabel={`Phòng ${item.roomTypeName}, ${item.propertyName}, ${formatPriceVND(item.price)}`}
-        onPress={() => onPressCard?.(item)} scaleTo={0.98} style={styles.compactCard}
+        /* onPress của AnimatedPressable chuyển tới onPressCard. E04759. Tra nơi truyền E04443, E04718. */ onPress={() => onPressCard?.(item)} scaleTo={0.98} style={styles.compactCard}
       >
         <View style={[styles.compactImageContainer, expandedText && { width: 88 }]}>
           <Image source={imageSource} style={styles.compactImage} contentFit="cover"
             recyclingKey={String(item.roomTypeId)} transition={reduceMotion ? 0 : 180}
-            onError={() => setImageError(true)} />
+            /* cập nhật qua setImageError. E04760. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setImageError(true)} />
           {favoriteEnabled && favoritePlacement === 'image' && <AnimatedPressable accessibilityLabel={isFavorite ? 'Bỏ lưu phòng' : 'Lưu phòng yêu thích'}
             disabled={favoritePending || !favoriteEnabled} accessibilityState={{ selected: isFavorite, disabled: favoritePending || !favoriteEnabled, busy: favoritePending }} haptic="none" style={styles.compactHeart}
-            onPress={event => { event.stopPropagation(); handleFavoritePress(); }}>
+            /* khóa khi favoritePending || !favoriteEnabled · hiển thị phụ thuộc favoriteEnabled && favoritePlacement === 'image' · xét favoritePending || !favoriteEnabled. E04761 → H04415. Tra nơi truyền E04442, E04717. */ onPress={event => { event.stopPropagation(); handleFavoritePress(); }}>
             {favoritePending ? <ActivityIndicator color={FAVORITE_HEART_RED} size="small" /> : <Animated.View style={heartAnimatedStyle}><Ionicons name={isFavorite ? 'heart' : 'heart-outline'} size={20} color={isFavorite ? FAVORITE_HEART_RED : authColors.forestInk} /></Animated.View>}
           </AnimatedPressable>}
         </View>
@@ -105,7 +127,7 @@ export function RoomCard({
             <Text style={[styles.compactAvailability, !isVacant && { color: authColors.textSecondary }]}>{isVacant ? `${availableRooms} phòng trống` : 'Hết phòng'}</Text>
           </View>
         </View>
-        {favoriteEnabled && favoritePlacement === 'trailing' && <AnimatedPressable accessibilityLabel={isFavorite ? 'Bỏ lưu phòng' : 'Lưu phòng yêu thích'} disabled={favoritePending || !favoriteEnabled} accessibilityState={{ selected: isFavorite, busy: favoritePending }} haptic="none" style={[styles.compactHeart, { top: 8, right: 8, bottom: undefined }]} onPress={event => { event.stopPropagation(); handleFavoritePress(); }}>
+        {favoriteEnabled && favoritePlacement === 'trailing' && <AnimatedPressable accessibilityLabel={isFavorite ? 'Bỏ lưu phòng' : 'Lưu phòng yêu thích'} disabled={favoritePending || !favoriteEnabled} accessibilityState={{ selected: isFavorite, busy: favoritePending }} haptic="none" style={[styles.compactHeart, { top: 8, right: 8, bottom: undefined }]} /* khóa khi favoritePending || !favoriteEnabled · hiển thị phụ thuộc favoriteEnabled && favoritePlacement === 'trailing' · xét favoritePending || !favoriteEnabled. E04762 → H04415. Tra nơi truyền E04442, E04717. */ onPress={event => { event.stopPropagation(); handleFavoritePress(); }}>
           {favoritePending ? <ActivityIndicator color={authColors.primary} size="small" /> : <Animated.View style={heartAnimatedStyle}><Ionicons name={isFavorite ? 'heart' : 'heart-outline'} size={21} color={authColors.primary} /></Animated.View>}
         </AnimatedPressable>}
       </AnimatedPressable>
@@ -118,7 +140,7 @@ export function RoomCard({
       <AnimatedPressable
         accessibilityRole="link"
         scaleTo={0.98}
-        onPress={() => onPressCard?.(item)}
+        /* onPress của AnimatedPressable chuyển tới onPressCard. E04763. Tra nơi truyền E04443, E04718. */ onPress={() => onPressCard?.(item)}
         style={styles.editorialCard}
         accessibilityLabel={`Phòng ${item.propertyName}, ${formatPriceVND(item.price)}`}
       >
@@ -129,12 +151,12 @@ export function RoomCard({
             style={styles.editorialImage}
             contentFit="cover"
             transition={250}
-            onError={() => setImageError(true)}
+            /* cập nhật qua setImageError. E04764. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setImageError(true)}
           />
 
           {/* Floating White Contrast Heart Button */}
           <AnimatedPressable
-            onPress={event => { event.stopPropagation(); handleFavoritePress(); }}
+            /* khóa khi favoritePending || !favoriteEnabled · xét favoritePending || !favoriteEnabled. E04765 → H04415. Tra nơi truyền E04442, E04717. */ onPress={event => { event.stopPropagation(); handleFavoritePress(); }}
             haptic="none"
             disabled={favoritePending || !favoriteEnabled}
             accessibilityState={{ busy: favoritePending, selected: isFavorite }}
@@ -196,7 +218,7 @@ export function RoomCard({
     <AnimatedPressable
       accessibilityRole="link"
       scaleTo={0.98}
-      onPress={() => onPressCard?.(item)}
+      /* onPress của AnimatedPressable chuyển tới onPressCard. E04766. Tra nơi truyền E04443, E04718. */ onPress={() => onPressCard?.(item)}
       style={styles.featuredCard}
       accessibilityLabel={`Phòng nổi bật ${item.propertyName}, ${formatPriceVND(item.price)}`}
     >
@@ -207,12 +229,12 @@ export function RoomCard({
           style={styles.featuredImage}
           contentFit="cover"
           transition={250}
-          onError={() => setImageError(true)}
+          /* cập nhật qua setImageError. E04767. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setImageError(true)}
         />
 
         {/* Top Floating White Heart Button */}
         <AnimatedPressable
-          onPress={event => { event.stopPropagation(); handleFavoritePress(); }}
+          /* khóa khi favoritePending || !favoriteEnabled · xét favoritePending || !favoriteEnabled. E04768 → H04415. Tra nơi truyền E04442, E04717. */ onPress={event => { event.stopPropagation(); handleFavoritePress(); }}
           haptic="none"
           disabled={favoritePending || !favoriteEnabled}
           accessibilityState={{ busy: favoritePending, selected: isFavorite }}

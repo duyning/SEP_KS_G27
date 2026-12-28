@@ -1,3 +1,8 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp các định danh và thao tác dùng cho phòng.
+ * mockRooms.js · F00447 · docs/modules/M05.md.
+ */
 // Prototype Demo Fixtures for Rooms and Properties (HL_RCS)
 export const MOCK_ROOMS = [
   {

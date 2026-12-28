@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của dịch vụ qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «loadTs», «FixtureFile», «write», «delete», «bytes», «FixtureFormData», «append».
+ * services-marketplace.test.ts · F01235 · docs/modules/M04.md.
+ */
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,6 +14,10 @@ import { runInNewContext } from 'node:vm';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 
+/*
+ * Điểm gọi chính gồm «readFileSync», «ts.transpileModule», «runInNewContext».
+ * Nhận «relPath: string», «globals: Record<string, unknown> = {}» từ bên gọi.
+ */
 function loadTs<T>(relPath: string, globals: Record<string, unknown> = {}): T {
   const src = readFileSync(new URL(relPath, import.meta.url), 'utf8');
   const transpiled = ts.transpileModule(src, {
@@ -39,30 +49,52 @@ const svc = loadTs<typeof import('../src/services/services-marketplace')>(
 );
 
 test('mobile service registration sends both identity sides as private, separate multipart fields', async () => {
+  /* Tổ chức phương thức và trạng thái cho khởi chạy, giao diện chung và kiểm thử. */
   class FixtureFile {
     type = 'image/png';
     exists = true;
+    /* Xử lý «write» trong phạm vi dịch vụ. */
     async write() {}
+    /* Gỡ hoặc kết thúc «delete» trong phạm vi dịch vụ. */
     delete() {}
+    /*
+     * Xử lý «bytes» trong phạm vi dịch vụ.
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     async bytes() { return new Uint8Array([1]); }
   }
   const fields: { name: string; fileName: string }[] = [];
+  /* Tổ chức phương thức và trạng thái cho khởi chạy, giao diện chung và kiểm thử. */
   class FixtureFormData {
+    /*
+     * Điểm gọi chính gồm «fields.push».
+     * Nhận «name: string», «_file: unknown», «fileName: string» từ bên gọi.
+     */
     append(name: string, _file: unknown, fileName: string) {
       fields.push({ name, fileName });
     }
   }
   const source = loadTs<typeof import('../src/services/services-api')>('../src/services/services-api.ts', {
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «name === 'expo-file-system'», «name === './accommodations'», «name === './auth'».
+     * Nhận «name: string» từ bên gọi.
+     * Xử lý lỗi qua «Error».
+     */
     require: (name: string) => {
       if (name === 'expo-file-system') return { File: FixtureFile, Paths: { cache: 'cache' } };
-      if (name === './accommodations') return { getApiBase: () => 'https://nesthub.test' };
-      if (name === './auth') return { tokenStore: { get: async () => 'test-token' } };
+      if (name === './accommodations') return { /* Đọc hoặc tra cứu «getApiBase» trong phạm vi dịch vụ. */ getApiBase: () => 'https://nesthub.test' };
+      if (name === './auth') return { tokenStore: { /* Đọc hoặc tra cứu «get» trong phạm vi dịch vụ. Trả về Promise khi thao tác bất đồng bộ kết thúc. */ get: async () => 'test-token' } };
       if (name === 'expo/fetch') return {
+        /*
+         * Điểm gọi chính gồm «assert.equal».
+         * Nhận «url: string», «request: RequestInit» từ bên gọi.
+         * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+         */
         fetch: async (url: string, request: RequestInit) => {
           assert.equal(url, 'https://nesthub.test/api/service-registrations');
           assert.equal(request.method, 'POST');
           assert.equal((request.headers as Record<string, string>).Authorization, 'Bearer test-token');
-          return { ok: true, status: 201, json: async () => ({ success: true, data: { registrationId: 17 } }) };
+          return { ok: true, status: 201, /* Xử lý «json» trong phạm vi dịch vụ. Trả về Promise khi thao tác bất đồng bộ kết thúc. */ json: async () => ({ success: true, data: { registrationId: 17 } }) };
         },
       };
       throw new Error(`Unexpected test import: ${name}`);
@@ -73,6 +105,10 @@ test('mobile service registration sends both identity sides as private, separate
     setTimeout,
     clearTimeout,
   });
+  /*
+   * Xử lý «image» trong phạm vi dịch vụ.
+   * Nhận «fileName: string» từ bên gọi.
+   */
   const image = (fileName: string) => ({ uri: `file:///${fileName}`, fileName, mimeType: 'image/png' });
   const saved = await source.serviceApi.submitRegistration(
     { serviceName: 'Dịch vụ thử nghiệm' }, [image('cover.png')], [image('extra.png')],

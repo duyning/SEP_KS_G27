@@ -1,3 +1,11 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho tài liệu.
+ * Phụ thuộc nội bộ gồm «DocumentAiProperties.java», «DocumentDtos.java».
+ * Được tham chiếu từ «DocumentProcessingOrchestrator.java», «DocumentIntelligenceUnitTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «DocumentImageQualityChecker», «evaluate».
+ * DocumentImageQualityChecker.java · F01426 · docs/modules/M03.md.
+ */
 package org.hlrcs.document.quality;
 
 import org.hlrcs.document.config.DocumentAiProperties;
@@ -11,6 +19,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
+/* Cung cấp «DocumentImageQualityChecker» trong phạm vi tài liệu. */
 /**
  * Pure-Java 2D image quality gate (resolution, Laplacian blur variance, bright-pixel glare ratio, brightness).
  * Runs synchronously before OCR/VLM so unreadable photos are flagged early with actionable Vietnamese guidance.
@@ -19,10 +28,21 @@ import java.util.List;
 public class DocumentImageQualityChecker {
     private final DocumentAiProperties properties;
 
+    /*
+     * Khởi tạo «DocumentImageQualityChecker» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «properties» (DocumentAiProperties).
+     */
     public DocumentImageQualityChecker(DocumentAiProperties properties) {
         this.properties = properties;
     }
 
+    /*
+     * Thao tác chính đi qua «ImageIO.read», «evaluate».
+     * Đầu vào gồm «imageBytes» (byte[]).
+     * Trả về «ImageQualityReport».
+     * Điểm dừng trong thân hàm gồm «(imageBytes == null || imageBytes.length == 0) → trả về sớm», «(image == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.runIdentityPipeline», «DocumentProcessingOrchestrator.runContractPipeline», «DocumentImageQualityChecker.evaluate».
+     */
     public ImageQualityReport evaluate(byte[] imageBytes) {
         if (imageBytes == null || imageBytes.length == 0) {
             return new ImageQualityReport(0, 0, 0.0, 0.0, 0.0, true, false, true, false, true, false,
@@ -41,6 +61,12 @@ public class DocumentImageQualityChecker {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «image.getWidth», «image.getHeight», «properties.getAi», «image.getRGB», «cfg.getMinWidth».
+     * Đầu vào gồm «image» (BufferedImage).
+     * Trả về «ImageQualityReport».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.runIdentityPipeline», «DocumentProcessingOrchestrator.runContractPipeline», «DocumentImageQualityChecker.evaluate».
+     */
     public ImageQualityReport evaluate(BufferedImage image) {
         int width = image.getWidth();
         int height = image.getHeight();

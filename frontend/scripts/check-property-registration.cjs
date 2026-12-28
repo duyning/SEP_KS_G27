@@ -1,9 +1,21 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-property-registration.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «main», «capture», «captureStep».
+ * check-property-registration.cjs · F00093 · docs/modules/M05.md.
+ */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.FRONTEND_URL || 'http://127.0.0.1:5173';
 const output = process.env.CHECK_OUTPUT || path.resolve(__dirname, '../migration/property-registration-check');
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «request.method() !== 'GET' && /\/api\/host/.test(request.url())», «width === 390», «[1536,390].includes(width)».
+ * Điểm gọi chính gồm «fs.mkdirSync», «chromium.launch», «browser.newPage», «page.on», «errors.push», «request.method».
+ * Các lời gọi cập nhật gồm «setInputFiles».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function main() {
   fs.mkdirSync(output, { recursive: true });
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
@@ -13,11 +25,24 @@ async function main() {
     const propertyWrites = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', request => { if (request.method() !== 'GET' && /\/api\/host/.test(request.url())) propertyWrites.push(request.url()); });
+    /*
+     * Điểm gọi chính gồm «page.evaluate», «document.activeElement.blur», «window.scrollTo», «page.waitForFunction», «page.screenshot», «path.join».
+     * Nhận «name» · tên từ bên gọi.
+     * Điểm gọi trong mã gồm «main», «captureStep».
+     * H00251 được tham chiếu từ main, captureStep.
+     */
     const capture = async name => {
       await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo({ top: 0, behavior: 'instant' }); });
       await page.waitForFunction(() => window.scrollY === 0);
       await page.screenshot({ path: path.join(output, name), fullPage: true, animations: 'disabled' });
     };
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «width === 390».
+     * Nhận «name» · tên từ bên gọi.
+     * Điểm gọi chính gồm «page.setViewportSize», «assert.ok», «page.evaluate», «capture».
+     * Điểm gọi trong mã gồm «main».
+     * H00252 được tham chiếu từ main.
+     */
     const captureStep = async name => {
       for (const width of [1536, 768, 390]) {
         await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });

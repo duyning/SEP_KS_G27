@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho phòng với nhóm bộ chọn như «.portal-modal», «.rm-dialog», «.rm-sr-only».
+ * Được tham chiếu từ «RoomEditorModal.jsx», «RoomStatusModal.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * room-modals.css · F00764 · docs/modules/M05.md.
+ */
 /* Shared room detail/editor surfaces, scoped away from other portal dialogs. */
 .portal-modal.rm-dialog{--rm-text:#1d3540;--rm-muted:#526571;--rm-line:#e2e8f0;--rm-action:#0f766e;display:flex;flex-direction:column;width:calc(100% - 32px);max-width:760px;max-height:calc(100dvh - 40px);padding:0;overflow:hidden;border:1px solid var(--rm-line);border-radius:16px;background:white;color:var(--rm-text);font:14px/1.6 'Segoe UI',system-ui,-apple-system,Arial,sans-serif}
 .portal-modal.hr-editor.rm-dialog{max-width:900px}

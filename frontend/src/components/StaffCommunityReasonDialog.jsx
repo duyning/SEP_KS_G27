@@ -1,3 +1,12 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Web React.
+ * Cung cấp thành phần giao diện xử lý vận hành · cộng đồng.
+ * Phụ thuộc nội bộ gồm «Modal.jsx», «MotionUI.jsx».
+ * Được tham chiếu từ «StaffCommunityModerationDetailPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «StaffCommunityReasonDialog», «selectReason».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * StaffCommunityReasonDialog.jsx · F00260 · docs/modules/M08.md. Các thao tác có thể đi qua A00072.
+ */
 import { useId, useState } from 'react';
 import Modal from './common/Modal.jsx';
 import { MotionButton } from './motion/MotionUI.jsx';
@@ -44,8 +53,15 @@ const reasonsByDecision = {
   },
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «rejecting», «error», «busy».
+ * Nhận «{ decision, post, note, error, busy, onNoteChange, onClose, onSubmit }» từ bên gọi.
+ * Điểm gọi chính gồm «useId», «useState», «categoryReasons.map», «reasons.common.map».
+ * Trả về cây giao diện cho React render.
+ */
 export default function StaffCommunityReasonDialog({ decision, post, note, error, busy, onNoteChange, onClose, onSubmit }) {
   const id = useId();
+  /* Trạng thái «preset» được cập nhật qua «setPreset». K01219 · Nơi đặt lại gồm selectReason. */
   const [preset, setPreset] = useState('');
   const reasons = reasonsByDecision[decision];
   const categoryReasons = reasons[post.type];
@@ -53,6 +69,13 @@ export default function StaffCommunityReasonDialog({ decision, post, note, error
   const title = rejecting ? 'Từ chối bài viết' : 'Yêu cầu chỉnh sửa bài viết';
   const submitLabel = rejecting ? 'Xác nhận từ chối' : 'Gửi yêu cầu chỉnh sửa';
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «value === 'custom'», «preset».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «onNoteChange».
+   * Các lời gọi cập nhật gồm «setPreset».
+   * H01105 nhận thao tác từ E01181.
+   */
   function selectReason(event) {
     const value = event.target.value;
     setPreset(value);
@@ -60,11 +83,11 @@ export default function StaffCommunityReasonDialog({ decision, post, note, error
   }
 
   return (
-    <Modal title={title} onClose={onClose} className="staff-community-reason-dialog">
-      <form className="staff-community-reason-form" onSubmit={event => { event.preventDefault(); onSubmit(); }}>
+    <Modal title={title} /* «title» · điểm xử lý onClose. E01179. Tra nơi truyền E03510. */ onClose={onClose} className="staff-community-reason-dialog">
+      <form className="staff-community-reason-form" /* onSubmit của form chuyển tới event.preventDefault, onSubmit. E01180. Tra nơi truyền E03511. Đích có thể có A00072. */ onSubmit={event => { event.preventDefault(); onSubmit(); }}>
         <p>Chọn lý do có sẵn hoặc nhập lý do riêng. Tác giả sẽ thấy nội dung bạn gửi.</p>
         <label htmlFor={`${id}-preset`}>Lý do gợi ý</label>
-        <select id={`${id}-preset`} disabled={busy} value={preset} onChange={selectReason}>
+        <select id={`${id}-preset`} disabled={busy} value={preset} /* khóa khi busy · xét value === 'custom' · cập nhật qua setPreset. E01181 → H01105. Tra nơi truyền E03509. */ onChange={selectReason}>
           <option value="" disabled>Chọn lý do có sẵn</option>
           {categoryReasons && <optgroup label={post.typeLabel}>
             {categoryReasons.map(([label, message]) => <option key={label} value={message}>{label}</option>)}
@@ -77,11 +100,11 @@ export default function StaffCommunityReasonDialog({ decision, post, note, error
         <label htmlFor={`${id}-note`}>Nội dung gửi tác giả</label>
         <textarea id={`${id}-note`} rows={4} maxLength={2000} disabled={busy} value={note}
           aria-describedby={`${id}-hint${error ? ` ${id}-error` : ''}`}
-          onChange={event => onNoteChange(event.target.value)} />
+          /* khóa khi busy. E01182. Tra nơi truyền E03509. */ onChange={event => onNoteChange(event.target.value)} />
         <p id={`${id}-hint`}>Bạn có thể chỉnh lại nội dung trước khi gửi. Yêu cầu 10–2.000 ký tự.</p>
         {error && <p id={`${id}-error`} className="staff-community-reason-error" role="alert">{error}</p>}
         <div className="staff-community-reason-actions">
-          <MotionButton type="button" className="p-button" disabled={busy} onClick={onClose}>Hủy</MotionButton>
+          <MotionButton type="button" className="p-button" disabled={busy} /* «Hủy» · khóa khi busy. E01183. Tra nơi truyền E03510. */ onClick={onClose}>Hủy</MotionButton>
           <MotionButton type="submit" className="p-button primary" data-decision={decision} disabled={busy}>
             {busy ? 'Đang lưu...' : submitLabel}
           </MotionButton>

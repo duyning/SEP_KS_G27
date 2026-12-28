@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của nhà trọ qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «loadTsModule».
+ * property-change.test.ts · F01224 · docs/modules/M05.md.
+ */
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,6 +13,10 @@ import { runInNewContext } from 'node:vm';
 
 const ts = createRequire(import.meta.url)('typescript');
 
+/*
+ * Điểm gọi chính gồm «ts.transpileModule», «readFileSync», «runInNewContext».
+ * Nhận «relativePath: string», «customRequire?: (id: string) => unknown» từ bên gọi.
+ */
 function loadTsModule<T>(relativePath: string, customRequire?: (id: string) => unknown): T {
   const url = new URL(relativePath, import.meta.url);
   const code = ts.transpileModule(readFileSync(url, 'utf8'), {

@@ -1,6 +1,19 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp thành phần giao diện xử lý tìm phòng.
+ * Phụ thuộc nội bộ gồm «accommodation-detail.js».
+ * Điểm đọc đầu tiên gồm «AccommodationReviews».
+ * AccommodationReviews.jsx · F00142 · docs/modules/M05.md.
+ */
 import { Star } from 'lucide-react';
 import { detailDate, ratingPercent } from '../services/accommodation-detail.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «averageRating == null», «averageRating != null && star <= Math.round(averageRating)», «totalReviews > 0».
+ * Nhận «{ reviews }» từ bên gọi.
+ * Điểm gọi chính gồm «averageRating.toFixed», «map», «ratingPercent», «latest.map», «toUpperCase», «charAt».
+ * Trả về cây giao diện cho React render.
+ */
 export default function AccommodationReviews({ reviews }) {
   const { averageRating, totalReviews, ratingCounts, latest } = reviews;
   return <section className="rd-section rd-reviews" id="room-reviews">

@@ -1,19 +1,33 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Mobile Expo.
+ * Cung cấp các thao tác cộng đồng cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «accommodations.ts».
+ * Được tham chiếu từ «community.tsx», «[postId].tsx», «create.tsx», «mine.tsx», «community-media.tsx», «community-post-card.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «CommunityPostCategory», «CommunityCategoryFilter», «CommunityPostStatus», «CommunityZoneKey», «CommunitySortKey», «CommunityReportReason», «CommunityMediaMeta».
+ * community.ts · F01144 · docs/modules/M08.md.
+ */
 import { getApiBase } from './accommodations';
 
 /* -------------------------------------------------------------------------- */
 /* Core Types & Exact Backend Enums                                           */
 /* -------------------------------------------------------------------------- */
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng · bài đăng. */
 export type CommunityPostCategory = 'ROOM_TRANSFER' | 'ROOMMATE' | 'SECOND_HAND';
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng. */
 export type CommunityCategoryFilter = 'ALL' | CommunityPostCategory;
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng · bài đăng. */
 export type CommunityPostStatus =
   | 'PENDING'
   | 'NEED_CHANGES'
   | 'APPROVED'
   | 'REJECTED'
   | 'HIDDEN';
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng. */
 export type CommunityZoneKey = 'all' | 'tan-xa' | 'thach-hoa' | 'binh-yen' | 'cnc' | 'khac';
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng. */
 export type CommunitySortKey = 'newest' | 'oldest' | 'price-asc' | 'price-desc';
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng · báo cáo. */
 export type CommunityReportReason =
   | 'FRAUD'
   | 'MISLEADING'
@@ -21,11 +35,13 @@ export type CommunityReportReason =
   | 'INAPPROPRIATE'
   | 'OTHER';
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng. */
 export interface CommunityMediaMeta {
   id: number;
   fileName: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng · bài đăng. */
 export interface CommunityPost {
   id: number;
   authorId: number;
@@ -51,6 +67,7 @@ export interface CommunityPost {
   contentFormat?: string | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng. */
 export interface CommunityFeedPage {
   items: CommunityPost[];
   nextCursor: string | null;
@@ -58,6 +75,7 @@ export interface CommunityFeedPage {
   counts: Record<string, number>;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng · bình luận. */
 export interface CommunityComment {
   id: number;
   postId: number;
@@ -70,6 +88,7 @@ export interface CommunityComment {
   replyCount?: number;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng · bình luận. */
 export interface CommunityCommentPage {
   items: CommunityComment[];
   page: number;
@@ -78,12 +97,14 @@ export interface CommunityCommentPage {
   totalPages: number;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng · báo cáo. */
 export interface CommunityReportReceipt {
   id: number;
   postTitle: string;
   createdAt?: string | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng · báo cáo. */
 export interface CommunityReportPage {
   content: CommunityReportReceipt[];
   number: number;
@@ -91,6 +112,7 @@ export interface CommunityReportPage {
   totalElements: number;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng. */
 export interface CommunityLocalPhoto {
   uri: string;
   fileName: string;
@@ -98,6 +120,7 @@ export interface CommunityLocalPhoto {
   fileSize?: number;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng. */
 export interface CommunityLocalVideo {
   uri: string;
   fileName: string;
@@ -106,6 +129,7 @@ export interface CommunityLocalVideo {
   durationSec?: number;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng · bài đăng. */
 export interface CommunityPostPayload {
   type: CommunityPostCategory;
   title: string;
@@ -121,6 +145,7 @@ export interface CommunityPostPayload {
   contentFormat?: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng. */
 export interface CommunityFormValues {
   type: CommunityPostCategory;
   title: string;
@@ -308,14 +333,18 @@ export const COMMUNITY_REPORT_REASONS: {
 /* Rich Text Formatting (100% compatible with CommunityPostFormatting.java)   */
 /* -------------------------------------------------------------------------- */
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng và kiểm duyệt. */
 export type RichTextSize = 'small' | 'normal' | 'large';
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng và kiểm duyệt. */
 export type RichListMode = 'none' | 'bullet' | 'ordered';
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng và kiểm duyệt. */
 export interface RichTextMark {
   type: 'bold' | 'italic' | 'underline' | 'textStyle';
   attrs?: { fontSize?: '13px' | '18px' };
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng và kiểm duyệt. */
 export interface RichTextNode {
   type: 'doc' | 'paragraph' | 'bulletList' | 'orderedList' | 'listItem' | 'text' | 'hardBreak';
   text?: string;
@@ -323,6 +352,7 @@ export interface RichTextNode {
   content?: RichTextNode[];
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng và kiểm duyệt. */
 export interface ToolbarFormatState {
   fontSize: RichTextSize;
   bold: boolean;
@@ -347,6 +377,14 @@ const ALLOWED_CHILDREN: Record<string, readonly string[]> = {
   listItem: ['paragraph', 'bulletList', 'orderedList'],
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!node || typeof node !== 'object' || depth > 24», «n.type === 'text' && typeof n.text === 'string' && n.text.length > 0», «Array.isArray(n.marks)».
+ * Nhận «node: unknown», «depth = 0» từ bên gọi.
+ * Điểm gọi chính gồm «marks.push», «n.content.map», «allowed.includes», «cleanPostDocument».
+ * Xử lý lỗi qua «Error».
+ * Điểm gọi trong mã gồm «readPostDocument».
+ * H05125 được tham chiếu từ readPostDocument.
+ */
 export function cleanPostDocument(node: unknown, depth = 0): RichTextNode {
   if (!node || typeof node !== 'object' || depth > 24) {
     throw new Error('Định dạng nội dung không hợp lệ.');
@@ -383,6 +421,13 @@ export function cleanPostDocument(node: unknown, depth = 0): RichTextNode {
   return { type: n.type, ...(content.length ? { content } : {}) };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «node.type === 'text'», «node.type === 'hardBreak'», «node.type === 'paragraph'».
+ * Nhận «node: RichTextNode» từ bên gọi.
+ * Điểm gọi chính gồm «join», «map».
+ * Điểm gọi trong mã gồm «readPostDocument».
+ * H05126 được tham chiếu từ readPostDocument.
+ */
 export function postDocumentText(node: RichTextNode): string {
   if (node.type === 'text') return node.text || '';
   if (node.type === 'hardBreak') return '\n';
@@ -391,6 +436,13 @@ export function postDocumentText(node: RichTextNode): string {
     .join(node.type === 'paragraph' ? '' : '\n');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «line», «marks.length».
+ * Nhận «text: string», «marks: RichTextMark[] = []» từ bên gọi.
+ * Điểm gọi chính gồm «map», «text.split».
+ * Điểm gọi trong mã gồm «readPostDocument», «buildFormatFromToolbar».
+ * H05127 được tham chiếu từ readPostDocument, buildFormatFromToolbar.
+ */
 export function plainPostDocument(text: string, marks: RichTextMark[] = []): RichTextNode {
   return {
     type: 'doc',
@@ -403,6 +455,14 @@ export function plainPostDocument(text: string, marks: RichTextMark[] = []): Ric
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «format?.trim().startsWith('{')», «doc.type === 'doc' && postDocumentText(doc).trim() === safeContent.trim()», «legacy».
+ * Nhận «content: string», «format?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «String», «startsWith», «format.trim», «cleanPostDocument», «trim», «postDocumentText».
+ * Xử lý lỗi qua «catch».
+ * Điểm gọi trong mã gồm «extractToolbarFromDocument».
+ * H05128 được tham chiếu từ CommunityRichText, extractToolbarFromDocument.
+ */
 export function readPostDocument(content: string, format?: string | null): RichTextNode {
   const safeContent = String(content ?? '');
   if (format?.trim().startsWith('{')) {
@@ -428,6 +488,11 @@ export function readPostDocument(content: string, format?: string | null): RichT
   return plainPostDocument(safeContent, marks);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmed || !hasStyle», «toolbar.bold», «toolbar.italic».
+ * Nhận «content: string», «toolbar: ToolbarFormatState» từ bên gọi.
+ * Điểm gọi chính gồm «content.trim», «marks.push», «trimmed.split», «lines.map», «plainPostDocument».
+ */
 /**
  * Builds a valid CommunityPostFormatting JSON string from plain text + toolbar formatting
  * so that readText(doc).trim() === content.trim() ALWAYS holds for backend validation.
@@ -477,6 +542,12 @@ export function buildFormatFromToolbar(
   return JSON.stringify(doc);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!format», «firstBlock?.type === 'bulletList'», «firstBlock?.type === 'orderedList'».
+ * Nhận «content: string», «format?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «readPostDocument», «findFirstText», «marks.some».
+ * H05130 được tham chiếu từ init.
+ */
 export function extractToolbarFromDocument(
   content: string,
   format?: string | null
@@ -488,6 +559,13 @@ export function extractToolbarFromDocument(
   if (firstBlock?.type === 'bulletList') listMode = 'bullet';
   else if (firstBlock?.type === 'orderedList') listMode = 'ordered';
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!node», «node.type === 'text'», «found».
+   * Nhận «node?: RichTextNode» từ bên gọi.
+   * Điểm gọi chính gồm «findFirstText».
+   * Điểm gọi trong mã gồm «extractToolbarFromDocument».
+   * H05131 được tham chiếu từ extractToolbarFromDocument.
+   */
   const findFirstText = (node?: RichTextNode): RichTextNode | null => {
     if (!node) return null;
     if (node.type === 'text') return node;
@@ -518,10 +596,22 @@ export function extractToolbarFromDocument(
 /* Formatting, Links, Permissions & Validation                                */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Điểm gọi chính gồm «COMMUNITY_CATEGORIES.find».
+ * Nhận «type: CommunityPostCategory» từ bên gọi.
+ * Điểm gọi trong mã gồm «normalizeCommunityPost».
+ * H05132 được tham chiếu từ CommunityPostDetailScreen, CreateCommunityPostScreen.
+ */
 export function categoryMeta(type: CommunityPostCategory) {
   return COMMUNITY_CATEGORIES.find(c => c.id === type) || COMMUNITY_CATEGORIES[0];
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «price == null || !Number.isFinite(price)», «price === 0 && type === 'SECOND_HAND'», «type === 'SECOND_HAND'».
+ * Nhận «price: number | null | undefined», «type: CommunityPostCategory» từ bên gọi.
+ * Điểm gọi chính gồm «format».
+ * H05133 được tham chiếu từ CommunityFeedScreen, CommunityPostDetailScreen.
+ */
 export function formatCommunityPrice(
   price: number | null | undefined,
   type: CommunityPostCategory
@@ -534,6 +624,13 @@ export function formatCommunityPrice(
   return `${num}đ/tháng`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!cleaned», «!/^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(cleaned)», «Number.isSafeInteger(num)».
+ * Nhận «raw: string» từ bên gọi.
+ * Điểm gọi chính gồm «raw.trim», «test», «Number», «cleaned.replace».
+ * Điểm gọi trong mã gồm «validateStep2», «buildCommunityPostPayload».
+ * H05134 được tham chiếu từ CreateCommunityPostScreen, validateStep2.
+ */
 export function parsePostPriceInput(raw: string): number | null {
   const cleaned = raw.trim();
   if (!cleaned) return null;
@@ -542,6 +639,12 @@ export function parsePostPriceInput(raw: string): number | null {
   return Number.isSafeInteger(num) ? num : Number.NaN;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!digits».
+ * Nhận «raw: string» từ bên gọi.
+ * Điểm gọi chính gồm «raw.replace», «digits.replace», «stripped.replace».
+ * H05135 nhận thao tác từ E03866.
+ */
 export function formatPriceDigitsInput(raw: string): string {
   const digits = raw.replace(/[^\d]/g, '');
   if (!digits) return '';
@@ -549,14 +652,33 @@ export function formatPriceDigitsInput(raw: string): string {
   return stripped.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
+/*
+ * Điểm gọi chính gồm «replace», «raw.trim».
+ * Nhận «raw: string» từ bên gọi.
+ * Điểm gọi trong mã gồm «isValidVietnamesePhone», «resolveZaloUrl», «buildCommunityPostPayload».
+ * H05136 được tham chiếu từ isValidVietnamesePhone, resolveZaloUrl.
+ */
 export function normalizeVietnamesePhone(raw: string): string {
   return raw.trim().replace(/[\s.-]/g, '');
 }
 
+/*
+ * Điểm gọi chính gồm «test», «normalizeVietnamesePhone».
+ * Nhận «raw: string» từ bên gọi.
+ * Điểm gọi trong mã gồm «validateStep2».
+ * H05137 được tham chiếu từ validateStep2.
+ */
 export function isValidVietnamesePhone(raw: string): boolean {
   return /^(?:0|\+84)[35789]\d{8}$/.test(normalizeVietnamesePhone(raw));
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!url», «url.length > 500».
+ * Nhận «raw: string» từ bên gọi.
+ * Điểm gọi chính gồm «raw.trim», «test».
+ * Điểm gọi trong mã gồm «validateStep2».
+ * H05138 được tham chiếu từ validateStep2.
+ */
 export function isValidFacebookUrl(raw: string): boolean {
   const url = raw.trim();
   if (!url) return true;
@@ -564,6 +686,12 @@ export function isValidFacebookUrl(raw: string): boolean {
   return /^https:\/\/(?:(?:www\.|m\.)?facebook\.com|(?:www\.)?fb\.com)\/[^\s\\]+$/.test(url);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmed», «trimmed.length <= 500 && /^https:\/\/(?:www\.)?zalo\.me\/[^\s\\]+$/.test(trimmed)», «/^(?:0|\+84)[35789]\d{8}$/.test(phone)».
+ * Nhận «raw: string» từ bên gọi.
+ * Điểm gọi chính gồm «raw.trim», «test», «normalizeVietnamesePhone», «phone.replace».
+ * Điểm gọi trong mã gồm «validateStep2», «buildCommunityPostPayload», «getSupportContactConfig».
+ */
 /**
  * Converts either a Vietnamese phone number or an explicit https://zalo.me/... link
  * into the exact HTTPS Zalo URL expected by backend CommunityPostRequest.
@@ -582,6 +710,13 @@ export function resolveZaloUrl(raw: string): string | null {
   return null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!COMMUNITY_CATEGORIES.some(c => c.id === values.type)», «titleLen < COMMUNITY_LIMITS.titleMin || titleLen > COMMUNITY_LIMITS.titleMax», «contentLen < COMMUNITY_LIMITS.contentMin || contentLen > COMMUNITY_LIMITS.contentMax».
+ * Nhận «values: Pick<CommunityFormValues, 'type' | 'title' | 'content'>» từ bên gọi.
+ * Điểm gọi chính gồm «COMMUNITY_CATEGORIES.some», «values.title.trim», «values.content.trim».
+ * Điểm gọi trong mã gồm «validateCommunityPost».
+ * H05140 được tham chiếu từ handleNextToStep2, validateCommunityPost.
+ */
 export function validateStep1(values: Pick<CommunityFormValues, 'type' | 'title' | 'content'>): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!COMMUNITY_CATEGORIES.some(c => c.id === values.type)) {
@@ -598,6 +733,13 @@ export function validateStep1(values: Pick<CommunityFormValues, 'type' | 'title'
   return errors;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «price !== null», «!Number.isFinite(price) || price < 0 || price > COMMUNITY_LIMITS.maxPrice», «price === 0 && values.type !== 'SECOND_HAND'».
+ * Nhận «values: CommunityFormValues» từ bên gọi.
+ * Điểm gọi chính gồm «parsePostPriceInput», «values.location.trim», «values.authorName.trim», «isValidVietnamesePhone», «isValidFacebookUrl», «resolveZaloUrl».
+ * Điểm gọi trong mã gồm «validateCommunityPost».
+ * H05141 được tham chiếu từ handleOpenPreview, validateCommunityPost.
+ */
 export function validateStep2(values: CommunityFormValues): Record<string, string> {
   const errors: Record<string, string> = {};
   const price = parsePostPriceInput(values.priceText);
@@ -634,10 +776,21 @@ export function validateStep2(values: CommunityFormValues): Record<string, strin
   return errors;
 }
 
+/*
+ * Điểm gọi chính gồm «validateStep1», «validateStep2».
+ * Nhận «values: CommunityFormValues» từ bên gọi.
+ * H05142 được tham chiếu từ handleFinalSubmit.
+ */
 export function validateCommunityPost(values: CommunityFormValues): Record<string, string> {
   return { ...validateStep1(values), ...validateStep2(values) };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «values.contentFormat», «facebookUrl», «zaloUrl».
+ * Nhận «values: CommunityFormValues», «isEditing: boolean» từ bên gọi.
+ * Điểm gọi chính gồm «resolveZaloUrl», «values.facebookUrl.trim», «values.title.trim», «values.content.trim», «parsePostPriceInput», «values.location.trim».
+ * H05143 được tham chiếu từ handleFinalSubmit.
+ */
 export function buildCommunityPostPayload(
   values: CommunityFormValues,
   isEditing: boolean
@@ -663,6 +816,12 @@ export function buildCommunityPostPayload(
   return payload;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «mime === 'image/jpeg' || mime === 'image/jpg' || (!mime && (ext === 'jpg' || ext === 'jpeg'))», «mime === 'image/png' || (!mime && ext === 'png')», «!normalizedMime».
+ * Nhận «input: { fileName?: string | null mimeType?: string | null fileSize?: number | null }» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «toLowerCase», «pop», «rawName.split», «rawName.replace».
+ * H05144 được tham chiếu từ addValidatedPhotos, pickEvidence.
+ */
 export function validatePhotoCandidate(input: {
   fileName?: string | null;
   mimeType?: string | null;
@@ -692,6 +851,12 @@ export function validatePhotoCandidate(input: {
   return { normalizedMime, normalizedName };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «ext !== 'mp4' && mime !== 'video/mp4'», «typeof input.fileSize === 'number' && input.fileSize > COMMUNITY_LIMITS.maxVideoBytes», «biểu thức tại chỗ».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «toLowerCase», «pop», «rawName.split», «endsWith», «rawName.toLowerCase».
+ * H05145 được tham chiếu từ handlePickVideo, handlePickVideoFromGallery.
+ */
 export function validateVideoCandidate(input: {
   fileName?: string | null;
   mimeType?: string | null;
@@ -719,6 +884,12 @@ export function validateVideoCandidate(input: {
   return { normalizedName };
 }
 
+/*
+ * Kiểm tra điều kiện «isOwnCommunityPost» trong phạm vi cộng đồng · bài đăng.
+ * Nhận «post: Pick<CommunityPost, 'authorId'>», «userId?: number | null» từ bên gọi.
+ * Điểm gọi trong mã gồm «canEditCommunityPost», «canDeleteCommunityPost», «canReportCommunityPost».
+ * H05146 được tham chiếu từ canEditCommunityPost, canDeleteCommunityPost.
+ */
 export function isOwnCommunityPost(
   post: Pick<CommunityPost, 'authorId'>,
   userId?: number | null
@@ -726,6 +897,11 @@ export function isOwnCommunityPost(
   return typeof userId === 'number' && userId > 0 && post.authorId === userId;
 }
 
+/*
+ * Điểm gọi chính gồm «isOwnCommunityPost».
+ * Nhận «post: Pick<CommunityPost, 'authorId' | 'status'>», «userId?: number | null» từ bên gọi.
+ * H05147 được tham chiếu từ CommunityPostDetailScreen, MyCommunityPostsScreen.
+ */
 export function canEditCommunityPost(
   post: Pick<CommunityPost, 'authorId' | 'status'>,
   userId?: number | null
@@ -733,6 +909,11 @@ export function canEditCommunityPost(
   return isOwnCommunityPost(post, userId) && post.status === 'NEED_CHANGES';
 }
 
+/*
+ * Điểm gọi chính gồm «isOwnCommunityPost».
+ * Nhận «post: Pick<CommunityPost, 'authorId'>», «userId?: number | null» từ bên gọi.
+ * H05148 được tham chiếu từ CommunityPostMenuSheet.
+ */
 export function canDeleteCommunityPost(
   post: Pick<CommunityPost, 'authorId'>,
   userId?: number | null
@@ -740,6 +921,11 @@ export function canDeleteCommunityPost(
   return isOwnCommunityPost(post, userId);
 }
 
+/*
+ * Điểm gọi chính gồm «isOwnCommunityPost».
+ * Nhận «post: Pick<CommunityPost, 'authorId' | 'status'>», «userId?: number | null» từ bên gọi.
+ * H05149 được tham chiếu từ CommunityPostMenuSheet.
+ */
 export function canReportCommunityPost(
   post: Pick<CommunityPost, 'authorId' | 'status'>,
   userId?: number | null
@@ -747,14 +933,30 @@ export function canReportCommunityPost(
   return post.status === 'APPROVED' && !isOwnCommunityPost(post, userId);
 }
 
+/*
+ * Điểm gọi chính gồm «getApiBase».
+ * Nhận «postId: number», «imageId: number» từ bên gọi.
+ * H05150 được tham chiếu từ CreateCommunityPostScreen, MyCommunityPostsScreen.
+ */
 export function getCommunityImageUrl(postId: number, imageId: number): string {
   return `${getApiBase()}/api/community/posts/${postId}/images/${imageId}`;
 }
 
+/*
+ * Điểm gọi chính gồm «getApiBase».
+ * Nhận «postId: number», «videoId: number» từ bên gọi.
+ * H05151 được tham chiếu từ CreateCommunityPostScreen, buildServerMediaDisplay.
+ */
 export function getCommunityVideoUrl(postId: number, videoId: number): string {
   return `${getApiBase()}/api/community/posts/${postId}/videos/${videoId}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!parts.length», «parts.length === 1».
+ * Nhận «name?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «filter», «split», «trim», «String», «toUpperCase», «parts.slice».
+ * H05152 được tham chiếu từ CommunityFeedScreen, CommunityPostDetailScreen.
+ */
 export function authorInitials(name?: string | null): string {
   const parts = String(name || 'TV')
     .trim()
@@ -765,6 +967,12 @@ export function authorInitials(name?: string | null): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!iso», «!Number.isFinite(ts)», «diffSec < 60».
+ * Nhận «iso?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «Date.parse», «iso.slice», «Date.now», «padStart», «String», «d.getDate».
+ * H05153 được tham chiếu từ CommunityPostDetailScreen, MyCommunityPostsScreen.
+ */
 export function formatRelativeTimeVi(iso?: string | null): string {
   if (!iso) return 'Vừa xong';
   const ts = Date.parse(iso);
@@ -781,12 +989,24 @@ export function formatRelativeTimeVi(iso?: string | null): string {
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes <= 0», «bytes < 1024 * 1024».
+ * Nhận «bytes?: number | null» từ bên gọi.
+ * Điểm gọi chính gồm «toFixed».
+ * H05154 được tham chiếu từ CreateCommunityPostScreen.
+ */
 export function formatFileSizeMb(bytes?: number | null): string | null {
   if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes <= 0) return null;
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0».
+ * Nhận «seconds?: number | null» từ bên gọi.
+ * Điểm gọi chính gồm «padStart», «String».
+ * H05155 được tham chiếu từ CreateCommunityPostScreen.
+ */
 export function formatDurationMmSs(seconds?: number | null): string | null {
   if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) return null;
   const total = Math.round(seconds);
@@ -795,6 +1015,11 @@ export function formatDurationMmSs(seconds?: number | null): string | null {
   return `${mins}:${String(secs).padStart(2, '0')}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «zaloRaw».
+ * Điểm gọi chính gồm «process.env.EXPO_PUBLIC_SUPPORT_HOTLINE.trim», «process.env.EXPO_PUBLIC_SUPPORT_ZALO.trim», «resolveZaloUrl».
+ * H05156 được tham chiếu từ CommunityGuidelinesSheet.
+ */
 export function getSupportContactConfig(): {
   hotline: string | null;
   zaloUrl: string | null;
@@ -805,6 +1030,13 @@ export function getSupportContactConfig(): {
   return { hotline, zaloUrl };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!raw || typeof raw !== 'object'», «biểu thức tại chỗ», «d.price == null || d.price === ''».
+ * Nhận «raw: unknown» từ bên gọi.
+ * Điểm gọi chính gồm «Number», «String», «COMMUNITY_CATEGORIES.some», «map», «d.images.filter», «Boolean».
+ * Xử lý lỗi qua «Error».
+ * H05157 được tham chiếu từ fetchCommunityPostDetail, submitOrResubmitCommunityPost.
+ */
 export function normalizeCommunityPost(raw: unknown): CommunityPost {
   if (!raw || typeof raw !== 'object') {
     throw new Error('Dữ liệu bài viết không hợp lệ từ máy chủ.');

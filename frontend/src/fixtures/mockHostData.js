@@ -1,3 +1,8 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp các định danh và thao tác dùng cho chủ trọ.
+ * mockHostData.js · F00446 · docs/modules/M04.md.
+ */
 // Prototype Demo Fixtures for Host Portal (HL_RCS)
 export const MOCK_HOST_PROPERTY = {
   "id": 1,

@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý «GlobalLoading».
+ * Phụ thuộc nội bộ gồm «BrandEmblem.jsx», «loading-policy.js», «brand.js».
+ * Được tham chiếu từ «AppErrorBoundary.jsx», «GlobalLoadingOverlay.jsx», «index.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «GlobalLoading».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * GlobalLoading.jsx · F00335 · docs/modules/M04.md.
+ */
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { BRAND } from '../../config/brand.js';
 import BrandEmblem from './BrandEmblem.jsx';
@@ -6,6 +15,12 @@ import {
   normalizeLoadingMessage
 } from './loading-policy.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «overlay», «className», «error».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «normalizeLoadingMessage».
+ * Trả về cây giao diện cho React render.
+ */
 /**
  * Unified App-level GlobalLoading / GlobalSplashLoading component for NestHub.
  *
@@ -46,13 +61,13 @@ export default function GlobalLoading({
           {(onRetry || onSecondaryAction) && (
             <div className="gl-actions">
               {onRetry && (
-                <button type="button" className="gl-btn gl-btn-primary" onClick={onRetry}>
+                <button type="button" className="gl-btn gl-btn-primary" /* hiển thị phụ thuộc onRetry. E01702. Tra nơi truyền E00055. */ onClick={onRetry}>
                   <RefreshCw size={16} aria-hidden="true" />
                   <span>{retryLabel}</span>
                 </button>
               )}
               {onSecondaryAction && (
-                <button type="button" className="gl-btn gl-btn-secondary" onClick={onSecondaryAction}>
+                <button type="button" className="gl-btn gl-btn-secondary" /* hiển thị phụ thuộc onSecondaryAction. E01703. */ onClick={onSecondaryAction}>
                   <span>{secondaryLabel}</span>
                 </button>
               )}

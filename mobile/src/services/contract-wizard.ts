@@ -1,3 +1,11 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Mobile Expo.
+ * Cung cấp các thao tác hợp đồng cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «host-room-types.ts», «host.ts», «rental-contracts.ts», «room-tenancy.ts».
+ * Được tham chiếu từ «contract-create.tsx», «contract-sign.tsx», «contract-scan-sheet.tsx», «contract-wizard-steps.tsx», «date-picker-sheet.tsx», «room-tenancy-sheets.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ContractWizardStep», «ContractTemplateId», «ContractSourceMode», «ContractTemplateItem», «ContractTemplateCatalog», «ContractBlankMatch», «ParsedTermClause».
+ * contract-wizard.ts · F01149 · docs/modules/M03.md.
+ */
 import type { HostRoom, HostRoomType } from './host';
 import { roomAmenityLabel } from './host-room-types';
 import {
@@ -19,8 +27,11 @@ export const CONTRACT_WIZARD_STEPS = [
   { id: 4 as const, shortLabel: 'Duyệt', title: 'Điều khoản & duyệt' },
 ] as const;
 
+/* Khai báo cấu trúc dữ liệu dùng cho hợp đồng. */
 export type ContractWizardStep = 1 | 2 | 3 | 4;
+/* Khai báo cấu trúc dữ liệu dùng cho hợp đồng. */
 export type ContractTemplateId = 'BASIC' | 'HOUSE_RENTAL' | 'SHARED' | 'OWNER_SCAN';
+/* Khai báo cấu trúc dữ liệu dùng cho hợp đồng. */
 export type ContractSourceMode = 'template' | 'scan';
 
 export const SIGNATURE_MAX_STROKES = 24;
@@ -40,6 +51,7 @@ export const SCAN_ALLOWED_MIMES = new Set([
   SCAN_DOCX_MIME,
 ]);
 
+/* Khai báo cấu trúc dữ liệu dùng cho hợp đồng. */
 export interface ContractTemplateItem {
   id: string;
   name: string;
@@ -47,11 +59,13 @@ export interface ContractTemplateItem {
   terms: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hợp đồng. */
 export interface ContractTemplateCatalog {
   templates: ContractTemplateItem[];
   scanAvailable: boolean;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hợp đồng. */
 export interface ContractBlankMatch {
   key: string;
   line: number;
@@ -62,6 +76,7 @@ export interface ContractBlankMatch {
   total: number;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hợp đồng, thuê phòng và định danh. */
 export interface ParsedTermClause {
   index: string;
   title: string;
@@ -69,6 +84,7 @@ export interface ParsedTermClause {
   body: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hợp đồng. */
 export interface ContractWizardDraft {
   roomId: number;
   propertyId: number;
@@ -115,6 +131,7 @@ export interface ContractWizardDraft {
   reviewed: boolean;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hợp đồng. */
 export interface ContractCreatePayload {
   roomId: number;
   template: ContractTemplateId;
@@ -155,6 +172,7 @@ export interface ContractCreatePayload {
   paymentCycle?: string | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hợp đồng. */
 export interface PersistedContractWizardDraft {
   version: 1;
   savedAt: string;
@@ -219,6 +237,12 @@ const OPTIONAL_MONEY_FIELDS = [
   'servicePrice',
 ] as const;
 
+/*
+ * Điểm gọi chính gồm «formatToParts», «parts.map».
+ * Nhận «now = new Date()» từ bên gọi.
+ * Điểm gọi trong mã gồm «createContractWizardDraft», «buildContractCreatePayload», «buildContractPreviewRecord».
+ * H05175 được tham chiếu từ IsoDatePickerContent, createContractWizardDraft.
+ */
 export function contractTodayIso(now = new Date()): string {
   const parts = new Intl.DateTimeFormat('en', {
     timeZone: 'Asia/Ho_Chi_Minh',
@@ -230,6 +254,13 @@ export function contractTodayIso(now = new Date()): string {
   return `${map.year}-${map.month}-${map.day}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!isValidIsoDate(isoDate)».
+ * Nhận «isoDate: string», «months: number» từ bên gọi.
+ * Điểm gọi chính gồm «isValidIsoDate», «map», «isoDate.split», «getUTCDate», «Date.UTC», «padStart».
+ * Điểm gọi trong mã gồm «createContractWizardDraft».
+ * H05176 được tham chiếu từ TenancyStartContent, createContractWizardDraft.
+ */
 export function addMonthsIso(isoDate: string, months: number): string {
   if (!isValidIsoDate(isoDate)) return '';
   const [y, m, d] = isoDate.split('-').map(Number);
@@ -243,11 +274,24 @@ export function addMonthsIso(isoDate: string, months: number): string {
   ).padStart(2, '0')}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value == null || !Number.isFinite(value) || value < 0».
+ * Nhận «value: number | null | undefined» từ bên gọi.
+ * Điểm gọi chính gồm «String».
+ * Điểm gọi trong mã gồm «createContractWizardDraft».
+ * H05177 được tham chiếu từ createContractWizardDraft.
+ */
 function toDigitString(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(value) || value < 0) return '';
   return String(Math.round(value));
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «currentTenancy», «room.status === 'OCCUPIED' && room.leaseStartDate», «room.status === 'OCCUPIED' && room.leaseEndDate».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «contractTodayIso», «currentTenancy.occupants.find», «currentTenancy.occupants.filter», «addMonthsIso», «join», «amenities.map».
+ * H05178 được tham chiếu từ ContractCreateContent.
+ */
 export function createContractWizardDraft(params: {
   room: HostRoom;
   roomType?: HostRoomType | null;
@@ -329,6 +373,13 @@ export function createContractWizardDraft(params: {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «fieldLabel.test(line) && matches.length === 0», «matches.length > 0».
+ * Nhận «terms: string» từ bên gọi.
+ * Điểm gọi chính gồm «flatMap», «split», «map», «line.matchAll», «fieldLabel.test», «matches.push».
+ * Điểm gọi trong mã gồm «applyContractBlanks».
+ * H05179 được tham chiếu từ ContractStepParties, applyContractBlanks.
+ */
 export function findContractBlanks(terms: string): ContractBlankMatch[] {
   const pattern = /\.(?:[ \t]*\.){2,}|[…‥]+|[_＿]{2,}/g;
   const fieldLabel =
@@ -357,6 +408,13 @@ export function findContractBlanks(terms: string): ContractBlankMatch[] {
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!values || Object.keys(values).length === 0», «!val», «blank.token».
+ * Nhận «terms: string», «values?: Record<string, string>» từ bên gọi.
+ * Điểm gọi chính gồm «split», «reverse», «findContractBlanks», «values.blank.key.trim», «line.slice», «lines.join».
+ * Điểm gọi trong mã gồm «validateContractWizardDraft», «buildContractCreatePayload».
+ * H05180 được tham chiếu từ validateContractWizardDraft, buildContractCreatePayload.
+ */
 export function applyContractBlanks(terms: string, values?: Record<string, string>): string {
   if (!values || Object.keys(values).length === 0) return terms || '';
   const lines = (terms || '').split('\n');
@@ -373,6 +431,12 @@ export function applyContractBlanks(terms: string, values?: Record<string, strin
   return lines.join('\n');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof terms !== 'string' || !terms.trim()», «blocks.length < 2», «!match».
+ * Nhận «terms: string» từ bên gọi.
+ * Điểm gọi chính gồm «terms.trim», «split», «replace», «block.split», «lines.trim», «heading.match».
+ * H05181 được tham chiếu từ ContractStepReview.
+ */
 export function splitSystemTermsClauses(terms: string): ParsedTermClause[] | null {
   if (typeof terms !== 'string' || !terms.trim()) return null;
   const blocks = terms
@@ -396,6 +460,12 @@ export function splitSystemTermsClauses(terms: string): ParsedTermClause[] | nul
   return sections;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «body».
+ * Nhận «clauses: readonly ParsedTermClause[]» từ bên gọi.
+ * Điểm gọi chính gồm «join», «clauses.map», «replace».
+ * H05182 được tham chiếu từ updateClauseBody.
+ */
 export function joinSystemTermsClauses(clauses: readonly ParsedTermClause[]): string {
   return clauses
     .map(clause => {
@@ -405,6 +475,13 @@ export function joinSystemTermsClauses(clauses: readonly ParsedTermClause[]): st
     .join('\n\n');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «scanSelected !== scanned || (!scanned && !draft.terms.trim())», «scanSelected», «!val || val.length > 150».
+ * Nhận «draft: ContractWizardDraft», «options?: { currentTenancy?: RoomTenancy | null history?: readonly RoomTenancy[] }» từ bên gọi.
+ * Điểm gọi chính gồm «draft.terms.trim», «draft.field.trim», «test», «options.currentTenancy.occupants.find», «toLowerCase», «primary.name.trim».
+ * Điểm gọi trong mã gồm «validateContractWizardStep».
+ * H05183 được tham chiếu từ handleNextOrSubmit, validateContractWizardStep.
+ */
 export function validateContractWizardDraft(
   draft: ContractWizardDraft,
   options?: {
@@ -554,6 +631,12 @@ export function validateContractWizardDraft(
   return errors;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «allowed.has(k)».
+ * Nhận «step: ContractWizardStep», «draft: ContractWizardDraft», «options?: { currentTenancy?: RoomTenancy | null history?: readonly RoomTenancy[] }» từ bên gọi.
+ * Điểm gọi chính gồm «validateContractWizardDraft», «allowed.has».
+ * H05184 được tham chiếu từ handleGoStep.
+ */
 export function validateContractWizardStep(
   step: ContractWizardStep,
   draft: ContractWizardDraft,
@@ -571,6 +654,12 @@ export function validateContractWizardStep(
   return out;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «STEP_FIELDS[step].some(field => Boolean(errors[field]))».
+ * Nhận «errors: Record<string, string>» từ bên gọi.
+ * Điểm gọi chính gồm «STEP_FIELDS.step.some», «Boolean».
+ * H05185 được tham chiếu từ handleNextOrSubmit.
+ */
 export function firstContractErrorStep(errors: Record<string, string>): ContractWizardStep | null {
   for (const step of [1, 2, 3, 4] as const) {
     if (STEP_FIELDS[step].some(field => Boolean(errors[field]))) {
@@ -580,17 +669,36 @@ export function firstContractErrorStep(errors: Record<string, string>): Contract
   return null;
 }
 
+/*
+ * Điểm gọi chính gồm «value.trim».
+ * Nhận «value: string» từ bên gọi.
+ * Điểm gọi trong mã gồm «buildContractCreatePayload».
+ * H05186 được tham chiếu từ buildContractCreatePayload.
+ */
 const optText = (value: string): string | null => {
   const trimmed = value.trim();
   return trimmed || null;
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmed».
+ * Nhận «value: string» từ bên gọi.
+ * Điểm gọi chính gồm «value.trim», «Number».
+ * Điểm gọi trong mã gồm «buildContractCreatePayload».
+ * H05187 được tham chiếu từ buildContractCreatePayload.
+ */
 const optInt = (value: string): number | null => {
   const trimmed = value.trim();
   if (!trimmed) return null;
   return Number(trimmed);
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isScan», «isHouse».
+ * Nhận «draft: ContractWizardDraft» từ bên gọi.
+ * Điểm gọi chính gồm «applyContractBlanks», «draft.landlordName.trim», «draft.landlordPhone.trim», «draft.tenantName.trim», «draft.tenantPhone.trim», «draft.tenantIdentity.trim».
+ * H05188 được tham chiếu từ handleNextOrSubmit.
+ */
 export function buildContractCreatePayload(draft: ContractWizardDraft): ContractCreatePayload {
   const filledTerms = applyContractBlanks(draft.terms, draft.blankValues);
   const isHouse = draft.template === HOUSE_RENTAL_TEMPLATE;
@@ -641,6 +749,11 @@ export function buildContractCreatePayload(draft: ContractWizardDraft): Contract
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «draft.template === HOUSE_RENTAL_TEMPLATE», «draft.rent.trim()», «draft.deposit.trim()».
+ * Nhận «draft: ContractWizardDraft», «context: { roomNumber: string propertyName?: string | null propertyAddress?: string | null }» từ bên gọi.
+ * Điểm gọi chính gồm «contractTodayIso», «draft.contractDate.trim», «draft.landlordName.trim», «draft.landlordBirthDate.trim», «draft.landlordAddress.trim», «draft.landlordIdentity.trim».
+ */
 /**
  * Builds an in-memory RentalContractRecord for full-screen document preview
  * inside the wizard, preserving 100% of legal clauses and current form values.
@@ -714,6 +827,12 @@ export function buildContractPreviewRecord(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!input.documentHash || !/^[a-f0-9]{64}$/.test(input.documentHash)», «!input.confirmed», «input.method === 'DRAWN'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «test», «input.strokes.some», «stroke.some».
+ * H05190 được tham chiếu từ handleConfirmOwnerSign.
+ */
 export function validateSignatureSubmission(input: {
   method: 'TYPED' | 'DRAWN';
   confirmed: boolean;
@@ -764,6 +883,12 @@ export function validateSignatureSubmission(input: {
   return null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «files.length === 0 || files.length > SCAN_MAX_FILES», «!f.mimeType || !SCAN_ALLOWED_MIMES.has(f.mimeType)», «!f.fileSize || f.fileSize <= 0 || f.fileSize > SCAN_MAX_FILE_BYTES».
+ * Nhận «files: readonly { fileName?: string mimeType?: string fileSize?: number }[]» từ bên gọi.
+ * Điểm gọi chính gồm «SCAN_ALLOWED_MIMES.has».
+ * H05191 được tham chiếu từ addFile, handleRunScan.
+ */
 export function validateScanUploadFiles(
   files: readonly { fileName?: string; mimeType?: string; fileSize?: number }[]
 ): string | null {
@@ -786,6 +911,11 @@ export function validateScanUploadFiles(
   return null;
 }
 
+/*
+ * Xử lý «serializeContractWizardDraft» trong phạm vi hợp đồng.
+ * Nhận «step: ContractWizardStep», «draft: ContractWizardDraft», «savedAt = new Date().toISOString()» từ bên gọi.
+ * H05192 được tham chiếu từ handleSaveLocalDraft.
+ */
 export function serializeContractWizardDraft(
   step: ContractWizardStep,
   draft: ContractWizardDraft,
@@ -800,6 +930,13 @@ export function serializeContractWizardDraft(
   return JSON.stringify(payload);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!raw», «!parsed || parsed.version !== 1 || !parsed.draft || Number(parsed.draft.roomId) !== expectedRoomId», «parsed.step === 2 || parsed.step === 3 || parsed.step === 4».
+ * Nhận «raw: string | null | undefined», «expectedRoomId: number», «fallback: ContractWizardDraft» từ bên gọi.
+ * Điểm gọi chính gồm «Number», «toISOString».
+ * Xử lý lỗi qua «catch».
+ * H05193 được tham chiếu từ ContractCreateContent.
+ */
 export function parseContractWizardDraft(
   raw: string | null | undefined,
   expectedRoomId: number,

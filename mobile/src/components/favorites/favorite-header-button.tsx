@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý yêu thích.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «motion.ts», «favorites-context.tsx».
+ * Được tham chiếu từ «explore.tsx», «[roomTypeId].tsx», «favorite-toggle-button.tsx», «home-header.tsx», «room-card.tsx», «search-map-sheet.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «FavoriteHeaderButtonProps», «FavoriteHeaderButton».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * favorite-header-button.tsx · F01026 · docs/modules/M05.md.
+ */
 import { useEffect, useRef } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { router } from 'expo-router';
@@ -15,10 +24,18 @@ import { useFavorites } from '@/context/favorites-context';
 
 export const FAVORITE_HEART_RED = '#E14D58';
 
+/* Khai báo cấu trúc dữ liệu dùng cho yêu thích. */
 export interface FavoriteHeaderButtonProps {
   onPress?: () => void;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «prevTotal.current !== total», «!reduced && total > 0», «reduced».
+ * Nhận «{ onPress }: FavoriteHeaderButtonProps» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [badgeScale, reduced, total]».
+ * Điểm gọi chính gồm «useFavorites», «useReducedMotionPreference», «useSharedValue», «useRef», «withSequence», «withSpring».
+ * Trả về cây giao diện cho React render.
+ */
 /**
  * Shared Header Favorite Button used consistently on Home and Explore headers.
  * Displays an outline heart + animated count badge (1..99, 99+, hidden when 0)
@@ -28,8 +45,10 @@ export function FavoriteHeaderButton({ onPress }: FavoriteHeaderButtonProps) {
   const { total } = useFavorites();
   const reduced = useReducedMotionPreference();
   const badgeScale = useSharedValue(1);
+  /* Giữ «prevTotal» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const prevTotal = useRef(total);
 
+  /* Hiệu ứng liên quan đến «withSequence», «withSpring» khi phụ thuộc thay đổi, gồm «badgeScale», «reduced», «total». */
   useEffect(() => {
     if (prevTotal.current !== total) {
       prevTotal.current = total;
@@ -57,7 +76,7 @@ export function FavoriteHeaderButton({ onPress }: FavoriteHeaderButtonProps) {
       style={s.btn}
       accessibilityRole="button"
       accessibilityLabel={a11yLabel}
-      onPress={() => {
+      /* onPress của AnimatedPressable chuyển tới triggerHaptic, onPress, router.push. E04708 → H04970. */ onPress={() => {
         void triggerHaptic('selection');
         if (onPress) onPress();
         else router.push('/favorites');

@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho SePay · hóa đơn và công nợ · tài khoản.
+ * Phụ thuộc nội bộ gồm «Bank.java», «BankAccount.java», «Service.java», «BankAccountRepository.java», «BankRepository.java», «DepositLogRepository.java», «InvoicePaymentSnapshotRepository.java».
+ * Được tham chiếu từ «SepayDepositSyncService.java», «SepayLinkService.java», «UnifiedPropertyPaymentAccountTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SepayBillingAccountBridge», «SepayBankAccountMetadata», «synchronize», «synchronizeAll», «upsertSepayBankAccount», «resolveBankBin».
+ * SepayBillingAccountBridge.java · F01848 · docs/modules/M02.md. Bảng liên quan gồm users, sepay_connections, bank_accounts, invoice_payment_snapshots.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -10,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.*;
 
+/* Cung cấp «SepayBillingAccountBridge» trong phạm vi SePay · hóa đơn và công nợ · tài khoản. */
 /**
  * Shares verified SePay Personal bank account metadata with unified landlord BankAccounts,
  * never exposing the personal API token and never overriding existing property assignments.
@@ -27,6 +36,7 @@ public class SepayBillingAccountBridge {
     private final PaymentAuditService audit;
     private final org.springframework.context.ApplicationEventPublisher events;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý SePay · ngân hàng · tài khoản. */
     public record SepayBankAccountMetadata(
             String sepayAccountId,
             String bankBin,
@@ -36,6 +46,14 @@ public class SepayBillingAccountBridge {
             String accountHolder
     ) {}
 
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate», «connections.findById», «SepayLinkService.linked», «c.getAccountNumber», «resolveBankBin».
+     * Đầu vào gồm «owner» (int).
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(!SepayLinkService.linked(c) || c.getAccountNumber() == null || c.getAccountNumber().length() > 32) → trả về sớm», «(resolvedBin == null) → trả về sớm», «(holder.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «SepayBillingAccountBridge.synchronizeAll», «SepayDepositSyncService.sync», «SepayLinkService.select».
+     * H08936 · users, sepay_connections.
+     */
     @Transactional
     public void synchronize(int owner) {
         users.findForRegistrationUpdate(owner).orElseThrow();
@@ -57,6 +75,12 @@ public class SepayBillingAccountBridge {
         ), Instant.now());
     }
 
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate», «sepayList.isEmpty», «synchronize», «Instant.now», «meta.sepayAccountId».
+     * Đầu vào gồm «owner» (int), «sepayList» (List<SepayBankAccountMetadata>).
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «SepayLinkService.connectToken», «SepayLinkService.select», «UnifiedPropertyPaymentAccountTests.unifiedPropertyPaymentAccountMultiAccountReconciliationSnapshotImmutabilityAndIsolation».
+     */
     /**
      * Synchronizes all active non-VA bank accounts returned by the landlord's SePay Personal API token.
      * - Attaches sepayAccountId to matching existing BankAccounts without changing nickname/default/assignments.
@@ -110,6 +134,14 @@ public class SepayBillingAccountBridge {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «resolveBankBin», «meta.bankBin», «meta.bankCode», «accounts.findByLandlordIdOrderByDefaultAccountDescStatusAscCreatedAtDesc», «acc.isUploadedQr».
+     * Đầu vào gồm «owner» (int), «meta» (SepayBankAccountMetadata), «now» (Instant).
+     * Trả về «boolean» với các giá trị trực tiếp như «modified», «false», «true».
+     * Điểm dừng trong thân hàm gồm «(acc.isUploadedQr()) → bỏ qua lượt này», «(resolvedBin == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «SepayBillingAccountBridge.synchronize», «SepayBillingAccountBridge.synchronizeAll».
+     * H08938 · bank_accounts, banks, property_billing_configs.
+     */
     private boolean upsertSepayBankAccount(int owner, SepayBankAccountMetadata meta, Instant now) {
         String resolvedBin = resolveBankBin(meta.bankBin(), meta.bankCode());
         List<BankAccount> owned = accounts.findByLandlordIdOrderByDefaultAccountDescStatusAscCreatedAtDesc(owner);
@@ -194,6 +226,14 @@ public class SepayBillingAccountBridge {
         return true;
     }
 
+    /*
+     * Thao tác chính đi qua «bankBin.matches», «bankCode.isBlank», «banks.findByBankCodeIgnoreCase», «bankCode.trim».
+     * Đầu vào gồm «bankBin» (String), «bankCode» (String).
+     * Trả về «String» với các giá trị trực tiếp như «bankBin», «null».
+     * Điểm dừng trong thân hàm gồm «(bankBin != null && bankBin.matches(…)) → trả về sớm», «(bankCode != null && !bankCode.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «SepayBillingAccountBridge.synchronize», «SepayBillingAccountBridge.upsertSepayBankAccount».
+     * H08939 · banks.
+     */
     private String resolveBankBin(String bankBin, String bankCode) {
         if (bankBin != null && bankBin.matches("[0-9]{6}")) {
             return bankBin;

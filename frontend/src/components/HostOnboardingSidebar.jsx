@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý chủ trọ · đăng ký mới.
+ * Phụ thuộc nội bộ gồm «brand.js».
+ * Được tham chiếu từ «HostOnboardingPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HostOnboardingSidebar».
+ * HostOnboardingSidebar.jsx · F00189 · docs/modules/M04.md.
+ */
 import {
   Camera,
   CheckCircle2,
@@ -8,6 +16,7 @@ import {
 } from 'lucide-react';
 import { BRAND } from '../config/brand.js';
 
+/* Trả về cây giao diện cho React render. */
 export default function HostOnboardingSidebar() {
   return (
     <aside className="hob-sidebar" aria-label="Hướng dẫn đăng ký chủ trọ">

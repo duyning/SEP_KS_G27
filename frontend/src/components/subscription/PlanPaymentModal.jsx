@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý gói sử dụng · thanh toán.
+ * Phụ thuộc nội bộ gồm «Modal.jsx», «PlanBankTransfer.jsx», «payment-helpers.js», «subscription-helpers.js», «ui-clock.js».
+ * Được tham chiếu từ «HostPlans.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PlanPaymentModal».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * PlanPaymentModal.jsx · F00403 · docs/modules/M02.md.
+ */
 import {subscribeUiClock,stopUiClock} from '../../services/ui-clock.js';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -17,7 +26,6 @@ import {
   Headphones,
   Loader2,
   Lock,
-  RefreshCw,
   RotateCcw,
   ShoppingCart,
 } from 'lucide-react';
@@ -39,6 +47,14 @@ import {
   resolvePaymentStep,
 } from './payment-helpers.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «step === 'processing'», «step === 'conflict'», «!isOpen || !countdownExpiresAt».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [isOpen, countdownExpiresAt]».
+ * Điểm gọi chính gồm «useState», «Date.now», «resolvePaymentStep», «subscribeUiClock», «test», «extractPlanFeatures».
+ * Các lời gọi cập nhật gồm «setNowMs».
+ * Trả về cây giao diện cho React render.
+ */
 export default function PlanPaymentModal({
   isOpen,
   selectedPlan,
@@ -46,17 +62,18 @@ export default function PlanPaymentModal({
   pendingOtherOrder,
   checking,
   creating,
-  manualChecking = false,
-  checkFeedback = '',
+  networkWarning = '',
   error,
   onConfirmPay,
   onResumePendingOther,
-  onCheckStatus,
+  onVerifyExpiry,
   onRetryNewOrder,
   onFinishSuccess,
   onClose,
 }) {
+  /* Trạng thái «nowMs» được cập nhật qua «setNowMs» trong «PlanPaymentModal». */
   const [nowMs, setNowMs] = useState(() => Date.now());
+  /* Trạng thái «benefitsExpandedMobile» được cập nhật qua «setBenefitsExpandedMobile». */
   const [benefitsExpandedMobile, setBenefitsExpandedMobile] = useState(false);
 
   const step = resolvePaymentStep({
@@ -77,12 +94,20 @@ export default function PlanPaymentModal({
       ? pendingOtherOrder?.expiresAt
       : null;
 
+  /* Hiệu ứng liên quan đến «setNowMs», «Date.now», «subscribeUiClock» khi phụ thuộc thay đổi, gồm «isOpen», «countdownExpiresAt». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     if (!isOpen || !countdownExpiresAt) return;
     setNowMs(Date.now());
     const timer = subscribeUiClock(() => setNowMs(Date.now()), 1000);
     return () => stopUiClock(timer);
   }, [isOpen, countdownExpiresAt]);
+
+  // Khi đồng hồ chạm 00:00 mà backend vẫn báo OPEN, tự động kiểm tra trạng thái cuối cùng với backend (không cần người dùng bấm nút)
+  useEffect(() => {
+    if (isOpen && step === 'verifying_expiry' && order?.orderCode) {
+      onVerifyExpiry?.();
+    }
+  }, [isOpen, step, order?.orderCode, onVerifyExpiry]);
 
   if (!isOpen) return null;
 
@@ -127,38 +152,25 @@ export default function PlanPaymentModal({
           <button
             type="button"
             className="hs-btn hs-btn-primary"
-            onClick={onFinishSuccess}
+            /* hiển thị phụ thuộc nhánh của step === 'success'. E02173. Tra nơi truyền E00385. */ onClick={onFinishSuccess}
           >
             <span>Hoàn tất</span>
           </button>
         ) : step === 'processing' || step === 'verifying_expiry' ? (
-          <>
-            <button
-              type="button"
-              className="hs-btn hs-btn-secondary"
-              onClick={onClose}
-            >
-              Đóng
-            </button>
-            {onCheckStatus && (
-              <button
-                type="button"
-                className="hs-btn hs-btn-primary"
-                disabled={manualChecking}
-                onClick={onCheckStatus}
-              >
-                <RefreshCw size={15} className={manualChecking ? 'hs-spin' : undefined} aria-hidden="true" />
-                <span>{manualChecking ? 'Đang kiểm tra…' : 'Đã thanh toán, kiểm tra ngay'}</span>
-              </button>
-            )}
-          </>
+          <button
+            type="button"
+            className="hs-btn hs-btn-secondary"
+            /* «Đóng» · trạng thái chờ thanh toán tự động cập nhật từ backend, không hiển thị nút kiểm tra thủ công. */ onClick={onClose}
+          >
+            Đóng
+          </button>
         ) : step === 'expired' || step === 'cancelled' || step === 'failed' ? (
           <>
             <button
               type="button"
               className="hs-btn hs-btn-secondary"
               disabled={creating}
-              onClick={onClose}
+              /* «Đóng» · khóa khi creating · hiển thị phụ thuộc nhánh của step === 'expired' || step === 'cancelled' || step === 'failed'. E02176. Tra nơi truyền E00386. */ onClick={onClose}
             >
               Đóng
             </button>
@@ -167,7 +179,7 @@ export default function PlanPaymentModal({
                 type="button"
                 className="hs-btn hs-btn-primary"
                 disabled={creating}
-                onClick={() => (step === 'failed' ? onConfirmPay(selectedPlan) : onRetryNewOrder(selectedPlan))}
+                /* khóa khi creating · hiển thị phụ thuộc selectedPlan. E02177. Tra nơi truyền E00381, E00384. */ onClick={() => (step === 'failed' ? onConfirmPay(selectedPlan) : onRetryNewOrder(selectedPlan))}
               >
                 {creating ? (
                   <>
@@ -185,10 +197,10 @@ export default function PlanPaymentModal({
           </>
         ) : step === 'review' ? (
           <>
-            <button type="button" className="hs-btn hs-btn-secondary" onClick={onClose}>
+            <button type="button" className="hs-btn hs-btn-secondary" /* «Đóng» · hiển thị phụ thuộc nhánh của step === 'review'. E02178. Tra nơi truyền E00386. */ onClick={onClose}>
               Đóng
             </button>
-            <Link to="/host/support" className="hs-btn hs-btn-primary" onClick={onClose}>
+            <Link /* Đích «/host/support» · hiển thị phụ thuộc nhánh của step === 'review'. E02179. */ to="/host/support" className="hs-btn hs-btn-primary" /* hiển thị phụ thuộc nhánh của step === 'review'. E02180. Tra nơi truyền E00386. */ onClick={onClose}>
               <Headphones size={15} aria-hidden="true" />
               <span>Liên hệ hỗ trợ</span>
             </Link>
@@ -199,7 +211,7 @@ export default function PlanPaymentModal({
               type="button"
               className="hs-btn hs-btn-secondary"
               disabled={creating}
-              onClick={onClose}
+              /* «Đóng» · khóa khi creating · hiển thị phụ thuộc nhánh của step === 'confirm' && selectedPlan. E02181. Tra nơi truyền E00386. */ onClick={onClose}
             >
               Đóng
             </button>
@@ -207,7 +219,7 @@ export default function PlanPaymentModal({
               type="button"
               className="hs-btn hs-btn-primary"
               disabled={creating}
-              onClick={() => onConfirmPay(selectedPlan)}
+              /* khóa khi creating · hiển thị phụ thuộc nhánh của step === 'confirm' && selectedPlan. E02182. Tra nơi truyền E00381. */ onClick={() => onConfirmPay(selectedPlan)}
             >
               <span>Tạo mã VietQR</span>
               <ArrowRight size={15} aria-hidden="true" />
@@ -218,7 +230,7 @@ export default function PlanPaymentModal({
             type="button"
             className="hs-btn hs-btn-secondary"
             disabled={isCloseBlocked}
-            onClick={onClose}
+            /* «Đóng» · khóa khi isCloseBlocked · hiển thị phụ thuộc nhánh của step === 'confirm' && selectedPlan. E02183. Tra nơi truyền E00386. */ onClick={onClose}
           >
             Đóng
           </button>
@@ -241,7 +253,7 @@ export default function PlanPaymentModal({
       closeDisabled={isCloseBlocked}
       closeOnBackdrop={!isCloseBlocked}
       closeOnEscape={!isCloseBlocked}
-      onClose={() => { if (!isCloseBlocked) onClose(); }}
+      /* «Thanh toán gói dịch vụ» · điểm xử lý onClose. E02184. Tra nơi truyền E00386. */ onClose={() => { if (!isCloseBlocked) onClose(); }}
       footer={footer}
     >
       <div className="hs-pay-unified-grid">
@@ -280,7 +292,7 @@ export default function PlanPaymentModal({
                 type="button"
                 className="hs-pay-benefits-toggle"
                 aria-expanded={benefitsExpandedMobile}
-                onClick={() => setBenefitsExpandedMobile(prev => !prev)}
+                /* cập nhật qua setBenefitsExpandedMobile. E02185. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setBenefitsExpandedMobile(prev => !prev)}
               >
                 <span>{benefitsExpandedMobile ? 'Thu gọn' : `Xem ${planFeatures.length + 1} quyền lợi`}</span>
                 {benefitsExpandedMobile ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -375,6 +387,17 @@ export default function PlanPaymentModal({
             </div>
           </div>
 
+          {/* Cảnh báo rớt mạng tạm thời khi polling tự động (không kết luận thanh toán lỗi) */}
+          {networkWarning && (step === 'processing' || step === 'verifying_expiry') && (
+            <div className="hs-pay-alert hs-pay-alert--warning" role="status">
+              <AlertTriangle size={17} aria-hidden="true" />
+              <div>
+                <strong>Kết nối mạng tạm gián đoạn</strong>
+                <p>{networkWarning}</p>
+              </div>
+            </div>
+          )}
+
           {/* Global inline error alert when an order or action encounters an issue */}
           {error && step !== 'failed' && (
             <div className="hs-pay-alert hs-pay-alert--danger" role="alert">
@@ -444,7 +467,7 @@ export default function PlanPaymentModal({
                 <button
                   type="button"
                   className="hs-btn hs-btn-primary hs-btn-full"
-                  onClick={onResumePendingOther}
+                  /* hiển thị phụ thuộc step === 'conflict' && pendingOtherOrder && isOrderPendingAndValid(pendingOtherOrder, nowMs). E02186. Tra nơi truyền E00382. */ onClick={onResumePendingOther}
                 >
                   <span>Tiếp tục thanh toán đơn gói {pendingOtherOrder.planName}</span>
                   <ArrowRight size={15} aria-hidden="true" />
@@ -454,7 +477,7 @@ export default function PlanPaymentModal({
                   <button
                     type="button"
                     className="hs-btn hs-btn-secondary"
-                    onClick={onClose}
+                    /* «Quay lại chọn gói» · hiển thị phụ thuộc step === 'conflict' && pendingOtherOrder && isOrderPendingAndValid(pendingOtherOrder, nowMs). E02187. Tra nơi truyền E00386. */ onClick={onClose}
                   >
                     Quay lại chọn gói
                   </button>
@@ -463,7 +486,7 @@ export default function PlanPaymentModal({
                       type="button"
                       className="hs-btn hs-btn-secondary"
                       disabled={creating}
-                      onClick={() => onConfirmPay(selectedPlan)}
+                      /* «Tạo đơn riêng cho gói» · khóa khi creating · hiển thị phụ thuộc selectedPlan. E02188. Tra nơi truyền E00381. */ onClick={() => onConfirmPay(selectedPlan)}
                     >
                       Tạo đơn riêng cho gói {selectedPlan.name}
                     </button>
@@ -500,7 +523,7 @@ export default function PlanPaymentModal({
                 type="button"
                 className="hs-btn hs-btn-primary"
                 disabled={creating}
-                onClick={() => onConfirmPay(selectedPlan)}
+                /* khóa khi creating · hiển thị phụ thuộc step === 'confirm' && selectedPlan. E02189. Tra nơi truyền E00381. */ onClick={() => onConfirmPay(selectedPlan)}
               >
                 <span>Tạo mã VietQR</span>
                 <ArrowRight size={15} aria-hidden="true" />
@@ -520,7 +543,7 @@ export default function PlanPaymentModal({
                   <div className="hs-pay-status-banner-copy">
                     <strong>{statusMeta?.label || 'Chờ thanh toán'}</strong>
                     <span aria-live="polite">
-                      {checkFeedback || 'Vui lòng quét mã QR hoặc chuyển khoản để hoàn tất thanh toán.'}
+                      Vui lòng quét mã QR hoặc chuyển khoản để hoàn tất thanh toán.
                     </span>
                   </div>
                 </div>
@@ -546,7 +569,7 @@ export default function PlanPaymentModal({
                     <div>
                       <strong>Thời gian hiển thị mã QR đã kết thúc</strong>
                       <p>
-                        Hệ thống đang đối chiếu trạng thái cuối cùng từ payOS. Nếu bạn đã chuyển khoản, vui lòng nhấn <strong>Đã thanh toán, kiểm tra ngay</strong> bên dưới.
+                        Hệ thống đang tự động đối chiếu trạng thái cuối cùng từ payOS. Nếu bạn đã chuyển khoản, kết quả sẽ được cập nhật trong giây lát.
                       </p>
                     </div>
                   </div>

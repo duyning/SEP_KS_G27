@@ -1,3 +1,12 @@
+/*
+ * Module Xem phòng và lịch hẹn · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý «booking-date-time-picker».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «motion.ts», «viewing-appointments.ts».
+ * Được tham chiếu từ «book.tsx», «booking-sheets.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «buildMonthCells», «pad», «HorizontalDatePickerProps», «HorizontalDatePicker», «dates», «bounds», «months».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * booking-date-time-picker.tsx · F01115 · docs/modules/M11.md.
+ */
 import { useMemo, useState } from 'react';
 import {
   Modal,
@@ -39,10 +48,22 @@ const BOOK_BORDER = '#DFE7E0';
 
 const CALENDAR_HEADERS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
 
+/*
+ * Điểm gọi chính gồm «Date.UTC», «getUTCDate», «firstDay.getUTCDay», «cells.push», «pad».
+ * Nhận «year: number», «month: number» từ bên gọi.
+ * Điểm gọi trong mã gồm «HorizontalDatePicker».
+ * H04951 được tham chiếu từ HorizontalDatePicker.
+ */
 function buildMonthCells(year: number, month: number): (string | null)[] {
   const firstDay = new Date(Date.UTC(year, month - 1, 1));
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const mondayStartOffset = (firstDay.getUTCDay() + 6) % 7;
+  /*
+   * Điểm gọi chính gồm «padStart», «String».
+   * Nhận «n: number» từ bên gọi.
+   * Điểm gọi trong mã gồm «buildMonthCells».
+   * H04952 được tham chiếu từ buildMonthCells.
+   */
   const pad = (n: number) => String(n).padStart(2, '0');
   const cells: (string | null)[] = Array.from({ length: mondayStartOffset }, () => null);
   for (let d = 1; d <= daysInMonth; d++) {
@@ -52,6 +73,7 @@ function buildMonthCells(year: number, month: number): (string | null)[] {
   return cells;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho xem phòng và lịch hẹn. */
 export interface HorizontalDatePickerProps {
   selectedDate: string;
   onSelectDate: (dateStr: string) => void;
@@ -59,6 +81,13 @@ export interface HorizontalDatePickerProps {
   error?: string;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!list.some(m => m.key === key)», «opt.isToday», «opt.isTomorrow».
+ * Nhận «{ selectedDate, onSelectDate, nowMs, error, }: HorizontalDatePickerProps» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [nowMs]», «useMemo [dates]».
+ * Điểm gọi chính gồm «useSafeAreaInsets», «useState», «buildSelectableDates», «getViewingDateBounds», «list.some», «list.push».
+ * Trả về cây giao diện cho React render.
+ */
 export function HorizontalDatePicker({
   selectedDate,
   onSelectDate,
@@ -66,11 +95,21 @@ export function HorizontalDatePicker({
   error,
 }: HorizontalDatePickerProps) {
   const insets = useSafeAreaInsets();
+  /* Trạng thái «calendarOpen» được cập nhật qua «setCalendarOpen». */
   const [calendarOpen, setCalendarOpen] = useState(false);
 
+  /* Tính lại «dates» khi phụ thuộc thay đổi, gồm «nowMs». */
+  /* Điểm gọi chính gồm «buildSelectableDates». */
   const dates = useMemo(() => buildSelectableDates(nowMs, VIEWING_MAX_DAYS), [nowMs]);
+  /* Tính lại «bounds» khi phụ thuộc thay đổi, gồm «nowMs». */
+  /* Điểm gọi chính gồm «getViewingDateBounds». */
   const bounds = useMemo(() => getViewingDateBounds(nowMs), [nowMs]);
 
+  /* Tính lại «months» khi phụ thuộc thay đổi, gồm «dates». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!list.some(m => m.key === key)».
+   * Điểm gọi chính gồm «list.some», «list.push».
+   */
   const months = useMemo(() => {
     const list: { year: number; month: number; key: string }[] = [];
     for (const d of dates) {
@@ -82,6 +121,11 @@ export function HorizontalDatePicker({
     return list;
   }, [dates]);
 
+  /*
+   * Điểm gọi chính gồm «triggerHaptic», «onSelectDate».
+   * Nhận «dateStr: string» từ bên gọi.
+   * H04957 nhận thao tác từ E05970, E05975.
+   */
   const handleChoose = (dateStr: string) => {
     void triggerHaptic('selection');
     onSelectDate(dateStr);
@@ -102,7 +146,7 @@ export function HorizontalDatePicker({
           style={s.calendarBtn}
           accessibilityRole="button"
           accessibilityLabel="Mở lịch tháng để chọn ngày xa hơn"
-          onPress={() => {
+          /* cập nhật qua setCalendarOpen. E05969 → H04970. */ onPress={() => {
             void triggerHaptic('selection');
             setCalendarOpen(true);
           }}
@@ -127,7 +171,7 @@ export function HorizontalDatePicker({
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               accessibilityLabel={`${opt.isToday ? 'Hôm nay, ' : opt.isTomorrow ? 'Ngày mai, ' : ''}${opt.weekdayLabel} ngày ${opt.dayNumber} tháng ${opt.monthNumber}`}
-              onPress={() => handleChoose(opt.dateStr)}
+              /* gọi tiếp triggerHaptic, onSelectDate. E05970 → H04957. Tra nơi truyền E04566, E05994. */ onPress={() => handleChoose(opt.dateStr)}
             >
               <Text style={[s.dateWeekday, active && s.dateTextActive]}>
                 {opt.isToday ? 'Hôm nay' : opt.weekdayLabel}
@@ -147,7 +191,7 @@ export function HorizontalDatePicker({
           style={s.moreDateCard}
           accessibilityRole="button"
           accessibilityLabel="Chọn ngày xa hơn trên lịch tháng"
-          onPress={() => {
+          /* cập nhật qua setCalendarOpen. E05971 → H04970. */ onPress={() => {
             void triggerHaptic('selection');
             setCalendarOpen(true);
           }}
@@ -174,7 +218,7 @@ export function HorizontalDatePicker({
         transparent
         statusBarTranslucent
         animationType="none"
-        onRequestClose={() => setCalendarOpen(false)}
+        /* cập nhật qua setCalendarOpen. E05972. Setter cục bộ, xem effect khi giá trị đổi. */ onRequestClose={() => setCalendarOpen(false)}
       >
         <View style={s.modalRoot}>
           <Animated.View
@@ -182,7 +226,7 @@ export function HorizontalDatePicker({
             exiting={FadeOut.duration(140).reduceMotion(ReduceMotion.System)}
             style={s.backdrop}
           >
-            <Pressable style={{ flex: 1 }} onPress={() => setCalendarOpen(false)} />
+            <Pressable style={{ flex: 1 }} /* cập nhật qua setCalendarOpen. E05973. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setCalendarOpen(false)} />
           </Animated.View>
 
           <Animated.View
@@ -205,7 +249,7 @@ export function HorizontalDatePicker({
               <AnimatedPressable
                 style={s.closeCircle}
                 accessibilityLabel="Đóng lịch tháng"
-                onPress={() => setCalendarOpen(false)}
+                /* cập nhật qua setCalendarOpen. E05974. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setCalendarOpen(false)}
               >
                 <Feather name="x" size={18} color={BOOK_INK} />
               </AnimatedPressable>
@@ -251,7 +295,7 @@ export function HorizontalDatePicker({
                               ]}
                               accessibilityState={{ selected: active, disabled: !inRange }}
                               accessibilityLabel={`Ngày ${formatDateStrVi(cell)}${inRange ? '' : ', ngoài phạm vi đặt lịch'}`}
-                              onPress={() => {
+                              /* khóa khi !inRange · cập nhật qua setCalendarOpen. E05975 → H04957. Tra nơi truyền E04566, E05994. */ onPress={() => {
                                 handleChoose(cell);
                                 setCalendarOpen(false);
                               }}
@@ -281,6 +325,7 @@ export function HorizontalDatePicker({
   );
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho xem phòng và lịch hẹn. */
 export interface TimeSlotGridProps {
   selectedDate: string;
   selectedTime: string;
@@ -289,6 +334,13 @@ export interface TimeSlotGridProps {
   error?: string;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «valid», «isCustomSelected», «customExpanded».
+ * Nhận «{ selectedDate, selectedTime, onSelectTime, nowMs, error, }: TimeSlotGridProps» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo []», «useMemo [allPresetSlots, nowMs, selectedDate]».
+ * Điểm gọi chính gồm «useState», «SUGGESTED_TIME_GROUPS.flatMap», «Boolean», «allPresetSlots.includes», «allPresetSlots.some», «isValidDateTimeSlot».
+ * Trả về cây giao diện cho React render.
+ */
 export function TimeSlotGrid({
   selectedDate,
   selectedTime,
@@ -296,15 +348,21 @@ export function TimeSlotGrid({
   nowMs,
   error,
 }: TimeSlotGridProps) {
+  /* Trạng thái «customExpanded» được cập nhật qua «setCustomExpanded». */
   const [customExpanded, setCustomExpanded] = useState(false);
+  /* Trạng thái «customDraft» được cập nhật qua «setCustomDraft». K05054 · Nơi đặt lại gồm handleApplyCustom. */
   const [customDraft, setCustomDraft] = useState('');
 
+  /* Tính lại «allPresetSlots» với danh sách phụ thuộc rỗng. */
+  /* Điểm gọi chính gồm «SUGGESTED_TIME_GROUPS.flatMap». */
   const allPresetSlots = useMemo(
     () => SUGGESTED_TIME_GROUPS.flatMap(g => [...g.slots]),
     []
   );
   const isCustomSelected = Boolean(selectedTime) && !allPresetSlots.includes(selectedTime);
 
+  /* Tính lại «anySlotAvailable» khi phụ thuộc thay đổi, gồm «allPresetSlots», «nowMs», «selectedDate». */
+  /* Điểm gọi chính gồm «Boolean», «allPresetSlots.some», «isValidDateTimeSlot». */
   const anySlotAvailable = useMemo(
     () =>
       Boolean(selectedDate) &&
@@ -312,6 +370,13 @@ export function TimeSlotGrid({
     [allPresetSlots, nowMs, selectedDate]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «/^([01]\d|2[0-3]):[0-5]\d$/.test(digits)».
+   * Nhận «raw: string» từ bên gọi.
+   * Điểm gọi chính gồm «raw.replace», «test», «onSelectTime».
+   * Các lời gọi cập nhật gồm «setCustomDraft».
+   * H04961 nhận thao tác từ E05978.
+   */
   const handleApplyCustom = (raw: string) => {
     const digits = raw.replace(/[^\d:]/g, '');
     setCustomDraft(digits);
@@ -360,7 +425,7 @@ export function TimeSlotGrid({
                   accessibilityRole="button"
                   accessibilityState={{ selected: active, disabled: !valid }}
                   accessibilityLabel={`Khung giờ đề xuất ${slot}${valid ? '' : ', không khả dụng'}`}
-                  onPress={() => {
+                  /* khóa khi !valid · cập nhật qua setCustomExpanded. E05976 → H04970. Tra nơi truyền E04567, E05995. */ onPress={() => {
                     void triggerHaptic('selection');
                     setCustomExpanded(false);
                     onSelectTime(slot);
@@ -388,7 +453,7 @@ export function TimeSlotGrid({
         <AnimatedPressable
           scaleTo={0.97}
           style={[s.customToggle, (customExpanded || isCustomSelected) && s.customToggleActive]}
-          onPress={() => {
+          /* cập nhật qua setCustomExpanded, setCustomDraft. E05977 → H04970. */ onPress={() => {
             void triggerHaptic('selection');
             setCustomExpanded(prev => !prev);
             if (!customDraft && isCustomSelected) setCustomDraft(selectedTime);
@@ -411,7 +476,7 @@ export function TimeSlotGrid({
           <View style={s.customInputRow}>
             <TextInput
               value={customDraft}
-              onChangeText={handleApplyCustom}
+              /* «HH:mm (VD: 10:30)» · hiển thị phụ thuộc customExpanded · xét /^([01]\d|2[0-3]):[0-5]\d$/.test(digits) · cập nhật qua setCustomDraft. E05978 → H04961. Tra nơi truyền E04567, E05995. */ onChangeText={handleApplyCustom}
               placeholder="HH:mm (VD: 10:30)"
               placeholderTextColor={c.placeholder}
               maxLength={5}

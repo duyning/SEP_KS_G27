@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Mobile Expo.
+ * Cung cấp các thao tác cộng đồng cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «accommodations.ts», «community-api.ts», «community.ts».
+ * Điểm đọc đầu tiên gồm «fetchCommunityFeed», «fetchCommunityPostDetail», «fetchMyCommunityPostCount», «submitOrResubmitCommunityPost», «deleteCommunityPost», «fetchPostComments», «createPostComment».
+ * community-api.web.ts · F01141 · docs/modules/M08.md.
+ */
 import { getApiBase, requestJson } from './accommodations';
 import {
   normalizeCommunityPost,
@@ -16,6 +23,13 @@ import { CommunityApiError, type CommunityFeedQuery } from './community-api';
 
 export { CommunityApiError, type CommunityFeedQuery };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «query.category», «query.q?.trim()», «query.location && query.location !== 'all'».
+ * Nhận «query: CommunityFeedQuery = {}» từ bên gọi.
+ * Điểm gọi chính gồm «params.set», «query.q.trim», «requestJson», «getApiBase», «params.toString», «map».
+ * Xử lý lỗi qua «CommunityApiError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 export async function fetchCommunityFeed(
   query: CommunityFeedQuery = {}
 ): Promise<CommunityFeedPage> {
@@ -53,6 +67,13 @@ export async function fetchCommunityFeed(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «mine», «token», «!response.ok || result?.success !== true || !result.data».
+ * Nhận «postId: number», «mine: boolean», «token?: string | null», «signal?: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «requestJson», «getApiBase», «normalizeCommunityPost».
+ * Xử lý lỗi qua «CommunityApiError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 export async function fetchCommunityPostDetail(
   postId: number,
   mine: boolean,
@@ -78,6 +99,12 @@ export async function fetchCommunityPostDetail(
   return normalizeCommunityPost(result.data);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!response.ok || result?.success !== true», «Number.isFinite(Number(result.data))».
+ * Nhận «token: string», «signal?: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «requestJson», «getApiBase», «Number».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 export async function fetchMyCommunityPostCount(
   token: string,
   signal?: AbortSignal
@@ -91,6 +118,13 @@ export async function fetchMyCommunityPostCount(
   return Number.isFinite(Number(result.data)) ? Number(result.data) : 0;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «editPostId», «!photos.length && !video», «!response.ok || result?.success !== true || !result.data».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «getApiBase», «requestJson», «normalizeCommunityPost», «form.append», «fetch», «res.blob».
+ * Xử lý lỗi qua «CommunityApiError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 export async function submitOrResubmitCommunityPost(options: {
   editPostId?: number | null;
   payload: CommunityPostPayload;
@@ -145,6 +179,12 @@ export async function submitOrResubmitCommunityPost(options: {
   return normalizeCommunityPost(result.data);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!response.ok || result?.success === false».
+ * Nhận «postId: number», «token: string», «signal?: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «requestJson», «getApiBase».
+ * Xử lý lỗi qua «CommunityApiError».
+ */
 export async function deleteCommunityPost(
   postId: number,
   token: string,
@@ -160,6 +200,13 @@ export async function deleteCommunityPost(
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!response.ok || result?.success !== true || !result.data», «Array.isArray(d.items)».
+ * Nhận «postId: number», «page = 0», «size = 20», «signal?: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «requestJson», «getApiBase», «Number».
+ * Xử lý lỗi qua «CommunityApiError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 export async function fetchPostComments(
   postId: number,
   page = 0,
@@ -183,6 +230,13 @@ export async function fetchPostComments(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!response.ok || result?.success !== true || !result.data».
+ * Nhận «postId: number», «content: string», «token: string», «signal?: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «requestJson», «getApiBase», «content.trim».
+ * Xử lý lỗi qua «CommunityApiError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 export async function createPostComment(
   postId: number,
   content: string,
@@ -208,6 +262,12 @@ export async function createPostComment(
   return result.data as CommunityComment;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!response.ok || result?.success === false».
+ * Nhận «postId: number», «commentId: number», «token: string», «signal?: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «requestJson», «getApiBase».
+ * Xử lý lỗi qua «CommunityApiError».
+ */
 export async function deletePostComment(
   postId: number,
   commentId: number,
@@ -223,6 +283,13 @@ export async function deletePostComment(
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «options.evidence», «!response.ok || result?.success !== true || !result.data».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «form.append», «options.details.trim», «fetch», «res.blob», «getApiBase», «catch».
+ * Xử lý lỗi qua «CommunityApiError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 export async function submitCommunityReport(options: {
   postId: number;
   reason: CommunityReportReason;
@@ -256,6 +323,13 @@ export async function submitCommunityReport(options: {
   return result.data as CommunityReportReceipt;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!response.ok || result?.success !== true || !result.data», «Array.isArray(d.content)».
+ * Nhận «page = 0», «token: string», «signal?: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «requestJson», «getApiBase», «Number».
+ * Xử lý lỗi qua «CommunityApiError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 export async function fetchMyCommunityReports(
   page = 0,
   token: string,

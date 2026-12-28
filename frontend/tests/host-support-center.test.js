@@ -1,3 +1,10 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Kiểm thử.
+ * Bao phủ các hành vi của chủ trọ · hỗ trợ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «support-helpers.js».
+ * Điểm đọc đầu tiên gồm «read».
+ * host-support-center.test.js · F00856 · docs/modules/M13.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,6 +13,10 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
+/*
+ * Điểm gọi chính gồm «fs.readFileSync», «path.join».
+ * Nhận «rel» từ bên gọi.
+ */
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
 test('support-helpers computes stats, filters, sorts, groups chat by date, validates, and builds 4-step honest timelines', async () => {

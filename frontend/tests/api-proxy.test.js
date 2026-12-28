@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của «api-proxy» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «api-proxy.mjs».
+ * api-proxy.test.js · F00820 · docs/modules/M04.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {proxyFailureRecord} from '../scripts/api-proxy.mjs';

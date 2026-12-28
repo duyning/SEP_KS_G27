@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp các thao tác nhà trọ cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «host.ts», «property-registration.ts».
+ * Được tham chiếu từ «property-change.tsx», «property-change-editors.tsx», «property-change-overview.tsx», «property-change-review.tsx», «property-change-status.tsx», «property-detail-content.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PropertyChangeSectionId», «PropertyChangeSectionStatus», «ChangeDocumentKey», «PropertyEditAttachment», «PropertyEditSnapshot», «PropertyChangeReplacementDocs», «PropertyChangeEntryState».
+ * property-change.ts · F01177 · docs/modules/M05.md.
+ */
 import type { HostAttachment, HostProperty } from './host';
 import {
   AMENITIES,
@@ -13,6 +21,7 @@ import {
   type RegistrationValues,
 } from './property-registration';
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ. */
 export type PropertyChangeSectionId =
   | 'basic'
   | 'location'
@@ -20,12 +29,14 @@ export type PropertyChangeSectionId =
   | 'photos'
   | 'documents';
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ. */
 export type PropertyChangeSectionStatus =
   | 'unchanged'
   | 'changed'
   | 'incomplete'
   | 'needs_supplement';
 
+/* Khai báo cấu trúc dữ liệu dùng cho tài liệu. */
 export type ChangeDocumentKey = 'ownership' | 'idCard' | 'fireSafety';
 
 export const CHANGE_DOCUMENTS: readonly (readonly [ChangeDocumentKey, string, string])[] = [
@@ -74,6 +85,7 @@ export const CHANGE_FIELD_LABELS: Record<string, string> = {
   fireSafety: 'Chứng nhận PCCC',
 };
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ. */
 export interface PropertyEditAttachment {
   documentId: number;
   type?: string;
@@ -82,6 +94,7 @@ export interface PropertyEditAttachment {
   verificationStatus?: string | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ. */
 export interface PropertyEditSnapshot {
   registrationId: number;
   propertyId: number | null;
@@ -100,12 +113,14 @@ export interface PropertyEditSnapshot {
   reverificationReasons: string[];
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ. */
 export interface PropertyChangeReplacementDocs {
   ownership?: RegistrationAsset | null;
   idCard?: RegistrationAsset | null;
   fireSafety?: RegistrationAsset | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ. */
 export interface PropertyChangeEntryState {
   visible: boolean;
   mode: 'create' | 'draft' | 'status' | 'supplement' | 'resubmit_initial';
@@ -118,6 +133,7 @@ export interface PropertyChangeEntryState {
   tone: 'default' | 'pending' | 'warning' | 'error';
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export interface FieldDiffItem {
   key: string;
   section: PropertyChangeSectionId;
@@ -126,6 +142,7 @@ export interface FieldDiffItem {
   proposedValue: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho tài liệu. */
 export interface DocumentDiffItem {
   key: ChangeDocumentKey;
   type: string;
@@ -134,6 +151,7 @@ export interface DocumentDiffItem {
   newFileName: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ. */
 export interface PropertyChangeDiff {
   fieldDiffs: FieldDiffItem[];
   locationChanged: boolean;
@@ -155,6 +173,7 @@ export interface PropertyChangeDiff {
   hasAnyChange: boolean;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export interface SectionOverviewCard {
   id: PropertyChangeSectionId;
   title: string;
@@ -168,6 +187,7 @@ export interface SectionOverviewCard {
   supplementNote?: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ. */
 export interface PropertyChangeDraftRecord {
   version: 1;
   savedAt: string;
@@ -183,10 +203,22 @@ export interface PropertyChangeDraftRecord {
   };
 }
 
+/*
+ * Xử lý «attachmentType» trong phạm vi loại.
+ * Nhận «item: PropertyEditAttachment | HostAttachment» từ bên gọi.
+ * Điểm gọi trong mã gồm «computePropertyChangeDiff», «validatePropertyChangeSection».
+ * H05462 được tham chiếu từ PropertyChangeDocumentsEditor, computePropertyChangeDiff.
+ */
 export function attachmentType(item: PropertyEditAttachment | HostAttachment): string {
   return ('documentType' in item && item.documentType) || item.type || '';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «cr», «crStatus === 'PENDING'», «crStatus === 'NEEDS_SUPPLEMENT' || crStatus === 'REJECTED'».
+ * Nhận «record: HostProperty», «hasLocalDraft: boolean» từ bên gọi.
+ * Điểm gọi chính gồm «includes», «toUpperCase», «cr.reasonNote.trim», «record.reasonNote.trim».
+ * H05463 được tham chiếu từ PropertyDetailContent.
+ */
 export function resolvePropertyChangeEntry(
   record: HostProperty,
   hasLocalDraft: boolean
@@ -320,6 +352,13 @@ export function resolvePropertyChangeEntry(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof d.name === 'string'», «typeof d.propertyType === 'string'», «typeof d.description === 'string'».
+ * Nhận «snapshot: PropertyEditSnapshot» từ bên gọi.
+ * Điểm gọi chính gồm «String».
+ * Điểm gọi trong mã gồm «parsePropertyChangeDraft».
+ * H05464 được tham chiếu từ loadSnapshot, parsePropertyChangeDraft.
+ */
 export function snapshotToFormValues(snapshot: PropertyEditSnapshot): RegistrationValues {
   const d = snapshot.details || ({} as RegistrationValues);
   return {
@@ -342,10 +381,23 @@ export function snapshotToFormValues(snapshot: PropertyEditSnapshot): Registrati
   };
 }
 
+/*
+ * Điểm gọi chính gồm «trim».
+ * Nhận «val?: string | null» từ bên gọi.
+ * Điểm gọi trong mã gồm «formatCoordPair», «computePropertyChangeDiff».
+ * H05465 được tham chiếu từ formatCoordPair, computePropertyChangeDiff.
+ */
 function normStr(val?: string | null): string {
   return (val ?? '').trim();
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!a || !b», «!Number.isFinite(nLat) || !Number.isFinite(nLng)».
+ * Nhận «lat?: string | null», «lng?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «normStr», «Number», «nLat.toFixed», «nLng.toFixed».
+ * Điểm gọi trong mã gồm «computePropertyChangeDiff».
+ * H05466 được tham chiếu từ computePropertyChangeDiff.
+ */
 function formatCoordPair(lat?: string | null, lng?: string | null): string | null {
   const a = normStr(lat);
   const b = normStr(lng);
@@ -356,10 +408,22 @@ function formatCoordPair(lat?: string | null, lng?: string | null): string | nul
   return `${nLat.toFixed(5)}, ${nLng.toFixed(5)}`;
 }
 
+/*
+ * Điểm gọi chính gồm «AMENITIES.find».
+ * Nhận «key: string» từ bên gọi.
+ * H05467 được tham chiếu từ PropertyChangeAmenitiesEditor, PropertyChangeReview.
+ */
 export function amenityLabelVi(key: string): string {
   return AMENITIES.find(([id]) => id === key)?.[1] || key;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «prev !== next», «replacement», «fieldDiffs.some(item => item.section === 'basic')».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «normStr», «String», «fieldDiffs.push», «formatCoordPair», «draft.amenities.filter», «prevAmenitySet.has».
+ * Điểm gọi trong mã gồm «validatePropertyChangeSubmission», «evaluateChangeSections».
+ * H05468 được tham chiếu từ PropertyChangeScreen, validatePropertyChangeSubmission.
+ */
 export function computePropertyChangeDiff(input: {
   baseline: RegistrationValues;
   draft: RegistrationValues;
@@ -514,6 +578,13 @@ const SECTION_FIELDS: Record<PropertyChangeSectionId, readonly string[]> = {
   documents: ['OWNERSHIP', 'ID_CARD', 'ID_CARD_BACK', 'FIRE_SAFETY', 'ownership', 'idCard', 'fireSafety'],
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «snapshot.legacyScope || snapshot.editableFields.length === 0».
+ * Nhận «snapshot: PropertyEditSnapshot», «section: PropertyChangeSectionId» từ bên gọi.
+ * Điểm gọi chính gồm «SECTION_FIELDS.section.some», «allowed.has».
+ * Điểm gọi trong mã gồm «evaluateChangeSections».
+ * H05469 được tham chiếu từ evaluateChangeSections.
+ */
 export function isSectionEditable(
   snapshot: PropertyEditSnapshot,
   section: PropertyChangeSectionId
@@ -523,11 +594,25 @@ export function isSectionEditable(
   return SECTION_FIELDS[section].some(field => allowed.has(field));
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «snapshot.legacyScope || snapshot.editableFields.length === 0».
+ * Nhận «snapshot: PropertyEditSnapshot», «field: string» từ bên gọi.
+ * Điểm gọi chính gồm «snapshot.editableFields.includes».
+ * Điểm gọi trong mã gồm «parsePropertyChangeDraft».
+ * H05470 được tham chiếu từ allow, PropertyChangeAmenitiesEditor.
+ */
 export function isFieldEditable(snapshot: PropertyEditSnapshot, field: string): boolean {
   if (snapshot.legacyScope || snapshot.editableFields.length === 0) return true;
   return snapshot.editableFields.includes(field);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «snapshot.status !== 'NEEDS_SUPPLEMENT'», «snapshot.fieldNotes?.[field]», «notes.length > 0».
+ * Nhận «snapshot: PropertyEditSnapshot», «section: PropertyChangeSectionId» từ bên gọi.
+ * Điểm gọi chính gồm «notes.push», «SECTION_FIELDS.section.some», «requestedSet.has».
+ * Điểm gọi trong mã gồm «evaluateChangeSections».
+ * H05471 được tham chiếu từ PropertyChangeBasicEditor, PropertyChangeLocationEditor.
+ */
 export function sectionSupplementNote(
   snapshot: PropertyEditSnapshot,
   section: PropertyChangeSectionId
@@ -547,6 +632,13 @@ export function sectionSupplementNote(
   return undefined;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «section === 'basic'», «section === 'location'», «section === 'amenities'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «validateRegistration», «registrationAssetError», «existingDocuments.some», «attachmentType», «label.toLocaleLowerCase».
+ * Điểm gọi trong mã gồm «validatePropertyChangeSubmission», «evaluateChangeSections».
+ * H05472 được tham chiếu từ PropertyChangeScreen, validatePropertyChangeSubmission.
+ */
 export function validatePropertyChangeSection(input: {
   section: PropertyChangeSectionId;
   draft: RegistrationValues;
@@ -602,6 +694,12 @@ export function validatePropertyChangeSection(input: {
   return errors;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Object.keys(sectionErr).length > 0», «!firstErrorSection», «!input.draft.termsAccepted».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «computePropertyChangeDiff», «validatePropertyChangeSection».
+ * H05473 được tham chiếu từ handleSubmitRequest.
+ */
 export function validatePropertyChangeSubmission(input: {
   snapshot: PropertyEditSnapshot;
   baseline: RegistrationValues;
@@ -660,6 +758,12 @@ export function validatePropertyChangeSubmission(input: {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «id === 'basic'», «id === 'location'», «diff.locationChanged».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «computePropertyChangeDiff», «sections.map», «isSectionEditable», «sectionSupplementNote», «validatePropertyChangeSection», «diff.changedSections.includes».
+ * H05474 được tham chiếu từ PropertyChangeScreen.
+ */
 export function evaluateChangeSections(input: {
   snapshot: PropertyEditSnapshot;
   baseline: RegistrationValues;
@@ -750,6 +854,11 @@ export function evaluateChangeSections(input: {
   });
 }
 
+/*
+ * Điểm gọi chính gồm «toISOString», «input.changeReason.slice», «Boolean».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * H05475 được tham chiếu từ handleSaveDraft.
+ */
 export function serializePropertyChangeDraft(input: {
   versionToken: string;
   draft: RegistrationValues;
@@ -782,6 +891,13 @@ export function serializePropertyChangeDraft(input: {
   return JSON.stringify(record);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «data?.version !== 1 || typeof data.fields !== 'object' || !data.fields», «isFieldEditable(snapshot, key) && typeof rawFields[key] === 'string'», «values.commune && !PROPERTY_AREAS.includes(values.commune) && base.commune».
+ * Nhận «raw: string», «snapshot: PropertyEditSnapshot» từ bên gọi.
+ * Điểm gọi chính gồm «snapshotToFormValues», «isFieldEditable», «slice», «PROPERTY_AREAS.includes», «rawFields.amenities.filter», «rawFields.selectedRules.filter».
+ * Xử lý lỗi qua «Error».
+ * H05476 được tham chiếu từ loadSnapshot.
+ */
 export function parsePropertyChangeDraft(
   raw: string,
   snapshot: PropertyEditSnapshot
@@ -869,10 +985,21 @@ export function parsePropertyChangeDraft(
   };
 }
 
+/*
+ * Điểm gọi chính gồm «ruleLabel».
+ * Nhận «key: string» từ bên gọi.
+ * H05477 được tham chiếu từ PropertyChangeAmenitiesEditor, PropertyChangeReview.
+ */
 export function propertyChangeRuleLabel(key: string): string {
   return ruleLabel(key);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «status === 'APPROVED'», «status === 'NEEDS_SUPPLEMENT'», «status === 'REJECTED'».
+ * Nhận «input: { status: string reverificationRequired?: boolean }» từ bên gọi.
+ * Điểm gọi chính gồm «toUpperCase».
+ * H05478 được tham chiếu từ PropertyChangeStatusView.
+ */
 export function propertyChangeStatusMeta(input: {
   status: string;
   reverificationRequired?: boolean;

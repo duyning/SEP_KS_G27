@@ -1,3 +1,12 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý hợp đồng.
+ * Phụ thuộc nội bộ gồm «inline-error.tsx», «tokens.ts», «animated-pressable.tsx», «date-picker-sheet.tsx», «motion.ts», «contract-wizard.ts», «host-room-type-editor.ts».
+ * Được tham chiếu từ «contract-create.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ContractStepSource», «ContractStepParties», «blanks», «ContractStepLease», «ContractStepReview», «clauses», «toggleClause».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * contract-wizard-steps.tsx · F01047 · docs/modules/M03.md.
+ */
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -38,6 +47,12 @@ import { DateFieldButton, IsoDatePickerSheet } from './date-picker-sheet';
 /* STEP 1: Chọn mẫu hợp đồng                                                   */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «catalogLoading && !catalog», «catalogError && !catalog», «draft.template === 'OWNER_SCAN' && draft.terms.trim()».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useState», «map», «draft.terms.trim», «draft.terms.length.toLocaleString».
+ * Trả về cây giao diện cho React render.
+ */
 export function ContractStepSource({
   draft,
   catalog,
@@ -58,6 +73,7 @@ export function ContractStepSource({
   onOpenScan: () => void;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Trạng thái «previewTemplate» được cập nhật qua «setPreviewTemplate». */
   const [previewTemplate, setPreviewTemplate] = useState<ContractTemplateItem | null>(null);
 
   return (
@@ -76,7 +92,7 @@ export function ContractStepSource({
         ) : catalogError && !catalog ? (
           <View style={{ gap: 10 }}>
             <InlineError message={catalogError} />
-            <AnimatedPressable style={s.retryBtn} onPress={onRetryCatalog}>
+            <AnimatedPressable style={s.retryBtn} /* hiển thị phụ thuộc nhánh của catalogError && !catalog. E04898. Tra nơi truyền E03978. */ onPress={onRetryCatalog}>
               <Feather name="refresh-cw" size={14} color={c.primary} />
               <Text style={s.retryText}>Tải lại danh mục mẫu</Text>
             </AnimatedPressable>
@@ -96,7 +112,7 @@ export function ContractStepSource({
                     accessibilityRole="radio"
                     accessibilityState={{ checked: selected }}
                     style={s.radioMain}
-                    onPress={() => {
+                    /* hiển thị phụ thuộc nhánh của catalogError && !catalog. E04899 → H04970. Tra nơi truyền E03979. */ onPress={() => {
                       triggerHaptic('selection');
                       onSelectTemplate(item);
                     }}
@@ -115,7 +131,7 @@ export function ContractStepSource({
                     <AnimatedPressable
                       scaleTo={0.97}
                       style={s.previewMiniBtn}
-                      onPress={() => setPreviewTemplate(item)}
+                      /* hiển thị phụ thuộc nhánh của catalogError && !catalog · cập nhật qua setPreviewTemplate. E04900. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setPreviewTemplate(item)}
                     >
                       <Feather name="eye" size={13} color={c.primary} />
                       <Text style={s.previewMiniText}>Xem trước mẫu</Text>
@@ -161,7 +177,7 @@ export function ContractStepSource({
         <AnimatedPressable
           scaleTo={0.98}
           style={s.scanTriggerBtn}
-          onPress={onOpenScan}
+          /* onPress của AnimatedPressable chuyển tới onOpenScan. E04901. Tra nơi truyền E03980. */ onPress={onOpenScan}
         >
           <Feather name="upload" size={15} color={c.primary} />
           <Text style={s.scanTriggerText}>
@@ -177,10 +193,10 @@ export function ContractStepSource({
         <Modal
           transparent
           animationType={reduced ? 'none' : 'fade'}
-          onRequestClose={() => setPreviewTemplate(null)}
+          /* hiển thị phụ thuộc previewTemplate · cập nhật qua setPreviewTemplate. E04902. Setter cục bộ, xem effect khi giá trị đổi. */ onRequestClose={() => setPreviewTemplate(null)}
         >
           <View style={s.modalBackdrop}>
-            <Pressable style={{ flex: 1 }} onPress={() => setPreviewTemplate(null)} />
+            <Pressable style={{ flex: 1 }} /* hiển thị phụ thuộc previewTemplate · cập nhật qua setPreviewTemplate. E04903. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setPreviewTemplate(null)} />
             <SafeAreaView edges={['bottom', 'left', 'right']} style={s.previewSheet}>
               <View style={s.handle} />
               <View style={s.sheetHead}>
@@ -191,7 +207,7 @@ export function ContractStepSource({
                 <AnimatedPressable
                   accessibilityLabel="Đóng xem trước mẫu"
                   style={s.closeBtn}
-                  onPress={() => setPreviewTemplate(null)}
+                  /* hiển thị phụ thuộc previewTemplate · cập nhật qua setPreviewTemplate. E04904. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setPreviewTemplate(null)}
                 >
                   <Feather name="x" size={20} color={c.forestInk} />
                 </AnimatedPressable>
@@ -202,7 +218,7 @@ export function ContractStepSource({
               <AnimatedPressable
                 scaleTo={0.98}
                 style={s.applyTemplateBtn}
-                onPress={() => {
+                /* hiển thị phụ thuộc previewTemplate · cập nhật qua setPreviewTemplate. E04905. Tra nơi truyền E03979. */ onPress={() => {
                   onSelectTemplate(previewTemplate);
                   setPreviewTemplate(null);
                 }}
@@ -222,6 +238,13 @@ export function ContractStepSource({
 /* STEP 2: Thông tin hai bên                                                   */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «landlordExtra», «tenantExtra», «errors.blankValues».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [draft.terms]».
+ * Điểm gọi chính gồm «useState», «findContractBlanks», «currentTenancy.occupants.find», «blanks.map».
+ * Trả về cây giao diện cho React render.
+ */
 export function ContractStepParties({
   draft,
   currentTenancy,
@@ -234,12 +257,17 @@ export function ContractStepParties({
   onUpdate: <K extends keyof ContractWizardDraft>(key: K, value: ContractWizardDraft[K]) => void;
 }) {
   const isHouse = draft.template === HOUSE_RENTAL_TEMPLATE;
+  /* Trạng thái «landlordExtra» được cập nhật qua «setLandlordExtra». */
   const [landlordExtra, setLandlordExtra] = useState(false);
+  /* Trạng thái «tenantExtra» được cập nhật qua «setTenantExtra». */
   const [tenantExtra, setTenantExtra] = useState(false);
+  /* Trạng thái «dateTarget» được cập nhật qua «setDateTarget». K04388 · Nơi đặt lại gồm ContractStepLease. */
   const [dateTarget, setDateTarget] = useState<
     null | 'landlordBirthDate' | 'landlordIdentityDate' | 'tenantBirthDate' | 'tenantIdentityDate'
   >(null);
 
+  /* Tính lại «blanks» khi phụ thuộc thay đổi, gồm «draft.terms». */
+  /* Điểm gọi chính gồm «findContractBlanks». */
   const blanks = useMemo(() => findContractBlanks(draft.terms), [draft.terms]);
   const primary = currentTenancy?.occupants.find(p => p.primaryTenant) ?? currentTenancy?.occupants[0];
 
@@ -266,7 +294,7 @@ export function ContractStepParties({
           maxLength={150}
           placeholder="Nhập họ tên bên cho thuê"
           error={errors.landlordName}
-          onChangeText={v => onUpdate('landlordName', v)}
+          /* «Họ và tên Bên A» · điểm xử lý onUpdate. E04906. Tra nơi truyền E03981. */ onChangeText={v => onUpdate('landlordName', v)}
         />
         <FormInput
           label="Số điện thoại"
@@ -276,7 +304,7 @@ export function ContractStepParties({
           maxLength={20}
           placeholder="VD: 0912345678"
           error={errors.landlordPhone}
-          onChangeText={v => onUpdate('landlordPhone', v)}
+          /* «Số điện thoại» · điểm xử lý onUpdate. E04907. Tra nơi truyền E03981. */ onChangeText={v => onUpdate('landlordPhone', v)}
         />
         <FormInput
           label="Số CMND / CCCD"
@@ -285,7 +313,7 @@ export function ContractStepParties({
           maxLength={30}
           placeholder="Nhập số CMND/CCCD (tùy chọn)"
           error={errors.landlordIdentity}
-          onChangeText={v => onUpdate('landlordIdentity', v)}
+          /* «Số CMND / CCCD» · điểm xử lý onUpdate. E04908. Tra nơi truyền E03981. */ onChangeText={v => onUpdate('landlordIdentity', v)}
         />
         <FormInput
           label="Nơi đăng ký thường trú / Địa chỉ liên hệ"
@@ -293,14 +321,14 @@ export function ContractStepParties({
           maxLength={300}
           placeholder="Địa chỉ thường trú hoặc liên hệ của Bên A"
           error={errors.landlordAddress}
-          onChangeText={v => onUpdate('landlordAddress', v)}
+          /* «Nơi đăng ký thường trú / Địa chỉ liên hệ» · điểm xử lý onUpdate. E04909. Tra nơi truyền E03981. */ onChangeText={v => onUpdate('landlordAddress', v)}
         />
 
         {!isHouse && (
           <>
             <AnimatedPressable
               style={s.extraToggle}
-              onPress={() => setLandlordExtra(v => !v)}
+              /* hiển thị phụ thuộc !isHouse · cập nhật qua setLandlordExtra. E04910. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setLandlordExtra(v => !v)}
             >
               <Text style={s.extraToggleText}>
                 Thông tin bổ sung (Ngày sinh, ngày cấp & nơi cấp CCCD)
@@ -318,14 +346,14 @@ export function ContractStepParties({
                   value={draft.landlordBirthDate}
                   placeholder="Chọn ngày sinh"
                   error={errors.landlordBirthDate}
-                  onPress={() => setDateTarget('landlordBirthDate')}
+                  /* «Sinh ngày» · hiển thị phụ thuộc landlordExtra · cập nhật qua setDateTarget. E04911. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDateTarget('landlordBirthDate')}
                 />
                 <DateFieldButton
                   label="Ngày cấp CMND / CCCD"
                   value={draft.landlordIdentityDate}
                   placeholder="Chọn ngày cấp"
                   error={errors.landlordIdentityDate}
-                  onPress={() => setDateTarget('landlordIdentityDate')}
+                  /* «Ngày cấp CMND / CCCD» · hiển thị phụ thuộc landlordExtra · cập nhật qua setDateTarget. E04912. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDateTarget('landlordIdentityDate')}
                 />
                 <FormInput
                   label="Nơi cấp CMND / CCCD"
@@ -333,7 +361,7 @@ export function ContractStepParties({
                   maxLength={150}
                   placeholder="VD: Cục CSQLHC về TTXH"
                   error={errors.landlordIdentityPlace}
-                  onChangeText={v => onUpdate('landlordIdentityPlace', v)}
+                  /* «Nơi cấp CMND / CCCD» · hiển thị phụ thuộc landlordExtra. E04913. Tra nơi truyền E03981. */ onChangeText={v => onUpdate('landlordIdentityPlace', v)}
                 />
               </View>
             )}
@@ -359,7 +387,7 @@ export function ContractStepParties({
           <AnimatedPressable
             scaleTo={0.98}
             style={s.prefillChip}
-            onPress={() => {
+            /* hiển thị phụ thuộc primary. E04914. Tra nơi truyền E03981. */ onPress={() => {
               onUpdate('tenantName', primary.name || '');
               onUpdate('tenantPhone', primary.phone || '');
             }}
@@ -378,7 +406,7 @@ export function ContractStepParties({
           maxLength={150}
           placeholder="Nhập họ tên người thuê"
           error={errors.tenantName}
-          onChangeText={v => onUpdate('tenantName', v)}
+          /* «Họ và tên Bên B» · điểm xử lý onUpdate. E04915. Tra nơi truyền E03981. */ onChangeText={v => onUpdate('tenantName', v)}
         />
         <FormInput
           label="Số điện thoại"
@@ -389,7 +417,7 @@ export function ContractStepParties({
           placeholder="VD: 0987654321"
           helper="Dùng để xác thực khi gửi liên kết mời ký hợp đồng."
           error={errors.tenantPhone}
-          onChangeText={v => onUpdate('tenantPhone', v)}
+          /* «Số điện thoại» · điểm xử lý onUpdate. E04916. Tra nơi truyền E03981. */ onChangeText={v => onUpdate('tenantPhone', v)}
         />
         <FormInput
           label="Số CMND / CCCD"
@@ -398,7 +426,7 @@ export function ContractStepParties({
           maxLength={30}
           placeholder="Nhập số CMND/CCCD (tùy chọn)"
           error={errors.tenantIdentity}
-          onChangeText={v => onUpdate('tenantIdentity', v)}
+          /* «Số CMND / CCCD» · điểm xử lý onUpdate. E04917. Tra nơi truyền E03981. */ onChangeText={v => onUpdate('tenantIdentity', v)}
         />
         <FormInput
           label="Địa chỉ thường trú"
@@ -406,7 +434,7 @@ export function ContractStepParties({
           maxLength={300}
           placeholder="Địa chỉ đăng ký thường trú"
           error={errors.tenantAddress}
-          onChangeText={v => onUpdate('tenantAddress', v)}
+          /* «Địa chỉ thường trú» · điểm xử lý onUpdate. E04918. Tra nơi truyền E03981. */ onChangeText={v => onUpdate('tenantAddress', v)}
         />
 
         {isHouse && (
@@ -417,7 +445,7 @@ export function ContractStepParties({
               maxLength={300}
               placeholder="Địa chỉ chỗ ở hiện tại"
               error={errors.tenantCurrentAddress}
-              onChangeText={v => onUpdate('tenantCurrentAddress', v)}
+              /* «Chỗ ở hiện tại» · hiển thị phụ thuộc isHouse. E04919. Tra nơi truyền E03981. */ onChangeText={v => onUpdate('tenantCurrentAddress', v)}
             />
             <FormInput
               label="Số người ở"
@@ -426,7 +454,7 @@ export function ContractStepParties({
               maxLength={3}
               placeholder="VD: 2"
               error={errors.occupantCount}
-              onChangeText={v => onUpdate('occupantCount', v.replace(/[^0-9]/g, ''))}
+              /* «Số người ở» · hiển thị phụ thuộc isHouse. E04920. Tra nơi truyền E03981. */ onChangeText={v => onUpdate('occupantCount', v.replace(/[^0-9]/g, ''))}
             />
           </>
         )}
@@ -435,7 +463,7 @@ export function ContractStepParties({
           <>
             <AnimatedPressable
               style={s.extraToggle}
-              onPress={() => setTenantExtra(v => !v)}
+              /* hiển thị phụ thuộc !isHouse · cập nhật qua setTenantExtra. E04921. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setTenantExtra(v => !v)}
             >
               <Text style={s.extraToggleText}>
                 Thông tin bổ sung (Ngày sinh, ngày cấp & nơi cấp CCCD)
@@ -453,14 +481,14 @@ export function ContractStepParties({
                   value={draft.tenantBirthDate}
                   placeholder="Chọn ngày sinh"
                   error={errors.tenantBirthDate}
-                  onPress={() => setDateTarget('tenantBirthDate')}
+                  /* «Sinh ngày» · hiển thị phụ thuộc tenantExtra · cập nhật qua setDateTarget. E04922. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDateTarget('tenantBirthDate')}
                 />
                 <DateFieldButton
                   label="Ngày cấp CMND / CCCD"
                   value={draft.tenantIdentityDate}
                   placeholder="Chọn ngày cấp"
                   error={errors.tenantIdentityDate}
-                  onPress={() => setDateTarget('tenantIdentityDate')}
+                  /* «Ngày cấp CMND / CCCD» · hiển thị phụ thuộc tenantExtra · cập nhật qua setDateTarget. E04923. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDateTarget('tenantIdentityDate')}
                 />
                 <FormInput
                   label="Nơi cấp CMND / CCCD"
@@ -468,7 +496,7 @@ export function ContractStepParties({
                   maxLength={150}
                   placeholder="VD: Cục CSQLHC về TTXH"
                   error={errors.tenantIdentityPlace}
-                  onChangeText={v => onUpdate('tenantIdentityPlace', v)}
+                  /* «Nơi cấp CMND / CCCD» · hiển thị phụ thuộc tenantExtra. E04924. Tra nơi truyền E03981. */ onChangeText={v => onUpdate('tenantIdentityPlace', v)}
                 />
               </View>
             )}
@@ -491,7 +519,7 @@ export function ContractStepParties({
               </Text>
               <TextInput
                 value={draft.blankValues[blank.key] || ''}
-                onChangeText={val =>
+                /* hiển thị phụ thuộc blanks.length > 0. E04925. Tra nơi truyền E03981. */ onChangeText={val =>
                   onUpdate('blankValues', { ...draft.blankValues, [blank.key]: val })
                 }
                 placeholder={`Điền nội dung vị trí #${idx + 1}`}
@@ -509,8 +537,8 @@ export function ContractStepParties({
         title="Chọn ngày"
         value={dateTarget ? draft[dateTarget] : ''}
         allowClear
-        onClose={() => setDateTarget(null)}
-        onSelect={iso => {
+        /* «Chọn ngày» · cập nhật qua setDateTarget. E04926. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setDateTarget(null)}
+        /* «Chọn ngày» · điểm xử lý onUpdate. E04927. Tra nơi truyền E03981. */ onSelect={iso => {
           if (dateTarget) onUpdate(dateTarget, iso);
         }}
       />
@@ -522,6 +550,12 @@ export function ContractStepParties({
 /* STEP 3: Kỳ thuê & Chi phí                                                   */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isHouse», «dateTarget === 'leaseStartDate'», «dateTarget === 'leaseEndDate'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «formatFloorLabel», «join», «filter», «formatContractIsoDate», «map».
+ * Trả về cây giao diện cho React render.
+ */
 export function ContractStepLease({
   room,
   propertyName,
@@ -538,6 +572,7 @@ export function ContractStepLease({
   onUpdate: <K extends keyof ContractWizardDraft>(key: K, value: ContractWizardDraft[K]) => void;
 }) {
   const isHouse = draft.template === HOUSE_RENTAL_TEMPLATE;
+  /* Trạng thái «dateTarget» được cập nhật qua «setDateTarget». K04390 · Nơi đặt lại gồm ContractStepParties. */
   const [dateTarget, setDateTarget] = useState<
     null | 'leaseStartDate' | 'leaseEndDate' | 'contractDate' | 'firstPaymentDate'
   >(null);
@@ -567,14 +602,14 @@ export function ContractStepLease({
           required
           value={draft.leaseStartDate}
           error={errors.leaseStartDate}
-          onPress={() => setDateTarget('leaseStartDate')}
+          /* «Ngày bắt đầu thuê» · cập nhật qua setDateTarget. E04928. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDateTarget('leaseStartDate')}
         />
         <DateFieldButton
           label="Ngày kết thúc thuê"
           required
           value={draft.leaseEndDate}
           error={errors.leaseEndDate}
-          onPress={() => setDateTarget('leaseEndDate')}
+          /* «Ngày kết thúc thuê» · cập nhật qua setDateTarget. E04929. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDateTarget('leaseEndDate')}
         />
         {isHouse ? (
           <View style={s.readonlyRow}>
@@ -589,7 +624,7 @@ export function ContractStepLease({
             value={draft.contractDate}
             placeholder="Chọn ngày lập hợp đồng"
             error={errors.contractDate}
-            onPress={() => setDateTarget('contractDate')}
+            /* «Ngày lập hợp đồng (tùy chọn)» · hiển thị phụ thuộc nhánh của isHouse · cập nhật qua setDateTarget. E04930. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDateTarget('contractDate')}
           />
         )}
       </View>
@@ -608,7 +643,7 @@ export function ContractStepLease({
           unit="đ/tháng"
           value={draft.rent}
           error={errors.rent}
-          onChangeDigits={v => onUpdate('rent', v)}
+          /* «Tiền thuê mỗi tháng» · điểm xử lý onUpdate. E04931. Tra nơi truyền E03982. */ onChangeDigits={v => onUpdate('rent', v)}
         />
         <MoneyInput
           label="Tiền đặt cọc"
@@ -616,7 +651,7 @@ export function ContractStepLease({
           unit="đ"
           value={draft.deposit}
           error={errors.deposit}
-          onChangeDigits={v => onUpdate('deposit', v)}
+          /* «Tiền đặt cọc» · điểm xử lý onUpdate. E04932. Tra nơi truyền E03982. */ onChangeDigits={v => onUpdate('deposit', v)}
         />
         <FormInput
           label="Ngày thanh toán hằng tháng (1–28)"
@@ -626,7 +661,7 @@ export function ContractStepLease({
           maxLength={2}
           placeholder="VD: 5"
           error={errors.paymentDay}
-          onChangeText={v => onUpdate('paymentDay', v.replace(/[^0-9]/g, ''))}
+          /* «Ngày thanh toán hằng tháng (1–28)» · điểm xử lý onUpdate, v.replace. E04933. Tra nơi truyền E03982. */ onChangeText={v => onUpdate('paymentDay', v.replace(/[^0-9]/g, ''))}
         />
         <FormInput
           label="Hình thức thanh toán"
@@ -634,7 +669,7 @@ export function ContractStepLease({
           maxLength={200}
           placeholder="VD: Chuyển khoản hoặc tiền mặt"
           error={errors.paymentMethod}
-          onChangeText={v => onUpdate('paymentMethod', v)}
+          /* «Hình thức thanh toán» · điểm xử lý onUpdate. E04934. Tra nơi truyền E03982. */ onChangeText={v => onUpdate('paymentMethod', v)}
         />
 
         {isHouse && (
@@ -645,14 +680,14 @@ export function ContractStepLease({
               maxLength={100}
               placeholder="VD: 1 tháng/lần"
               error={errors.paymentCycle}
-              onChangeText={v => onUpdate('paymentCycle', v)}
+              /* «Chu kỳ thanh toán» · hiển thị phụ thuộc isHouse. E04935. Tra nơi truyền E03982. */ onChangeText={v => onUpdate('paymentCycle', v)}
             />
             <DateFieldButton
               label="Ngày thanh toán lần đầu"
               value={draft.firstPaymentDate}
               placeholder="Chọn ngày thanh toán lần đầu"
               error={errors.firstPaymentDate}
-              onPress={() => setDateTarget('firstPaymentDate')}
+              /* «Ngày thanh toán lần đầu» · hiển thị phụ thuộc isHouse · cập nhật qua setDateTarget. E04936. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDateTarget('firstPaymentDate')}
             />
           </>
         )}
@@ -671,7 +706,7 @@ export function ContractStepLease({
           value={draft.electricityPrice}
           placeholder="Chưa thiết lập"
           error={errors.electricityPrice}
-          onChangeDigits={v => onUpdate('electricityPrice', v)}
+          /* «Tiền điện» · điểm xử lý onUpdate. E04937. Tra nơi truyền E03982. */ onChangeDigits={v => onUpdate('electricityPrice', v)}
         />
 
         <View style={{ gap: 8 }}>
@@ -681,7 +716,7 @@ export function ContractStepLease({
             value={draft.waterPrice}
             placeholder="Chưa thiết lập"
             error={errors.waterPrice}
-            onChangeDigits={v => onUpdate('waterPrice', v)}
+            /* «Tiền nước» · điểm xử lý onUpdate. E04938. Tra nơi truyền E03982. */ onChangeDigits={v => onUpdate('waterPrice', v)}
           />
           <View style={s.unitSwitchRow}>
             <Text style={s.unitSwitchLabel}>Đơn vị tiền nước:</Text>
@@ -692,7 +727,7 @@ export function ContractStepLease({
                   key={unit}
                   scaleTo={0.97}
                   style={[s.unitChip, active && s.unitChipActive]}
-                  onPress={() => {
+                  /* onPress của AnimatedPressable chuyển tới triggerHaptic, onUpdate. E04939 → H04970. Tra nơi truyền E03982. */ onPress={() => {
                     triggerHaptic('selection');
                     onUpdate('waterUnit', unit);
                   }}
@@ -712,7 +747,7 @@ export function ContractStepLease({
           value={draft.internetPrice}
           placeholder="Chưa thiết lập"
           error={errors.internetPrice}
-          onChangeDigits={v => onUpdate('internetPrice', v)}
+          /* «Internet / Wi-Fi» · điểm xử lý onUpdate. E04940. Tra nơi truyền E03982. */ onChangeDigits={v => onUpdate('internetPrice', v)}
         />
 
         <MoneyInput
@@ -721,7 +756,7 @@ export function ContractStepLease({
           value={draft.servicePrice}
           placeholder="Chưa thiết lập"
           error={errors.servicePrice}
-          onChangeDigits={v => onUpdate('servicePrice', v)}
+          /* «Dịch vụ chung» · điểm xử lý onUpdate. E04941. Tra nơi truyền E03982. */ onChangeDigits={v => onUpdate('servicePrice', v)}
         />
       </View>
 
@@ -757,8 +792,8 @@ export function ContractStepLease({
         value={dateTarget ? draft[dateTarget] : ''}
         minDate={dateTarget === 'leaseEndDate' ? draft.leaseStartDate : undefined}
         allowClear={dateTarget === 'contractDate' || dateTarget === 'firstPaymentDate'}
-        onClose={() => setDateTarget(null)}
-        onSelect={iso => {
+        /* cập nhật qua setDateTarget. E04942. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setDateTarget(null)}
+        /* onSelect của IsoDatePickerSheet chuyển tới onUpdate. E04943. Tra nơi truyền E03982. */ onSelect={iso => {
           if (dateTarget) onUpdate(dateTarget, iso);
         }}
       />
@@ -770,6 +805,13 @@ export function ContractStepLease({
 /* STEP 4: Điều khoản & Duyệt                                                  */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «draft.template === 'OWNER_SCAN'», «clauses», «!expanded && snippet».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [draft.template, draft.terms]».
+ * Điểm gọi chính gồm «useState», «splitSystemTermsClauses», «clauses.map», «Boolean», «replace», «clause.body.trim».
+ * Trả về cây giao diện cho React render.
+ */
 export function ContractStepReview({
   roomNumber,
   draft,
@@ -783,16 +825,34 @@ export function ContractStepReview({
   onUpdate: <K extends keyof ContractWizardDraft>(key: K, value: ContractWizardDraft[K]) => void;
   onOpenFullPreview: () => void;
 }) {
+  /* Trạng thái «openClauses» được cập nhật qua «setOpenClauses». K04391 · Nơi đặt lại gồm toggleClause. */
   const [openClauses, setOpenClauses] = useState<Record<string, boolean>>({ '1': true });
+  /* Tính lại «clauses» khi phụ thuộc thay đổi, gồm «draft.template», «draft.terms». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «draft.template === 'OWNER_SCAN'».
+   * Điểm gọi chính gồm «splitSystemTermsClauses».
+   */
   const clauses = useMemo(
     () => (draft.template === 'OWNER_SCAN' ? null : splitSystemTermsClauses(draft.terms)),
     [draft.template, draft.terms]
   );
 
+  /*
+   * Đồng bộ hoặc cập nhật «toggleClause» trong phạm vi hợp đồng.
+   * Nhận «idx: string» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setOpenClauses».
+   * H04474 nhận thao tác từ E04945.
+   */
   const toggleClause = (idx: string) => {
     setOpenClauses(prev => ({ ...prev, [idx]: !prev[idx] }));
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!clauses», «idx === position».
+   * Nhận «position: number», «body: string» từ bên gọi.
+   * Điểm gọi chính gồm «clauses.map», «onUpdate», «joinSystemTermsClauses».
+   * H04475 nhận thao tác từ E04946.
+   */
   const updateClauseBody = (position: number, body: string) => {
     if (!clauses) return;
     const next = clauses.map((sec, idx) => (idx === position ? { ...sec, body } : sec));
@@ -818,7 +878,7 @@ export function ContractStepReview({
           scaleTo={0.98}
           style={s.previewFullBtn}
           accessibilityLabel="Xem bản hợp đồng đầy đủ"
-          onPress={onOpenFullPreview}
+          /* onPress của AnimatedPressable chuyển tới onOpenFullPreview. E04944. Tra nơi truyền E03984. */ onPress={onOpenFullPreview}
         >
           <Feather name="maximize-2" size={15} color={c.primary} />
           <Text style={s.previewFullBtnText}>Xem bản hợp đồng đầy đủ</Text>
@@ -847,7 +907,7 @@ export function ContractStepReview({
                     accessibilityRole="button"
                     accessibilityState={{ expanded }}
                     style={s.accordionHead}
-                    onPress={() => toggleClause(clause.index)}
+                    /* hiển thị phụ thuộc nhánh của clauses · cập nhật qua setOpenClauses. E04945 → H04474. */ onPress={() => toggleClause(clause.index)}
                   >
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={s.accordionTitle}>{clause.heading}</Text>
@@ -867,7 +927,7 @@ export function ContractStepReview({
                     <View style={s.accordionBody}>
                       <TextInput
                         value={clause.body}
-                        onChangeText={val => updateClauseBody(idx, val)}
+                        /* hiển thị phụ thuộc expanded · xét !clauses. E04946 → H04475. Tra nơi truyền E03983. */ onChangeText={val => updateClauseBody(idx, val)}
                         multiline
                         textAlignVertical="top"
                         style={s.clauseInput}
@@ -881,7 +941,7 @@ export function ContractStepReview({
         ) : (
           <TextInput
             value={draft.terms}
-            onChangeText={val => onUpdate('terms', val)}
+            /* «Nội dung điều khoản hợp đồng...» · hiển thị phụ thuộc nhánh của clauses. E04947. Tra nơi truyền E03983. */ onChangeText={val => onUpdate('terms', val)}
             multiline
             maxLength={30000}
             textAlignVertical="top"
@@ -904,7 +964,7 @@ export function ContractStepReview({
           accessibilityRole="checkbox"
           accessibilityState={{ checked: draft.reviewed }}
           style={s.checkRow}
-          onPress={() => {
+          /* onPress của AnimatedPressable chuyển tới triggerHaptic, onUpdate. E04948 → H04970. Tra nơi truyền E03983. */ onPress={() => {
             triggerHaptic('selection');
             onUpdate('reviewed', !draft.reviewed);
           }}
@@ -932,6 +992,12 @@ export function ContractStepReview({
 /* Shared Form Helpers                                                         */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «required», «helper && !error», «error».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «Boolean».
+ * Trả về cây giao diện cho React render.
+ */
 function FormInput({
   label,
   value,
@@ -961,7 +1027,7 @@ function FormInput({
       </Text>
       <TextInput
         value={value}
-        onChangeText={onChangeText}
+        /* «placeholder» · điểm xử lý onChangeText. E04949. */ onChangeText={onChangeText}
         maxLength={maxLength}
         keyboardType={keyboardType}
         placeholder={placeholder}
@@ -974,6 +1040,12 @@ function FormInput({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «required», «error».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «Boolean», «formatVndIntegerInput».
+ * Trả về cây giao diện cho React render.
+ */
 function MoneyInput({
   label,
   unit,
@@ -1000,7 +1072,7 @@ function MoneyInput({
       <View style={[s.unitInputWrap, Boolean(error) && s.inputInvalid]}>
         <TextInput
           value={formatVndIntegerInput(value)}
-          onChangeText={text => onChangeDigits(parseVndDigitsInput(text))}
+          /* «placeholder» · điểm xử lý onChangeDigits, parseVndDigitsInput. E04950 → H05285. */ onChangeText={text => onChangeDigits(parseVndDigitsInput(text))}
           keyboardType="number-pad"
           maxLength={14}
           placeholder={placeholder}

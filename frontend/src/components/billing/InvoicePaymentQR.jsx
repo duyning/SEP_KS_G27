@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý hóa đơn · thanh toán · mã QR.
+ * Phụ thuộc nội bộ gồm «payment-settings.js», «room-billing.js», «room-types.js».
+ * Được tham chiếu từ «BillingDetailDrawer.jsx», «InvoicePreview.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «InvoicePaymentQR», «handleCopy».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * InvoicePaymentQR.jsx · F00300 · docs/modules/M02.md.
+ */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -16,6 +25,12 @@ import { billingSettingsPath, vndValue } from '../../services/room-billing.js';
 import { downloadDataUrlImage } from '../../services/payment-settings.js';
 import { money } from '../../services/room-types.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «loading && !paymentQr», «error && !paymentQr», «!paymentQr».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «vndValue», «Boolean», «billingSettingsPath», «String», «money».
+ * Trả về cây giao diện cho React render.
+ */
 export default function InvoicePaymentQR({
   paymentQr,
   paymentDisplay = null,
@@ -26,8 +41,17 @@ export default function InvoicePaymentQR({
   error = '',
   onRetry = null,
 }) {
+  /* Trạng thái «copied» được cập nhật qua «setCopied». K01409 · Nơi đặt lại gồm handleCopy. */
   const [copied, setCopied] = useState('');
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!text».
+   * Nhận «text», «key» từ bên gọi.
+   * Điểm gọi chính gồm «navigator.clipboard.writeText», «String».
+   * Các lời gọi cập nhật gồm «setCopied», «setTimeout».
+   * Xử lý lỗi qua «catch».
+   * H01304 nhận thao tác từ E01506, E01507, E01508.
+   */
   const handleCopy = async (text, key) => {
     if (!text) return;
     try {
@@ -63,7 +87,7 @@ export default function InvoicePaymentQR({
           <span>{error}</span>
         </div>
         {onRetry && (
-          <button type="button" className="hb-btn hb-btn-secondary hb-btn-sm" onClick={onRetry}>
+          <button type="button" className="hb-btn hb-btn-secondary hb-btn-sm" /* hiển thị phụ thuộc onRetry. E01502. Tra nơi truyền E01297. */ onClick={onRetry}>
             <RefreshCw size={14} aria-hidden="true" />
             <span>Thử lại</span>
           </button>
@@ -111,7 +135,7 @@ export default function InvoicePaymentQR({
             Thiết lập tài khoản ngân hàng hoặc tải lên ảnh mã QR để hiển thị hướng dẫn chuyển khoản cho người thuê.
           </span>
           {showSettingsLink && (
-            <Link to={billingSettingsPath(propertyId)}>
+            <Link /* «Thiết lập tài khoản hóa đơn» · Đích theo to · hiển thị phụ thuộc showSettingsLink. E01503 → H03189. */ to={billingSettingsPath(propertyId)}>
               <Settings size={13} aria-hidden="true" />
               Thiết lập tài khoản hóa đơn
             </Link>
@@ -170,7 +194,7 @@ export default function InvoicePaymentQR({
               <button
                 type="button"
                 className="hb-btn hb-btn-secondary hb-btn-sm hid-qr-dl-btn"
-                onClick={() =>
+                /* hiển thị phụ thuộc nhánh của showQr. E01504 → H02979. */ onClick={() =>
                   downloadDataUrlImage(
                     paymentQr.qrDataUrl,
                     `vietqr-${(paymentQr.transferContent || 'nesthub').replace(/\s+/g, '-')}.png`
@@ -187,7 +211,7 @@ export default function InvoicePaymentQR({
               <strong>Chưa tạo được ảnh QR</strong>
               <span>Bạn vẫn có thể dùng thông tin chuyển khoản bên cạnh.</span>
               {onRetry && (
-                <button type="button" className="hb-btn hb-btn-secondary hb-btn-sm" onClick={onRetry}>
+                <button type="button" className="hb-btn hb-btn-secondary hb-btn-sm" /* hiển thị phụ thuộc onRetry. E01505. Tra nơi truyền E01297. */ onClick={onRetry}>
                   <RefreshCw size={13} aria-hidden="true" />
                   <span>Tải lại QR</span>
                 </button>
@@ -223,7 +247,7 @@ export default function InvoicePaymentQR({
                   className={`hid-copy-btn ${copied === 'acc' ? 'is-copied' : ''}`}
                   title="Sao chép số tài khoản"
                   aria-label="Sao chép số tài khoản"
-                  onClick={() => handleCopy(paymentQr.accountNumber, 'acc')}
+                  /* «Sao chép số tài khoản» · hiển thị phụ thuộc showBank && paymentQr.accountNumber · xét !text · cập nhật qua setCopied, setTimeout. E01506 → H01304. */ onClick={() => handleCopy(paymentQr.accountNumber, 'acc')}
                 >
                   {copied === 'acc' ? <Check size={13} /> : <Copy size={13} />}
                   <span>{copied === 'acc' ? 'Đã chép' : 'Sao chép'}</span>
@@ -240,7 +264,7 @@ export default function InvoicePaymentQR({
                 className={`hid-copy-btn ${copied === 'amt' ? 'is-copied' : ''}`}
                 title="Sao chép số tiền"
                 aria-label="Sao chép số tiền"
-                onClick={() => handleCopy(amountDigits, 'amt')}
+                /* «Sao chép số tiền» · xét !text · cập nhật qua setCopied, setTimeout. E01507 → H01304. */ onClick={() => handleCopy(amountDigits, 'amt')}
               >
                 {copied === 'amt' ? <Check size={13} /> : <Copy size={13} />}
                 <span>{copied === 'amt' ? 'Đã chép' : 'Sao chép'}</span>
@@ -257,7 +281,7 @@ export default function InvoicePaymentQR({
                   className={`hid-copy-btn ${copied === 'memo' ? 'is-copied' : ''}`}
                   title="Sao chép nội dung chuyển khoản"
                   aria-label="Sao chép nội dung chuyển khoản"
-                  onClick={() => handleCopy(paymentQr.transferContent, 'memo')}
+                  /* «Sao chép nội dung chuyển khoản» · hiển thị phụ thuộc showContent && paymentQr.transferContent · xét !text · cập nhật qua setCopied, setTimeout. E01508 → H01304. */ onClick={() => handleCopy(paymentQr.transferContent, 'memo')}
                 >
                   {copied === 'memo' ? <Check size={13} /> : <Copy size={13} />}
                   <span>{copied === 'memo' ? 'Đã chép' : 'Sao chép'}</span>

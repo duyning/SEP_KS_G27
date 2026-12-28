@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý phòng.
+ * Phụ thuộc nội bộ gồm «Modal.jsx», «PublicDepositPrimitives.jsx», «public-deposit-helpers.js», «room-deposits.js», «room-types.js».
+ * Được tham chiếu từ «RoomDepositDialogs.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «resolveAmenityIcon», «RoomImageGallery», «goPrev», «goNext», «handleTouchStart», «handleTouchEnd», «RoomDetailDialog».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * RoomDetailDialog.jsx · F00389 · docs/modules/M02.md.
+ */
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -28,6 +37,13 @@ import {
 } from './public-deposit-helpers.js';
 import { RoomStatusBadge } from './PublicDepositPrimitives.jsx';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «lower.includes('wifi') || lower.includes('internet')», «lower.includes('ac') || lower.includes('air') || lower.includes('dieu_hoa')», «lower.includes('bed') || lower.includes('giuong')».
+ * Nhận «key» từ bên gọi.
+ * Điểm gọi chính gồm «toLowerCase», «String», «lower.includes».
+ * Điểm gọi trong mã gồm «RoomDetailDialog».
+ * H01640 được tham chiếu từ RoomDetailDialog.
+ */
 function resolveAmenityIcon(key) {
   const lower = String(key ?? '').toLowerCase();
   if (lower.includes('wifi') || lower.includes('internet')) return Wifi;
@@ -39,26 +55,58 @@ function resolveAmenityIcon(key) {
   return Check;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!usable.length», «idx === active».
+ * Nhận «{ photos, name }» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «useRef», «filter», «failed.includes», «usable.map».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomImageGallery({ photos, name }) {
+  /* Trạng thái «index» được cập nhật qua «setIndex». K01850 · Nơi đặt lại gồm goPrev, goNext. */
   const [index, setIndex] = useState(0);
+  /* Trạng thái «failed» được cập nhật qua «setFailed». */
   const [failed, setFailed] = useState([]);
+  /* Giữ «touchStartX» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const touchStartX = useRef(null);
 
   const usable = (photos || []).filter(src => !failed.includes(src));
   const active = Math.min(index, Math.max(usable.length - 1, 0));
 
+  /*
+   * Xử lý «goPrev» trong phạm vi phòng.
+   * Các lời gọi cập nhật gồm «setIndex».
+   * Điểm gọi trong mã gồm «handleTouchEnd».
+   * H01642 nhận thao tác từ E02066.
+   */
   function goPrev() {
     setIndex((active - 1 + usable.length) % usable.length);
   }
 
+  /*
+   * Xử lý «goNext» trong phạm vi phòng.
+   * Các lời gọi cập nhật gồm «setIndex».
+   * Điểm gọi trong mã gồm «handleTouchEnd».
+   * H01643 nhận thao tác từ E02067.
+   */
   function goNext() {
     setIndex((active + 1) % usable.length);
   }
 
+  /*
+   * Xử lý thao tác «handleTouchStart» trong phạm vi phòng.
+   * Nhận «event» · sự kiện từ bên gọi.
+   * H01644 nhận thao tác từ E02063.
+   */
   function handleTouchStart(event) {
     touchStartX.current = event.touches?.[0]?.clientX ?? null;
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «touchStartX.current == null || usable.length <= 1», «endX == null», «delta > 40».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «goPrev», «goNext».
+   * H01645 nhận thao tác từ E02064.
+   */
   function handleTouchEnd(event) {
     if (touchStartX.current == null || usable.length <= 1) return;
     const endX = event.changedTouches?.[0]?.clientX;
@@ -82,13 +130,13 @@ function RoomImageGallery({ photos, name }) {
     <>
       <div
         className="pbd-gallery-stage"
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
+        /* onTouchStart của div chuyển tới handleTouchStart. E02063 → H01644. */ onTouchStart={handleTouchStart}
+        /* xét touchStartX.current == null || usable.length <= 1. E02064 → H01645. */ onTouchEnd={handleTouchEnd}
       >
         <img
           src={usable[active]}
           alt={`${name} · ảnh ${active + 1}`}
-          onError={() => setFailed(old => [...old, usable[active]])}
+          /* cập nhật qua setFailed. E02065. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setFailed(old => [...old, usable[active]])}
         />
         {usable.length > 1 && (
           <>
@@ -97,7 +145,7 @@ function RoomImageGallery({ photos, name }) {
               className="pbd-gallery-nav is-prev"
               aria-label="Ảnh trước"
               title="Ảnh trước"
-              onClick={goPrev}
+              /* «Ảnh trước» · hiển thị phụ thuộc usable.length > 1 · cập nhật qua setIndex. E02066 → H01642. */ onClick={goPrev}
             >
               <ChevronLeft size={20} />
             </button>
@@ -106,7 +154,7 @@ function RoomImageGallery({ photos, name }) {
               className="pbd-gallery-nav is-next"
               aria-label="Ảnh tiếp theo"
               title="Ảnh tiếp theo"
-              onClick={goNext}
+              /* «Ảnh tiếp theo» · hiển thị phụ thuộc usable.length > 1 · cập nhật qua setIndex. E02067 → H01643. */ onClick={goNext}
             >
               <ChevronRight size={20} />
             </button>
@@ -126,7 +174,7 @@ function RoomImageGallery({ photos, name }) {
               className={`pbd-thumb-btn ${idx === active ? 'is-active' : ''}`}
               aria-label={`Xem ảnh ${idx + 1}`}
               aria-pressed={idx === active}
-              onClick={() => setIndex(idx)}
+              /* hiển thị phụ thuộc usable.length > 1 · cập nhật qua setIndex. E02068. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setIndex(idx)}
             >
               <img src={src} alt="" />
             </button>
@@ -137,6 +185,14 @@ function RoomImageGallery({ photos, name }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!controller.signal.aborted», «detail», «!depositEnabled».
+ * Nhận «{ houseId, room, currentRoom, onClose, onDeposit, depositEnabled = true, }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [houseId, room.roomId, revision]».
+ * Điểm gọi chính gồm «useState», «catch», «then», «depositApi.detail», «getRoomStatusMeta», «Boolean».
+ * Các lời gọi cập nhật gồm «setError», «setDetail», «setDescExpanded».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RoomDetailDialog({
   houseId,
   room,
@@ -145,11 +201,16 @@ export default function RoomDetailDialog({
   onDeposit,
   depositEnabled = true,
 }) {
+  /* Trạng thái «detail» được cập nhật qua «setDetail» trong «RoomDetailDialog». */
   const [detail, setDetail] = useState(null);
+  /* Trạng thái «error» được cập nhật qua «setError» trong «RoomDetailDialog». */
   const [error, setError] = useState('');
+  /* Trạng thái «revision» được cập nhật qua «setRevision». */
   const [revision, setRevision] = useState(0);
+  /* Trạng thái «descExpanded» được cập nhật qua «setDescExpanded» trong «RoomDetailDialog». */
   const [descExpanded, setDescExpanded] = useState(false);
 
+  /* Hiệu ứng liên quan đến «setError», «setDetail», «setDescExpanded» khi phụ thuộc thay đổi, gồm «houseId», «room.roomId», «revision». Hàm trả về phụ trách dọn dẹp. K01857 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     const controller = new AbortController();
     setError('');
@@ -213,7 +274,7 @@ export default function RoomDetailDialog({
       subtitle={info.type || 'Chi tiết phòng trọ'}
       className="pbd-modal pbd-detail-modal"
       maxWidth="960px"
-      onClose={onClose}
+      /* «depositRoomName(room.number)» · điểm xử lý onClose. E02069. */ onClose={onClose}
       footer={
         <div className="pbd-sticky-bar pbd-detail-actions">
           <div className="pbd-sticky-deposit">
@@ -224,7 +285,7 @@ export default function RoomDetailDialog({
             type="button"
             className="pbd-btn pbd-btn-primary"
             disabled={!canDeposit}
-            onClick={() => onDeposit(info, detail)}
+            /* khóa khi !canDeposit. E02070. */ onClick={() => onDeposit(info, detail)}
           >
             {ctaLabel}
           </button>
@@ -242,7 +303,7 @@ export default function RoomDetailDialog({
           <button
             type="button"
             className="pbd-btn pbd-btn-primary"
-            onClick={() => setRevision(v => v + 1)}
+            /* hiển thị phụ thuộc nhánh của error · cập nhật qua setRevision. E02071. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setRevision(v => v + 1)}
           >
             <RefreshCw size={16} aria-hidden="true" />
             <span>Thử lại</span>
@@ -310,7 +371,7 @@ export default function RoomDetailDialog({
                     type="button"
                     className="pbd-text-link"
                     aria-expanded={descExpanded}
-                    onClick={() => setDescExpanded(prev => !prev)}
+                    /* hiển thị phụ thuộc isLongDesc · cập nhật qua setDescExpanded. E02072. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setDescExpanded(prev => !prev)}
                   >
                     {descExpanded ? 'Thu gọn' : 'Xem thêm'}
                   </button>

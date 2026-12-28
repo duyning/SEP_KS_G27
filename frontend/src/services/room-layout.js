@@ -1,19 +1,52 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp các thao tác phòng · bố cục cho component, hook hoặc màn hình gọi đến.
+ * Được tham chiếu từ «MultiFloorRoomSetup.jsx», «room-layout.test.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «roomKey», «layoutFloorNumber», «alignNumber», «generateRoomLayout», «nextRoomSequence», «layoutIssues», «applyLayoutPattern».
+ * room-layout.js · F00606 · docs/modules/M05.md.
+ */
 export const ROOM_LAYOUT_LIMIT = 5000;
 let generationSequence = 0;
+/*
+ * Điểm gọi chính gồm «toUpperCase», «trim», «String».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «generateRoomLayout», «nextRoomSequence», «layoutIssues».
+ * H03297 được tham chiếu từ MultiFloorRoomSetup, saveTypeDraft.
+ */
 export const roomKey = value => String(value || '').trim().toUpperCase();
 const validRoomName = /^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,29}$/u;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «match && Number.isSafeInteger(Number(match[1]))».
+ * Nhận «label» từ bên gọi.
+ * Điểm gọi chính gồm «match», «trim», «String», «Number».
+ * Điểm gọi trong mã gồm «nextRoomSequence».
+ * H03298 được tham chiếu từ Generator, MultiFloorRoomSetup.
+ */
 export function layoutFloorNumber(label) {
   const match = String(label || '').trim().match(/^(?:tầng\s+)?(\d+)$/iu);
   return match && Number.isSafeInteger(Number(match[1])) ? Number(match[1]) : null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «numbering === 'ODD' && number % 2 === 0», «numbering === 'EVEN' && number % 2 === 1».
+ * Nhận «number», «numbering» từ bên gọi.
+ * Điểm gọi trong mã gồm «generateRoomLayout».
+ * H03299 được tham chiếu từ generateRoomLayout.
+ */
 function alignNumber(number, numbering) {
   if (numbering === 'ODD' && number % 2 === 0) return number + 1;
   if (numbering === 'EVEN' && number % 2 === 1) return number + 1;
   return number;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «[from, to, count, start].some(value => value == null || String(value).trim() === '')», «numbering === 'ALL'», «biểu thức tại chỗ».
+ * Nhận «{ from, to, count, start = 1, prefix = '', numbering = 'ALL', floorLabel, floorPlans }», «existing = []» từ bên gọi.
+ * Điểm gọi chính gồm «some», «trim», «String», «Error», «map», «alignNumber».
+ * Xử lý lỗi qua «Error».
+ * H03300 được tham chiếu từ Generator.
+ */
 export function generateRoomLayout({ from, to, count, start = 1, prefix = '', numbering = 'ALL', floorLabel, floorPlans }, existing = []) {
   if ([from, to, count, start].some(value => value == null || String(value).trim() === '')) {
     throw Error('Nhập đủ tầng, số lượng và số thứ tự bắt đầu.');
@@ -53,6 +86,12 @@ export function generateRoomLayout({ from, to, count, start = 1, prefix = '', nu
   return { rooms, skipped };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «layoutFloorNumber(row.floor) !== number», «name.startsWith(stem)», «/^\d{2,4}$/.test(suffix)».
+ * Nhận «rows», «floor», «prefix» từ bên gọi.
+ * Điểm gọi chính gồm «layoutFloorNumber», «roomKey», «name.startsWith», «name.slice», «test», «Number».
+ * H03301 được tham chiếu từ Generator.
+ */
 export function nextRoomSequence(rows, floor, prefix) {
   const number = layoutFloorNumber(floor);
   const stem = roomKey(prefix + number);
@@ -66,6 +105,12 @@ export function nextRoomSequence(rows, floor, prefix) {
   return last + 1;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «duplicate», «row.roomNumber.trim().length > 30 || !validRoomName.test(number)», «!row.floor?.trim() || row.floor.length > 50».
+ * Nhận «rows», «types», «existing = []» từ bên gọi.
+ * Điểm gọi chính gồm «existing.map», «roomKey», «counts.set», «counts.get», «types.map», «Boolean».
+ * H03302 được tham chiếu từ MultiFloorRoomSetup.
+ */
 export function layoutIssues(rows, types, existing = []) {
   const savedNames = new Set(existing.map(roomKey));
   const counts = new Map();
@@ -91,12 +136,26 @@ export function layoutIssues(rows, types, existing = []) {
   return issues;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!pattern.length || pattern.some(id => !Number.isSafeInteger(id))», «ids.has(row.id)».
+ * Nhận «rows», «ids», «pattern» từ bên gọi.
+ * Điểm gọi chính gồm «pattern.some», «Error», «rows.map», «ids.has».
+ * Xử lý lỗi qua «Error».
+ * H03303 được tham chiếu từ alternating.
+ */
 export function applyLayoutPattern(rows, ids, pattern) {
   if (!pattern.length || pattern.some(id => !Number.isSafeInteger(id))) throw Error('Chọn đầy đủ các loại phòng trong mẫu so le.');
   let index = 0;
   return rows.map(row => ids.has(row.id) ? { ...row, roomTypeId: pattern[index++ % pattern.length] } : row);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!requested.size», «missing.length».
+ * Nhận «rows», «text» từ bên gọi.
+ * Điểm gọi chính gồm «filter», «map», «split», «String», «Error», «rows.map».
+ * Xử lý lỗi qua «Error».
+ * H03304 được tham chiếu từ selectNumbers.
+ */
 export function selectLayoutNumbers(rows, text) {
   const requested = new Set(String(text).split(/[,;\n]+/).map(roomKey).filter(Boolean));
   if (!requested.size) throw Error('Nhập tên phòng, ngăn cách bằng dấu phẩy hoặc xuống dòng.');
@@ -106,6 +165,12 @@ export function selectLayoutNumbers(rows, text) {
   return new Set(rows.filter(row => requested.has(roomKey(row.roomNumber))).map(row => row.id));
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!destinations.has(row.floor)», «!type || row.roomTypeId === type || (row.roomTypeId && !overwrite)».
+ * Nhận «rows», «source», «targets», «overwrite = false» từ bên gọi.
+ * Điểm gọi chính gồm «rows.filter», «targets.filter», «rows.map», «destinations.has», «positions.get», «positions.set».
+ * H03305 được tham chiếu từ CopyAssignments.
+ */
 export function copyFloorLayout(rows, source, targets, overwrite = false) {
   const original = rows.filter(row => row.floor === source);
   const destinations = new Set(targets.filter(floor => floor !== source));

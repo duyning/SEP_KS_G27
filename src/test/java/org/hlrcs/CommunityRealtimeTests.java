@@ -1,3 +1,10 @@
+/*
+ * Module Thông báo và realtime · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng · cập nhật thời gian thực qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «UserRole.java», «CommunityRealtimeEvent.java».
+ * Điểm đọc đầu tiên gồm «CommunityRealtimeTests», «committedChangesReachOnlyTheirAudienceAndReconnectResyncs», «privateAudienceDoesNotIncludeUnrelatedMembersOrStaff», «openConnectionStillDeliversAfterTheFormerSixtySecondExpiry», «uri», «stream», «Stream».
+ * CommunityRealtimeTests.java · F01900 · docs/modules/M10.md.
+ */
 package org.hlrcs;
 
 import org.hlrcs.entity.enums.UserRole;
@@ -20,6 +27,10 @@ import java.util.*;
 import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng · cập nhật thời gian thực.
+ * Kế thừa «RegistrationOtpTestSupport».
+ */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "spring.datasource.url=jdbc:h2:mem:community-realtime-test;MODE=MySQL;DB_CLOSE_DELAY=-1")
 @ActiveProfiles("test")
@@ -30,6 +41,7 @@ class CommunityRealtimeTests extends RegistrationOtpTestSupport {
     @Autowired PlatformTransactionManager transactions;
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
+    /* Thao tác chính đi qua «UUID.randomUUID», «api», «verifyContact», «author.path», «assertTrue». T00811 đối chiếu qua verifyContact, assertTrue, assertNull. */
     @Test
     void committedChangesReachOnlyTheirAudienceAndReconnectResyncs() throws Exception {
         String email = "live-" + UUID.randomUUID() + "@test.local";
@@ -73,6 +85,7 @@ class CommunityRealtimeTests extends RegistrationOtpTestSupport {
         api("GET", "/api/community/events", "invalid-token", null, 401);
     }
 
+    /* Thao tác chính đi qua «CommunityRealtimeEvent.notifications», «assertTrue», «notice.visibleTo», «assertFalse», «CommunityRealtimeEvent.reports». T00812 đối chiếu qua assertTrue, assertFalse. */
     @Test
     void privateAudienceDoesNotIncludeUnrelatedMembersOrStaff() {
         var notice = CommunityRealtimeEvent.notifications(1);
@@ -84,6 +97,7 @@ class CommunityRealtimeTests extends RegistrationOtpTestSupport {
         assertFalse(CommunityRealtimeEvent.reports(5).visibleTo(3, UserRole.STAFF));
     }
 
+    /* Thao tác chính đi qua «stream», «CompletableFuture.runAsync», «CompletableFuture.delayedExecutor», «assertNull», «guest.next.poll». T00813 đối chiếu qua assertNull, assertEquals. */
     @Test
     @org.junit.jupiter.api.Timeout(90)
     void openConnectionStillDeliversAfterTheFormerSixtySecondExpiry() throws Exception {
@@ -96,7 +110,19 @@ class CommunityRealtimeTests extends RegistrationOtpTestSupport {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «URI.create».
+     * Đầu vào gồm «path» (String).
+     * Trả về «URI».
+     * Điểm gọi trong mã gồm «CommunityRealtimeTests.stream», «CommunityRealtimeTests.api».
+     */
     private URI uri(String path) { return URI.create("http://127.0.0.1:"+port+path); }
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «request.header», «client.send», «request.build».
+     * Đầu vào gồm «token» (String).
+     * Trả về «Stream» với các giá trị trực tiếp như «stream».
+     * Điểm gọi trong mã gồm «CommunityRealtimeTests.committedChangesReachOnlyTheirAudienceAndReconnectResyncs», «CommunityRealtimeTests.openConnectionStillDeliversAfterTheFormerSixtySecondExpiry».
+     */
     private Stream stream(String token) throws Exception {
         var request = HttpRequest.newBuilder(uri("/api/community/events")).header("Accept", "text/event-stream");
         if (token != null) request.header("Authorization", "Bearer "+token);
@@ -106,9 +132,15 @@ class CommunityRealtimeTests extends RegistrationOtpTestSupport {
         assertEquals("resync", stream.take().path("type").asString());
         return stream;
     }
+    /* Cung cấp «Stream» trong phạm vi «Stream». */
     private final class Stream implements AutoCloseable {
         final BlockingQueue<JsonNode> next = new LinkedBlockingQueue<>();
         final InputStream input;
+        /*
+         * Khởi tạo «Stream» và nhận cấu hình hoặc phụ thuộc qua tham số.
+         * Đầu vào gồm «input» (InputStream).
+         * Thao tác chính đi qua «lines.readLine», «line.startsWith», «json.readTree», «line.substring», «event.path».
+         */
         Stream(InputStream input) {
             this.input = input;
             var thread = new Thread(() -> {
@@ -122,9 +154,20 @@ class CommunityRealtimeTests extends RegistrationOtpTestSupport {
             }, "community-test-reader");
             thread.setDaemon(true); thread.start();
         }
+        /*
+         * Thao tác chính đi qua «next.poll», «assertNotNull».
+         * Trả về «JsonNode» với các giá trị trực tiếp như «event».
+         */
         JsonNode take() throws Exception { var event = next.poll(5, TimeUnit.SECONDS); assertNotNull(event, "Expected SSE event"); return event; }
+        /* Thao tác chính đi qua «input.close». */
         public void close() throws IOException { input.close(); }
     }
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «Duration.ofSeconds», «request.header», «request.method».
+     * Đầu vào gồm «method» (String), «path» (String), «token» (String), «body» · nội dung gửi (Object), «expected» (int).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «CommunityRealtimeTests.committedChangesReachOnlyTheirAudienceAndReconnectResyncs».
+     */
     private JsonNode api(String method, String path, String token, Object body, int expected) throws Exception {
         var request = HttpRequest.newBuilder(uri(path)).timeout(Duration.ofSeconds(10));
         if (token != null) request.header("Authorization", "Bearer "+token);

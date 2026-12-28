@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý «featured-section».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «room-card.tsx», «accommodations.ts».
+ * Được tham chiếu từ «tenant-home.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «FeaturedSectionProps», «FeaturedRoomsSection».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * featured-section.tsx · F01031 · docs/modules/M04.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -6,6 +15,7 @@ import { AccommodationSummary } from '@/services/accommodations';
 import { AnimatedPressable } from './animated-pressable';
 import { RoomCard } from './room-card';
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 interface FeaturedSectionProps {
   items: AccommodationSummary[];
   favoritesMap: Record<number, number>;
@@ -16,6 +26,12 @@ interface FeaturedSectionProps {
   onSeeAllPress: () => void;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!items.length».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «delay», «FadeInDown.duration».
+ * Trả về cây giao diện cho React render.
+ */
 export function FeaturedRoomsSection({
   items,
   favoritesMap,
@@ -43,7 +59,7 @@ export function FeaturedRoomsSection({
         </View>
 
         <AnimatedPressable
-          onPress={onSeeAllPress}
+          /* onPress của AnimatedPressable chuyển tới onSeeAllPress. E04716. Tra nơi truyền E04779. */ onPress={onSeeAllPress}
           style={styles.seeAllBtn}
           accessibilityLabel="Xem tất cả phòng nổi bật"
         >
@@ -66,8 +82,8 @@ export function FeaturedRoomsSection({
             isFavorite={Boolean(favoritesMap[item.roomTypeId])}
             favoritePending={Boolean(pendingFavorites[item.roomTypeId])}
             favoriteEnabled={favoriteEnabled}
-            onToggleFavorite={onToggleFavorite}
-            onPressCard={onPressCard}
+            /* onToggleFavorite của RoomCard chuyển tới onToggleFavorite. E04717. Tra nơi truyền E04777. */ onToggleFavorite={onToggleFavorite}
+            /* onPressCard của RoomCard chuyển tới onPressCard. E04718. Tra nơi truyền E04778. */ onPressCard={onPressCard}
           />
         )}
       />

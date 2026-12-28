@@ -1,6 +1,11 @@
+# Module Hợp đồng, thuê phòng và định danh · Dịch vụ xử lý tài liệu. config.py · F00010 · docs/modules/M03.md.
+# Cung cấp các định danh và thao tác dùng cho «config».
+# Được tham chiếu từ «routes.py», «main.py», «engine.py», «checker.py», «test_pipeline.py». Tra cứu thêm trong tài liệu đường gọi hàm.
+# Điểm đọc đầu tiên gồm «Settings».
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+# Tổ chức dữ liệu và phương thức cho cấu hình.
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="DOC_AI_", env_file=".env", extra="ignore")
 

@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Web React.
+ * Định nghĩa kiểu hiển thị cho cộng đồng với nhóm bộ chọn như «.community-image-viewer», «.community-image-viewer-toolbar», «.community-image-viewer-stage», «.community-image-viewer-prev».
+ * Được tham chiếu từ «CommunityImageViewer.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * community-image-viewer.css · F00659 · docs/modules/M08.md.
+ */
 .community-image-viewer { position: fixed; inset: 0; z-index: 10020; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; padding: 16px 20px; box-sizing: border-box; background: rgba(2, 6, 23, .96); color: #fff; }
 .community-image-viewer-toolbar { display: flex; align-items: center; gap: 16px; min-width: 0; }
 .community-image-viewer-toolbar h2 { flex: 1; margin: 0; font-size: 16px; font-weight: 600; }

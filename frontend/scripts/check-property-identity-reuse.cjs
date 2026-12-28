@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-property-identity-reuse.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «ok».
+ * check-property-identity-reuse.cjs · F00088 · docs/modules/M05.md.
+ */
 const assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.env.PROPERTY_IDENTITY_TEST_URL||'http://127.0.0.1:5198';
@@ -12,6 +18,10 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
  await page.route('https://**/*',r=>r.abort());
  await page.route('**/api/**',r=>{
   assert.equal(r.request().method(),'GET','Browser checks must not submit real registrations');
+  /*
+   * Điểm gọi chính gồm «r.fulfill».
+   * Nhận «data» từ bên gọi.
+   */
   const path=new URL(r.request().url()).pathname,ok=data=>r.fulfill({json:{success:true,data}});
   if(path==='/api/auth/me')return ok({userId:1,fullName:'Chủ trọ',phoneNumber:'0912345678',role:'ROOM_HOST'});
   if(path.endsWith('/eligibility'))return ok({canRegister:true,reason:'ELIGIBLE',identityApplicationId:source});

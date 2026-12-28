@@ -1,3 +1,11 @@
+/*
+ * Module Xem phòng và lịch hẹn · Mobile Expo.
+ * Màn hình hoặc route cho lịch xem phòng.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «host-viewing-sheets.tsx», «index.ts», «motion.ts», «host-context.tsx», «host-viewings.ts».
+ * Điểm đọc đầu tiên gồm «getInitials», «HostViewingDetailScreen», «request», «managedProperties», «propertyColor», «propertyRecord», «handleBack».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * viewing.tsx · F00985 · docs/modules/M11.md. Mở qua /host/viewing. Kiểm tra layout và phiên theo màn hình.
+ */
 import {subscribeUiClock,stopUiClock} from '@/services/ui-clock';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -35,6 +43,13 @@ import {
   isViewingEligibleForDecision,
 } from '@/services/host-viewings';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!clean», «parts.length === 1».
+ * Nhận «name?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «clean.split», «toUpperCase», «parts.slice».
+ * Điểm gọi trong mã gồm «HostViewingDetailScreen».
+ * H04210 được tham chiếu từ HostViewingDetailScreen.
+ */
 function getInitials(name?: string | null): string {
   const clean = (name || '').trim();
   if (!clean) return 'K';
@@ -43,26 +58,44 @@ function getInitials(name?: string | null): string {
   return `${parts[0][0] || ''}${parts[parts.length - 1][0] || ''}`.toUpperCase();
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!bookingId || !host.allowed», «!active», «!active || controller.signal.aborted».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []», «useMemo [host.data.viewings?.viewings, id]», «useEffect [bookingId, host.allowed, availRetryKey]».
+ * Điểm gọi chính gồm «useLocalSearchParams», «useSafeAreaInsets», «useHost», «useState», «Date.now», «subscribeUiClock».
+ * Các lời gọi cập nhật gồm «setNowMs», «setAvailability», «setAvailLoading», «setAvailError», «setAvailRetryKey».
+ * Trả về cây giao diện cho React render.
+ */
 export default function HostViewingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const host = useHost();
 
+  /* Trạng thái «availability» được cập nhật qua «setAvailability» trong «HostViewingDetailScreen». */
   const [availability, setAvailability] = useState<number | null>(null);
+  /* Trạng thái «availLoading» được cập nhật qua «setAvailLoading» trong «HostViewingDetailScreen». */
   const [availLoading, setAvailLoading] = useState(false);
+  /* Trạng thái «availError» được cập nhật qua «setAvailError» trong «HostViewingDetailScreen». */
   const [availError, setAvailError] = useState<string | null>(null);
+  /* Trạng thái «availRetryKey» được cập nhật qua «setAvailRetryKey» trong «HostViewingDetailScreen». */
   const [availRetryKey, setAvailRetryKey] = useState(0);
 
+  /* Trạng thái «confirmOpen» được cập nhật qua «setConfirmOpen». */
   const [confirmOpen, setConfirmOpen] = useState(false);
+  /* Trạng thái «rejectOpen» được cập nhật qua «setRejectOpen». */
   const [rejectOpen, setRejectOpen] = useState(false);
+  /* Trạng thái «banner» được cập nhật qua «setBanner». K04032 · Nơi đặt lại gồm handleUpdated. */
   const [banner, setBanner] = useState<string | null>(null);
+  /* Trạng thái «nowMs» được cập nhật qua «setNowMs» trong «HostViewingDetailScreen». */
   const [nowMs, setNowMs] = useState(() => Date.now());
 
+  /* Hiệu ứng liên quan đến «subscribeUiClock», «setNowMs», «Date.now» với danh sách phụ thuộc rỗng. Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     const timer = subscribeUiClock(() => setNowMs(Date.now()), 30_000);
     return () => stopUiClock(timer);
   }, []);
 
+  /* Tính lại «request» · yêu cầu khi phụ thuộc thay đổi, gồm «host.data.viewings.viewings», «id». */
+  /* Điểm gọi chính gồm «host.data.viewings.viewings.find», «String». */
   const request = useMemo(
     () => host.data.viewings?.viewings.find(v => String(v.bookingId) === String(id)),
     [host.data.viewings?.viewings, id]
@@ -71,6 +104,7 @@ export default function HostViewingDetailScreen() {
   const bookingId = request?.bookingId ?? null;
 
   // Fetch live room vacancy availability for this booking
+  /* Hiệu ứng liên quan đến «catch», «then», «hostViewingApi.availability» khi phụ thuộc thay đổi, gồm «bookingId», «host.allowed», «availRetryKey». Hàm trả về phụ trách dọn dẹp. K04036 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     if (!bookingId || !host.allowed) return;
     const controller = new AbortController();
@@ -96,17 +130,29 @@ export default function HostViewingDetailScreen() {
     };
   }, [bookingId, host.allowed, availRetryKey]);
 
+  /* Tính lại «managedProperties» khi phụ thuộc thay đổi, gồm «host.data.viewings.properties», «host.data.dashboard.properties». */
+  /* Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(fromViewings) && fromViewings.length > 0». */
   const managedProperties = useMemo(() => {
     const fromViewings = host.data.viewings?.properties;
     if (Array.isArray(fromViewings) && fromViewings.length > 0) return fromViewings;
     return host.data.dashboard?.properties || [];
   }, [host.data.viewings?.properties, host.data.dashboard?.properties]);
 
+  /* Tính lại «propertyColor» khi phụ thuộc thay đổi, gồm «managedProperties», «request». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!request».
+   * Điểm gọi chính gồm «get», «buildPropertyColorMap».
+   */
   const propertyColor = useMemo(() => {
     if (!request) return c.primary;
     return buildPropertyColorMap(managedProperties).get(request.propertyId) || c.primary;
   }, [managedProperties, request]);
 
+  /* Tính lại «propertyRecord» khi phụ thuộc thay đổi, gồm «host.data.properties.records», «request». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «request».
+   * Điểm gọi chính gồm «host.data.properties.records.find».
+   */
   const propertyRecord = useMemo(
     () =>
       request
@@ -115,11 +161,22 @@ export default function HostViewingDetailScreen() {
     [host.data.properties?.records, request]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «router.canGoBack()».
+   * Điểm gọi chính gồm «router.canGoBack», «router.back», «router.replace».
+   * H04216 nhận thao tác từ E04415, E04417.
+   */
   const handleBack = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/host/viewings');
   };
 
+  /* Giữ tham chiếu hàm «handleRefresh» khi phụ thuộc thay đổi, gồm «host.store», «bookingId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «bookingId».
+   * Điểm gọi chính gồm «host.store.refreshViewingsOnly».
+   * Các lời gọi cập nhật gồm «setAvailLoading», «setAvailError», «setAvailRetryKey».
+   */
   const handleRefresh = useCallback(() => {
     void host.store.refreshViewingsOnly(false);
     if (bookingId) {
@@ -129,6 +186,11 @@ export default function HostViewingDetailScreen() {
     }
   }, [host.store, bookingId]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!clean».
+   * Điểm gọi chính gồm «replace», «triggerHaptic», «Linking.openURL».
+   * H04218 nhận thao tác từ E04420, E04423.
+   */
   const handleCallGuest = () => {
     const clean = (request?.renterPhone || '').replace(/[\s.()-]/g, '');
     if (!clean) return;
@@ -136,6 +198,12 @@ export default function HostViewingDetailScreen() {
     void Linking.openURL(`tel:${clean}`);
   };
 
+  /*
+   * Điểm gọi chính gồm «host.store.patchViewings», «host.store.refreshViewingsOnly».
+   * Nhận «updated: HostViewing», «message: string» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setBanner».
+   * H04219 nhận thao tác từ E04425, E04428.
+   */
   const handleUpdated = (updated: HostViewing, message: string) => {
     host.store.patchViewings([updated]);
     void host.store.refreshViewingsOnly(true);
@@ -144,6 +212,11 @@ export default function HostViewingDetailScreen() {
 
   const statusMeta = request ? getHostViewingStatusMeta(request.status) : null;
   const eligible = request ? isViewingEligibleForDecision(request, nowMs) : false;
+  /* Tính lại «timeline» khi phụ thuộc thay đổi, gồm «request», «nowMs». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «request».
+   * Điểm gọi chính gồm «buildHostViewingTimeline».
+   */
   const timeline = useMemo(
     () => (request ? buildHostViewingTimeline(request, nowMs) : []),
     [request, nowMs]
@@ -164,7 +237,7 @@ export default function HostViewingDetailScreen() {
       {/* Compact Detail Header */}
       <View style={styles.header}>
         <AnimatedPressable
-          onPress={handleBack}
+          /* xét router.canGoBack(). E04415 → H04216. */ onPress={handleBack}
           accessibilityRole="button"
           accessibilityLabel="Quay lại danh sách yêu cầu"
           style={styles.backBtn}
@@ -180,7 +253,7 @@ export default function HostViewingDetailScreen() {
         </View>
 
         <AnimatedPressable
-          onPress={handleRefresh}
+          /* xét bookingId · cập nhật qua setAvailLoading, setAvailError, setAvailRetryKey. E04416 → H04217. */ onPress={handleRefresh}
           accessibilityRole="button"
           accessibilityLabel="Tải lại chi tiết"
           style={styles.backBtn}
@@ -210,7 +283,7 @@ export default function HostViewingDetailScreen() {
             {host.errors.viewings ||
               'Yêu cầu này không tồn tại hoặc không thuộc nhà trọ bạn quản lý.'}
           </Text>
-          <AnimatedPressable onPress={handleBack} style={styles.primaryBtn}>
+          <AnimatedPressable /* hiển thị phụ thuộc nhánh của !request · xét router.canGoBack(). E04417 → H04216. */ onPress={handleBack} style={styles.primaryBtn}>
             <Text style={styles.primaryBtnText}>Quay lại danh sách</Text>
           </AnimatedPressable>
         </View>
@@ -228,7 +301,7 @@ export default function HostViewingDetailScreen() {
             refreshControl={
               <RefreshControl
                 refreshing={host.loading}
-                onRefresh={handleRefresh}
+                /* hiển thị phụ thuộc nhánh của !request · xét bookingId · cập nhật qua setAvailLoading, setAvailError, setAvailRetryKey. E04418 → H04217. */ onRefresh={handleRefresh}
                 tintColor={c.primary}
               />
             }
@@ -343,7 +416,7 @@ export default function HostViewingDetailScreen() {
                 </Text>
                 {Boolean(availError) && (
                   <AnimatedPressable
-                    onPress={() => {
+                    /* hiển thị phụ thuộc Boolean(availError) · cập nhật qua setAvailLoading, setAvailError, setAvailRetryKey. E04419. */ onPress={() => {
                       setAvailLoading(true);
                       setAvailError(null);
                       setAvailRetryKey(v => v + 1);
@@ -375,7 +448,7 @@ export default function HostViewingDetailScreen() {
                 </View>
                 {Boolean(request.renterPhone?.trim()) && (
                   <AnimatedPressable
-                    onPress={handleCallGuest}
+                    /* hiển thị phụ thuộc Boolean(request.renterPhone?.trim()) · xét !clean. E04420 → H04218. */ onPress={handleCallGuest}
                     accessibilityRole="button"
                     accessibilityLabel={`Gọi ${request.renterName || 'khách thuê'}`}
                     style={styles.callChip}
@@ -471,7 +544,7 @@ export default function HostViewingDetailScreen() {
               ) : (
                 <View style={styles.footerButtons}>
                   <AnimatedPressable
-                    onPress={() => {
+                    /* hiển thị phụ thuộc nhánh của !eligible · cập nhật qua setRejectOpen. E04421 → H04970. */ onPress={() => {
                       triggerHaptic('selection');
                       setRejectOpen(true);
                     }}
@@ -482,7 +555,7 @@ export default function HostViewingDetailScreen() {
                   </AnimatedPressable>
                   <AnimatedPressable
                     disabled={!canApprove}
-                    onPress={() => {
+                    /* khóa khi !canApprove · hiển thị phụ thuộc nhánh của !eligible · cập nhật qua setConfirmOpen. E04422 → H04970. */ onPress={() => {
                       triggerHaptic('selection');
                       setConfirmOpen(true);
                     }}
@@ -507,7 +580,7 @@ export default function HostViewingDetailScreen() {
               ]}
             >
               <AnimatedPressable
-                onPress={handleCallGuest}
+                /* hiển thị phụ thuộc showApprovedCallFooter · xét !clean. E04423 → H04218. */ onPress={handleCallGuest}
                 style={styles.approveFooterBtn}
               >
                 <Feather name="phone" size={16} color="#FFFFFF" />
@@ -520,28 +593,28 @@ export default function HostViewingDetailScreen() {
           <SingleConfirmViewingSheet
             item={confirmOpen ? request : null}
             propertyColor={propertyColor}
-            onClose={() => setConfirmOpen(false)}
-            onConfirmed={updated =>
+            /* hiển thị phụ thuộc nhánh của !request · cập nhật qua setConfirmOpen. E04424. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setConfirmOpen(false)}
+            /* hiển thị phụ thuộc nhánh của !request · cập nhật qua setBanner. E04425 → H04219. */ onConfirmed={updated =>
               handleUpdated(
                 updated,
                 'Đã xác nhận lịch xem phòng và gửi thông báo tới khách thuê.'
               )
             }
-            onReloadRequested={() => {
+            /* hiển thị phụ thuộc nhánh của !request. E04426. */ onReloadRequested={() => {
               void host.store.refreshViewingsOnly(true);
             }}
           />
 
           <RejectViewingRequestSheet
             item={rejectOpen ? request : null}
-            onClose={() => setRejectOpen(false)}
-            onRejected={updated =>
+            /* hiển thị phụ thuộc nhánh của !request · cập nhật qua setRejectOpen. E04427. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setRejectOpen(false)}
+            /* hiển thị phụ thuộc nhánh của !request · cập nhật qua setBanner. E04428 → H04219. */ onRejected={updated =>
               handleUpdated(
                 updated,
                 'Đã từ chối yêu cầu xem phòng và gửi lý do tới khách thuê.'
               )
             }
-            onReloadRequested={() => {
+            /* hiển thị phụ thuộc nhánh của !request. E04429. */ onReloadRequested={() => {
               void host.store.refreshViewingsOnly(true);
             }}
           />

@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của «host» qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «compile», «require», «fixture», «hostRequest», «createContext», «fail», «unauthorized».
+ * host.test.ts · F01220 · docs/modules/M04.md.
+ */
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -5,14 +11,24 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 const ts=createRequire(import.meta.url)('typescript');
+/*
+ * Điểm gọi chính gồm «runInNewContext», «ts.transpileModule», «readFileSync».
+ * Nhận «file:string», «bindings:Record<string,unknown>» từ bên gọi.
+ * Điểm gọi trong mã gồm «fixture».
+ * H05905 được tham chiếu từ fixture.
+ */
 function compile(file:string,bindings:Record<string,unknown>){const module={exports:{}};runInNewContext(ts.transpileModule(readFileSync(new URL(file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,{module,exports:module.exports,AbortController,URLSearchParams,setTimeout,clearTimeout,queueMicrotask,...bindings});return module.exports;}
-const models=compile('../src/services/host.ts',{require:()=>({})}) as typeof import('../src/services/host');
-const edits=compile('../src/services/host-edit.ts',{require:()=>({})}) as typeof import('../src/services/host-edit');
-const property=compile('../src/services/host-property.ts',{require:()=>({})}) as typeof import('../src/services/host-property');
-const roomTypesHelper=compile('../src/services/host-room-types.ts',{require:(name:string)=>name==='./host'?models:{}}) as typeof import('../src/services/host-room-types');
-const roomsHelper=compile('../src/services/host-rooms.ts',{require:(name:string)=>name==='./host'?models:{}}) as typeof import('../src/services/host-rooms');
+const models=compile('../src/services/host.ts',{/* Kiểm tra điều kiện «require» trong phạm vi «host.test.ts». */ require:()=>({})}) as typeof import('../src/services/host');
+const edits=compile('../src/services/host-edit.ts',{/* Kiểm tra điều kiện «require» trong phạm vi «host.test.ts». */ require:()=>({})}) as typeof import('../src/services/host-edit');
+const property=compile('../src/services/host-property.ts',{/* Kiểm tra điều kiện «require» trong phạm vi «host.test.ts». */ require:()=>({})}) as typeof import('../src/services/host-property');
+const roomTypesHelper=compile('../src/services/host-room-types.ts',{/* Các điều kiện ảnh hưởng đến kết quả gồm «name==='./host'». Nhận «name:string» từ bên gọi. */ require:(name:string)=>name==='./host'?models:{}}) as typeof import('../src/services/host-room-types');
+const roomsHelper=compile('../src/services/host-rooms.ts',{/* Các điều kiện ảnh hưởng đến kết quả gồm «name==='./host'». Nhận «name:string» từ bên gọi. */ require:(name:string)=>name==='./host'?models:{}}) as typeof import('../src/services/host-rooms');
 const data={roomTypes:{roomTypes:[]},dashboard:{properties:[],totalRoomCount:0,availableRoomCount:0,pendingViewingCount:0,pendingRegistrationCount:0,roomTypeCount:0},properties:{records:[]},rooms:{rooms:[]},viewings:{viewings:[]},inbox:{items:[],hasNext:false,unreadCount:0}};
-function fixture(enabled=true,getToken=async():Promise<string|null>=>'test-token') {const calls:string[]=[];let errorPath='',errorStatus=500,unauthorized=0;const api={...models,hostRequest:async(path:string)=>{calls.push(path);if(path===errorPath)throw new models.HostError('Fixture API failure',errorStatus);const key=(Object.keys(models.hostPaths) as (keyof typeof models.hostPaths)[]).find(key=>models.hostPaths[key]===path);return key?data[key]:null;}};const context=compile('../src/context/host-context.tsx',{require:(name:string)=>name==='react'?{createContext:()=>null}:name==='@/services/host'?api:name==='@/services/auth'?{tokenStore:{get:getToken}}:{}}) as typeof import('../src/context/host-context');return {store:new context.HostStore(enabled,()=>{unauthorized++;}),calls,fail:(path:string,status=500)=>{errorPath=path;errorStatus=status;},unauthorized:()=>unauthorized};}
+/*
+ * Điểm gọi chính gồm «compile».
+ * Nhận «enabled=true», «getToken=async():Promise<string|null>=>'test-token'» từ bên gọi.
+ */
+function fixture(enabled=true,getToken=async():Promise<string|null>=>'test-token') {const calls:string[]=[];let errorPath='',errorStatus=500,unauthorized=0;const api={...models,/* Các điều kiện ảnh hưởng đến kết quả gồm «path===errorPath», «key». Nhận «path:string» từ bên gọi. Điểm gọi chính gồm «calls.push», «find». Xử lý lỗi qua «models.HostError». Trả về Promise khi thao tác bất đồng bộ kết thúc. */ hostRequest:async(path:string)=>{calls.push(path);if(path===errorPath)throw new models.HostError('Fixture API failure',errorStatus);const key=(Object.keys(models.hostPaths) as (keyof typeof models.hostPaths)[]).find(key=>models.hostPaths[key]===path);return key?data[key]:null;}};const context=compile('../src/context/host-context.tsx',{/* Các điều kiện ảnh hưởng đến kết quả gồm «name==='react'», «name==='@/services/host'», «name==='@/services/auth'». Nhận «name:string» từ bên gọi. */ require:(name:string)=>name==='react'?{/* Tạo hoặc ghi nhận «createContext» trong phạm vi «host.test.ts». */ createContext:()=>null}:name==='@/services/host'?api:name==='@/services/auth'?{tokenStore:{get:getToken}}:{}}) as typeof import('../src/context/host-context');return {store:new context.HostStore(enabled,()=>{unauthorized++;}),calls,/* Xử lý «fail» trong phạm vi «host.test.ts». Nhận «path:string», «status=500» từ bên gọi. */ fail:(path:string,status=500)=>{errorPath=path;errorStatus=status;},/* Xử lý «unauthorized» trong phạm vi «host.test.ts». */ unauthorized:()=>unauthorized};}
 test('guests and tenant roles do not dispatch host API reads or mutations',async()=>{const f=fixture(false);await f.store.refresh();await assert.rejects(f.store.mutate('/host/rooms/1',{}));assert.equal(f.calls.length,0);});
 test('refresh reads complete owner resources and deduplicates simultaneous calls',async()=>{const f=fixture();await Promise.all([f.store.refresh(),f.store.refresh()]);assert.equal(f.calls.length,6);assert.equal(f.store.getSnapshot().data.dashboard?.totalRoomCount,0);assert.equal(f.store.getSnapshot().loading,false);});
 test('one failed section does not erase successful sections or cached data',async()=>{const f=fixture();await f.store.refresh();f.fail('/host/viewings');await f.store.refresh();assert.ok(f.store.getSnapshot().errors.viewings);assert.ok(f.store.getSnapshot().data.rooms);assert.ok(f.store.getSnapshot().data.viewings);});

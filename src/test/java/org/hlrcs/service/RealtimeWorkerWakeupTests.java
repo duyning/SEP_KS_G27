@@ -1,3 +1,10 @@
+/*
+ * Module Thông báo và realtime · Kiểm thử.
+ * Bao phủ các hành vi của cập nhật thời gian thực qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «RealtimeEventLogRepository.java».
+ * Điểm đọc đầu tiên gồm «RealtimeWorkerWakeupTests», «connectionAddedDuringPermissionReadIsNotMistakenForRevoked», «emptyPushQueueDoesNotReadAgainEverySecond», «commitArrivingDuringDispatchIsDrainedWithoutWaitingForRecoverySweep».
+ * RealtimeWorkerWakeupTests.java · F01984 · docs/modules/M10.md.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.repository.RealtimeEventLogRepository;
@@ -13,7 +20,9 @@ import org.hlrcs.repository.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+/* Kiểm thử các trường hợp của cập nhật thời gian thực. */
 class RealtimeWorkerWakeupTests {
+    /* Thao tác chính đi qua «mock», «when», «flags.enabled», «flags.allows», «anyString». T01245 đối chiếu qua assertTrue, assertEquals. Thiết lập phụ thuộc qua mock, when. */
     @Test void connectionAddedDuringPermissionReadIsNotMistakenForRevoked() throws Exception {
         var users=mock(UserRepository.class);var flags=mock(RealtimeFlags.class);
         when(flags.enabled()).thenReturn(true);when(flags.allows(anyString())).thenReturn(true);
@@ -43,6 +52,7 @@ class RealtimeWorkerWakeupTests {
         }finally{release.countDown();pool.shutdownNow();gateway.shutdown();}
     }
 
+    /* Thao tác chính đi qua «mock», «when», «events.findTop100ByDispatchAtLessThanEqualOrderByIdAsc», «any», «read.countDown». T01246 đối chiếu qua assertTrue, verifyNoInteractions. Thiết lập phụ thuộc qua mock, when. */
     @Test void emptyPushQueueDoesNotReadAgainEverySecond() throws Exception {
         var events=mock(RealtimeEventLogRepository.class);var read=new CountDownLatch(2);
         when(events.findTop100ByDispatchAtLessThanEqualOrderByIdAsc(any())).thenAnswer(inv->{read.countDown();return List.of();});
@@ -54,6 +64,7 @@ class RealtimeWorkerWakeupTests {
         }finally{worker.stop();}
     }
 
+    /* Thao tác chính đi qua «mock», «when», «events.findTop100ByDispatchAtLessThanEqualOrderByIdAsc», «any», «reads.incrementAndGet». T01247 đối chiếu qua assertTrue, assertEquals. Thiết lập phụ thuộc qua mock, when. */
     @Test void commitArrivingDuringDispatchIsDrainedWithoutWaitingForRecoverySweep() throws Exception {
         var events=mock(RealtimeEventLogRepository.class);var reading=new CountDownLatch(1);
         var release=new CountDownLatch(1);var reread=new CountDownLatch(1);var reads=new AtomicInteger();

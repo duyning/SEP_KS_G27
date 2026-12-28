@@ -1,8 +1,22 @@
+/*
+ * Module Tài khoản và phân quyền · Web React.
+ * Cung cấp thành phần giao diện xử lý Google.
+ * Được tham chiếu từ «AuthPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «loadGoogleIdentity», «fail», «GoogleSignIn», «callback».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * GoogleSignIn.jsx · F00178 · docs/modules/M06.md.
+ */
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 const clientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
 let googleScript;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «window.google?.accounts?.id», «!googleScript».
+ * Điểm gọi chính gồm «Promise.resolve».
+ * Điểm gọi trong mã gồm «GoogleSignIn».
+ * H00548 được tham chiếu từ GoogleSignIn.
+ */
 function loadGoogleIdentity() {
   if (window.google?.accounts?.id) return Promise.resolve(window.google.accounts.id);
   if (!googleScript) {
@@ -12,6 +26,7 @@ function loadGoogleIdentity() {
       script.async = true;
       const timeout = window.setTimeout(fail, 10000);
 
+      /* Điểm gọi chính gồm «window.clearTimeout», «script.remove», «reject». H00549 được tham chiếu từ loadGoogleIdentity. */
       function fail() {
         window.clearTimeout(timeout);
         script.remove();
@@ -32,12 +47,24 @@ function loadGoogleIdentity() {
   return googleScript;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!clientId», «!active», «active».
+ * Nhận «{ onCredential, disabled }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [attempt]».
+ * Điểm gọi chính gồm «useRef», «useState», «useEffectEvent», «catch», «then», «loadGoogleIdentity».
+ * Các lời gọi cập nhật gồm «setError».
+ * Trả về cây giao diện cho React render.
+ */
 export default function GoogleSignIn({ onCredential, disabled }) {
+  /* Giữ «container» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const container = useRef(null);
+  /* Trạng thái «error» được cập nhật qua «setError» trong «GoogleSignIn». */
   const [error, setError] = useState('');
+  /* Trạng thái «attempt» được cập nhật qua «setAttempt». */
   const [attempt, setAttempt] = useState(0);
   const receiveCredential = useEffectEvent(onCredential);
 
+  /* Hiệu ứng liên quan đến «catch», «then», «loadGoogleIdentity» khi phụ thuộc thay đổi, gồm «attempt». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     if (!clientId) return;
     const button = container.current;
@@ -51,6 +78,11 @@ export default function GoogleSignIn({ onCredential, disabled }) {
 
       identity.initialize({
         client_id: clientId,
+        /*
+         * Các điều kiện ảnh hưởng đến kết quả gồm «active».
+         * Nhận «{ credential }» từ bên gọi.
+         * Điểm gọi chính gồm «receiveCredential».
+         */
         callback: ({ credential }) => {
           if (active) receiveCredential(credential);
         },
@@ -87,7 +119,7 @@ export default function GoogleSignIn({ onCredential, disabled }) {
         {error && (
             <p role="alert" style={{ color: '#ef4444', fontSize: '0.875rem', marginTop: '0.75rem', textAlign: 'center' }}>
               {error}{' '}
-              <button className="flip-trigger-btn" type="button" disabled={disabled} onClick={() => {
+              <button className="flip-trigger-btn" type="button" disabled={disabled} /* «Thử lại» · khóa khi disabled · hiển thị phụ thuộc error · cập nhật qua setError, setAttempt. E00300. */ onClick={() => {
                 setError('');
                 setAttempt(value => value + 1);
               }}>Thử lại</button>

@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Màn hình hoặc route cho vận hành · nhà trọ.
+ * Phụ thuộc nội bộ gồm «OperationsLink.jsx», «StaffUI.jsx», «MotionUI.jsx», «AuthContext.jsx», «staff-verifications.js», «ui-clock.js», «staff-verifications-refinement.css».
+ * Được tham chiếu từ «PortalScreens.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «VerificationQueueRow», «StaffPropertyVerificationsPage», «selectStatus», «metrics», «rows».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * StaffPropertyVerificationsPage.jsx · F00531 · docs/modules/M05.md. Mở qua /staff/verifications, /admin/verifications. STAFF, ADMIN, ADMIN.
+ */
 import {subscribeUiClock,stopUiClock} from '../../services/ui-clock.js';
 import Link from '../../components/OperationsLink.jsx';
 import { useEffect, useMemo, useState } from 'react';
@@ -39,6 +48,12 @@ import '../../styles/staff-verifications-refinement.css';
 const PAGE_SIZE = 8;
 const VALID_STATUS_VALUES = new Set(VERIFICATION_STATUS_TABS.map(tab => tab.value));
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduce», «meta.allDocsUploaded», «meta.docsComplete».
+ * Nhận «{ item, now, reflowSpring, fadeTransition, reduce }» từ bên gọi.
+ * Điểm gọi chính gồm «useIsPresent», «classifyVerificationRecord», «getVerificationRowActions», «getVerificationWait», «item.status.toLowerCase», «staffDate».
+ * Trả về cây giao diện cho React render.
+ */
 function VerificationQueueRow({ item, now, reflowSpring, fadeTransition, reduce }) {
   const present = useIsPresent();
   const meta = classifyVerificationRecord(item);
@@ -71,7 +86,7 @@ function VerificationQueueRow({ item, now, reflowSpring, fadeTransition, reduce 
             {item.reverificationRequired && <span className="sv-kind-chip tone-orange">Tái xác minh</span>}
             {item.propertyType && <span className="sv-type-chip">{item.propertyType}</span>}
           </div>
-          <Link className="sv-property-title" to={`/staff/verifications/detail?id=${item.registrationId}`}>
+          <Link className="sv-property-title" /* Đích theo to. E03581. */ to={`/staff/verifications/detail?id=${item.registrationId}`}>
             {item.name || 'Nhà trọ chưa đặt tên'}
           </Link>
           <p className="sv-property-addr">
@@ -143,7 +158,7 @@ function VerificationQueueRow({ item, now, reflowSpring, fadeTransition, reduce 
 
       <div className="sv-col sv-col-actions" data-label="Hành động">
         <div className="sv-action-group">
-          <Link className="sv-row-btn primary" to={actions.primary.to}>
+          <Link className="sv-row-btn primary" /* Đích theo to. E03582. */ to={actions.primary.to}>
             <ClipboardCheck size={15} />
             <span>Thẩm định ngay</span>
           </Link>
@@ -153,6 +168,13 @@ function VerificationQueueRow({ item, now, reflowSpring, fadeTransition, reduce 
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «VALID_STATUS_VALUES.has(initialStatusParam)», «state.loading || state.error», «metrics.counts.PENDING > 0».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []», «useMemo [state.data]», «useMemo [state.data, status]».
+ * Điểm gọi chính gồm «useAuth», «useStaffLoad», «useSearchParams», «searchParams.get», «VALID_STATUS_VALUES.has», «useState».
+ * Các lời gọi cập nhật gồm «setNow».
+ * Trả về cây giao diện cho React render.
+ */
 export default function StaffPropertyVerificationsPage() {
   const { user } = useAuth();
   const state = useStaffLoad('verifications');
@@ -160,9 +182,12 @@ export default function StaffPropertyVerificationsPage() {
   const initialStatusParam = searchParams.get('status');
   const status = VALID_STATUS_VALUES.has(initialStatusParam) ? initialStatusParam : 'PENDING';
 
+  /* Trạng thái «page» · trang kết quả được cập nhật qua «setPage». K03245 · Nơi đặt lại gồm selectStatus. */
   const [page, setPage] = useState(1);
 
+  /* Trạng thái «now» được cập nhật qua «setNow» trong «StaffPropertyVerificationsPage». */
   const [now, setNow] = useState(Date.now);
+  /* Hiệu ứng liên quan đến «subscribeUiClock», «setNow», «Date.now» với danh sách phụ thuộc rỗng. Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     const timer = subscribeUiClock(() => setNow(Date.now()), 60_000);
     return () => stopUiClock(timer);
@@ -173,6 +198,13 @@ export default function StaffPropertyVerificationsPage() {
   const reflowSpring = useTempoTransition(tokens.spring.reflow);
   const fadeTransition = useTempoTransition(tokens.transition.fade);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!nextValue || !VALID_STATUS_VALUES.has(nextValue)», «nextValue === 'PENDING'».
+   * Nhận «nextValue» từ bên gọi.
+   * Điểm gọi chính gồm «VALID_STATUS_VALUES.has», «nextParams.delete», «nextParams.set».
+   * Các lời gọi cập nhật gồm «setSearchParams», «setPage».
+   * H02574 nhận thao tác từ E03584, E03585.
+   */
   const selectStatus = nextValue => {
     if (!nextValue || !VALID_STATUS_VALUES.has(nextValue)) return;
     const nextParams = new URLSearchParams(searchParams);
@@ -182,7 +214,11 @@ export default function StaffPropertyVerificationsPage() {
     setPage(1);
   };
 
+  /* Tính lại «metrics» khi phụ thuộc thay đổi, gồm «state.data». */
+  /* Điểm gọi chính gồm «computeVerificationMetrics». */
   const metrics = useMemo(() => computeVerificationMetrics(state.data || []), [state.data]);
+  /* Tính lại «rows» khi phụ thuộc thay đổi, gồm «state.data», «status». */
+  /* Điểm gọi chính gồm «filterAndSortVerifications». */
   const rows = useMemo(
     () => filterAndSortVerifications(state.data || [], { status, kind: 'ALL', search: '', sort: 'NEWEST' }),
     [state.data, status]
@@ -265,7 +301,7 @@ export default function StaffPropertyVerificationsPage() {
           <MotionButton
             type="button"
             className="p-button sv-refresh-btn"
-            onClick={() => state.reload()}
+            /* «Làm mới danh sách hồ sơ từ máy chủ» · điểm xử lý state.reload. E03583. */ onClick={() => state.reload()}
             title="Làm mới danh sách hồ sơ từ máy chủ"
           >
             <RefreshCw size={15} />
@@ -284,7 +320,7 @@ export default function StaffPropertyVerificationsPage() {
               key={card.key}
               className={`sv-kpi ${card.tone}`}
               aria-pressed={active}
-              onClick={() => selectStatus(active ? 'ALL' : card.key)}
+              /* xét !nextValue || !VALID_STATUS_VALUES.has(nextValue) · cập nhật qua setSearchParams, setPage. E03584 → H02574. */ onClick={() => selectStatus(active ? 'ALL' : card.key)}
             >
               <span className="sv-kpi-label">
                 <span>{card.label}</span>
@@ -338,7 +374,7 @@ export default function StaffPropertyVerificationsPage() {
                 <MotionButton
                   type="button"
                   className="p-button"
-                  onClick={() => selectStatus('ALL')}
+                  /* hiển thị phụ thuộc status !== 'ALL' && state.data.length > 0 · xét !nextValue || !VALID_STATUS_VALUES.has(nextValue) · cập nhật qua setSearchParams, setPage. E03585 → H02574. */ onClick={() => selectStatus('ALL')}
                 >
                   <RotateCcw size={14} />
                   <span>Xem toàn bộ hồ sơ</span>
@@ -361,7 +397,7 @@ export default function StaffPropertyVerificationsPage() {
               aria-label="Trang trước"
               title="Trang trước"
               disabled={current === 1}
-              onClick={() => setPage(current - 1)}
+              /* «Trang trước» · khóa khi current === 1 · cập nhật qua setPage. E03586. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setPage(current - 1)}
             >
               <ChevronLeft size={16} />
             </MotionButton>
@@ -374,7 +410,7 @@ export default function StaffPropertyVerificationsPage() {
               aria-label="Trang sau"
               title="Trang sau"
               disabled={current === totalPages}
-              onClick={() => setPage(current + 1)}
+              /* «Trang sau» · khóa khi current === totalPages · cập nhật qua setPage. E03587. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setPage(current + 1)}
             >
               <ChevronRight size={16} />
             </MotionButton>

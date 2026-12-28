@@ -1,8 +1,24 @@
+/*
+ * Module Xem phòng và lịch hẹn · Web React.
+ * Cung cấp các thao tác «member-bookings» cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «accommodations.js», «viewings.js».
+ * Được tham chiếu từ «BookingsPage.jsx», «member-bookings.test.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «fetchMemberBookings».
+ * member-bookings.js · F00577 · docs/modules/M11.md.
+ */
 import { viewingApi, viewingStatuses } from './viewings.js';
 import { accommodationApi } from './accommodations.js';
 
 // Bridge older running backends that return only items/hasNext/coverImages.
 // Counts must cover the complete account history, never just the visible page.
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!data.summary?.counts», «page === 0 && !status && !q && sort === 'newest'», «!batch.hasNext».
+ * Nhận «page» · trang kết quả, «status» · trạng thái, «signal» · tín hiệu hủy, «{ q = '', sort = 'newest' } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «viewingApi.list», «all.set», «map», «all.values», «test», «time.getTime».
+ * Xử lý lỗi qua «Error», «throw».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H02874 được tham chiếu từ BookingsPage.
+ */
 export async function fetchMemberBookings(page, status, signal, { q = '', sort = 'newest' } = {}) {
   let data = await viewingApi.list(page, status, signal, { q, sort });
   if (!data.summary?.counts) {

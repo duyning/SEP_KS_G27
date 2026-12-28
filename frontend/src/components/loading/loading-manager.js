@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý «loading-manager».
+ * Phụ thuộc nội bộ gồm «loading-policy.js».
+ * Được tham chiếu từ «index.js», «LoadingContext.jsx», «global-loading.test.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «LoadingManager», «constructor», «emit», «clearTimers», «resolveCurrentPresentation».
+ * loading-manager.js · F00340 · docs/modules/M04.md.
+ */
 import { DEFAULT_GLOBAL_LOADING_MESSAGE, normalizeLoadingMessage } from './loading-policy.js';
 
 export const LOADING_MESSAGES = Object.freeze({
@@ -13,7 +21,12 @@ const DEFAULT_TIMINGS = Object.freeze({
   minVisibleMs: 300,
 });
 
+/* Tổ chức phương thức và trạng thái cho khởi chạy, giao diện chung và kiểm thử. */
 export class LoadingManager {
+  /*
+   * Xử lý «constructor» trong phạm vi «loading-manager.js».
+   * Nhận «timings = {}», «now = () => Date.now()» từ bên gọi.
+   */
   constructor(timings = {}, now = () => Date.now()) {
     this.timings = { ...DEFAULT_TIMINGS, ...timings };
     this.now = now;
@@ -40,6 +53,11 @@ export class LoadingManager {
 
   getSnapshot = () => this.snapshot;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ».
+   * Nhận «next» từ bên gọi.
+   * Điểm gọi chính gồm «this.listeners.forEach», «fn».
+   */
   emit(next) {
     if (
       next.visible === this.snapshot.visible &&
@@ -53,6 +71,10 @@ export class LoadingManager {
     this.listeners.forEach((fn) => fn());
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «this.showTimer !== null», «this.hideTimer !== null».
+   * Điểm gọi chính gồm «clearTimeout».
+   */
   clearTimers() {
     if (this.showTimer !== null) {
       clearTimeout(this.showTimer);
@@ -64,6 +86,10 @@ export class LoadingManager {
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «list.length === 0», «fullscreenTasks.length > 0».
+   * Điểm gọi chính gồm «this.tasks.values», «list.filter».
+   */
   resolveCurrentPresentation() {
     const list = Array.from(this.tasks.values());
     if (list.length === 0) {

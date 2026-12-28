@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của mã QR · email qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «RealtimeController.java», «RoomBillingRequest.java», «UserRole.java», «UserStatus.java», «AppException.java», «BadRequestException.java», «QrImageRenderer.java».
+ * Điểm đọc đầu tiên gồm «DynamicVietQrAndEmailRedesignTests», «setUp», «tearDown», «authenticate», «transferContentGeneratorCoversAllInvoiceTypesMultiMonthSpecialCharsAndDuplicates», «uploadedVietQrRebuildsDynamicQrStrippingFixedAmountAndDetectsConflicts», «nonVietQrUploadedImageFallsBackToStaticWarningWithoutFabricatingBankData».
+ * DynamicVietQrAndEmailRedesignTests.java · F01908 · docs/modules/M02.md. Bảng liên quan gồm users, properties, room_types, rooms.
+ */
 package org.hlrcs;
 
 import jakarta.mail.BodyPart;
@@ -41,6 +48,7 @@ import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/* Kiểm thử các trường hợp của mã QR · email. */
 @SpringBootTest
 @ActiveProfiles("test")
 class DynamicVietQrAndEmailRedesignTests {
@@ -69,6 +77,7 @@ class DynamicVietQrAndEmailRedesignTests {
     private Property property;
     private Room room;
 
+    /* Thao tác chính đi qua «UUID.randomUUID», «host.setFullName», «host.setEmail», «host.setPhoneNumber», «host.setPasswordHash». H09560 · users, properties, room_types. */
     @BeforeEach
     void setUp() {
         String suffix = UUID.randomUUID().toString().substring(0, 6);
@@ -130,16 +139,23 @@ class DynamicVietQrAndEmailRedesignTests {
         authenticate(host);
     }
 
+    /* Thao tác chính đi qua «SecurityContextHolder.clearContext». */
     @AfterEach
     void tearDown() {
         SecurityContextHolder.clearContext();
     }
 
+    /*
+     * Thao tác chính đi qua «user.getEmail», «SecurityContextHolder.getContext».
+     * Đầu vào gồm «user» (User).
+     * Điểm gọi trong mã gồm «DynamicVietQrAndEmailRedesignTests.setUp».
+     */
     private void authenticate(User user) {
         var auth = new UsernamePasswordAuthenticationToken(user.getEmail(), null, List.of());
         SecurityContextHolder.getContext().setAuthentication(auth);
     }
 
+    /* Thao tác chính đi qua «transferContentService.generate», «host.getUserId», «property.getPropertyId», «room.getRoomId», «LocalDate.of». T00864 đối chiếu qua assertEquals, assertTrue. */
     @Test
     void transferContentGeneratorCoversAllInvoiceTypesMultiMonthSpecialCharsAndDuplicates() {
         // 1. Utilities single month
@@ -218,6 +234,7 @@ class DynamicVietQrAndEmailRedesignTests {
         assertTrue(dupPeriod.vietQrTransferContent().contains("T1126"));
     }
 
+    /* Thao tác chính đi qua «payloadGenerator.buildPayload», «BigDecimal.valueOf», «qrImageRenderer.renderPngBytes», «qrAssetService.uploadQrImage», «assertNotNull». H09564 · room_bills. T00865 đối chiếu qua assertNotNull, assertEquals, assertThrows. */
     @Test
     void uploadedVietQrRebuildsDynamicQrStrippingFixedAmountAndDetectsConflicts() {
         // Build an uploaded VietQR image that contains a FIXED amount (9,999,999) and old memo
@@ -318,6 +335,7 @@ class DynamicVietQrAndEmailRedesignTests {
         assertThrows(AppException.class, () -> invoicePaymentService.getInvoicePaymentQr(cancelled.getId(), 320));
     }
 
+    /* Thao tác chính đi qua «qrImageRenderer.renderPngBytes», «qrAssetService.uploadQrImage», «assertNull», «uploaded.qrRecipient», «assertTrue». T00866 đối chiếu qua assertNull, assertTrue, assertFalse. */
     @Test
     void nonVietQrUploadedImageFallsBackToStaticWarningWithoutFabricatingBankData() {
         byte[] nonVietQrPng = qrImageRenderer.renderPngBytes("NESTHUB-TEST-QR-DO-NOT-TRANSFER-STATIC", 320);
@@ -346,23 +364,49 @@ class DynamicVietQrAndEmailRedesignTests {
         assertTrue(preview.warningMessage().contains("không thể tự điền số tiền"));
     }
 
+    /* Thao tác chính đi qua «Session.getInstance», «sent.add», «assertEquals», «emailService.effectiveFrom», «emailService.subjectFor». T00867 đối chiếu qua assertEquals, assertFalse, assertTrue. */
     @Test
     void redesignedEmailTemplatesSubjectsPlainTextAndInline512pxQrRoundTrip() throws Exception {
         List<MimeMessage> sent = new ArrayList<>();
         JavaMailSender fakeSender = new JavaMailSenderImpl() {
+            /*
+             * Thao tác chính đi qua «Session.getInstance».
+             * Trả về «MimeMessage».
+             */
             @Override
             public MimeMessage createMimeMessage() {
                 return new MimeMessage(Session.getInstance(new Properties()));
             }
+            /*
+             * Thao tác chính đi qua «sent.add».
+             * Đầu vào gồm «mimeMessage» (MimeMessage).
+             */
             @Override
             public void send(MimeMessage mimeMessage) {
                 sent.add(mimeMessage);
             }
         };
         ObjectProvider<JavaMailSender> provider = new ObjectProvider<>() {
+            /*
+             * Đọc hoặc tra cứu «getObject» trong phạm vi mã QR · email.
+             * Đầu vào gồm «args» (Object[]).
+             * Trả về «JavaMailSender» với các giá trị trực tiếp như «fakeSender».
+             */
             @Override public JavaMailSender getObject(Object... args) { return fakeSender; }
+            /*
+             * Đọc hoặc tra cứu «getIfAvailable» trong phạm vi mã QR · email.
+             * Trả về «JavaMailSender» với các giá trị trực tiếp như «fakeSender».
+             */
             @Override public JavaMailSender getIfAvailable() { return fakeSender; }
+            /*
+             * Đọc hoặc tra cứu «getIfUnique» trong phạm vi mã QR · email.
+             * Trả về «JavaMailSender» với các giá trị trực tiếp như «fakeSender».
+             */
             @Override public JavaMailSender getIfUnique() { return fakeSender; }
+            /*
+             * Đọc hoặc tra cứu «getObject» trong phạm vi mã QR · email.
+             * Trả về «JavaMailSender» với các giá trị trực tiếp như «fakeSender».
+             */
             @Override public JavaMailSender getObject() { return fakeSender; }
         };
 
@@ -484,23 +528,49 @@ class DynamicVietQrAndEmailRedesignTests {
         assertTrue(validated.crcValid());
     }
 
+    /* Thao tác chính đi qua «Session.getInstance», «sent.add», «payloadGenerator.buildPayload», «BigDecimal.valueOf», «qrImageRenderer.renderPngBytes». T00868 đối chiếu qua assertTrue, assertEquals, assertFalse. */
     @Test
     void officialInvoiceEmailHidesTestBannerHandlesPartialPaidAllTypesAndRejectsCorruptQr() throws Exception {
         List<MimeMessage> sent = new ArrayList<>();
         JavaMailSender fakeSender = new JavaMailSenderImpl() {
+            /*
+             * Thao tác chính đi qua «Session.getInstance».
+             * Trả về «MimeMessage».
+             */
             @Override
             public MimeMessage createMimeMessage() {
                 return new MimeMessage(Session.getInstance(new Properties()));
             }
+            /*
+             * Thao tác chính đi qua «sent.add».
+             * Đầu vào gồm «mimeMessage» (MimeMessage).
+             */
             @Override
             public void send(MimeMessage mimeMessage) {
                 sent.add(mimeMessage);
             }
         };
         ObjectProvider<JavaMailSender> provider = new ObjectProvider<>() {
+            /*
+             * Đọc hoặc tra cứu «getObject» trong phạm vi mã QR · email.
+             * Đầu vào gồm «args» (Object[]).
+             * Trả về «JavaMailSender» với các giá trị trực tiếp như «fakeSender».
+             */
             @Override public JavaMailSender getObject(Object... args) { return fakeSender; }
+            /*
+             * Đọc hoặc tra cứu «getIfAvailable» trong phạm vi mã QR · email.
+             * Trả về «JavaMailSender» với các giá trị trực tiếp như «fakeSender».
+             */
             @Override public JavaMailSender getIfAvailable() { return fakeSender; }
+            /*
+             * Đọc hoặc tra cứu «getIfUnique» trong phạm vi mã QR · email.
+             * Trả về «JavaMailSender» với các giá trị trực tiếp như «fakeSender».
+             */
             @Override public JavaMailSender getIfUnique() { return fakeSender; }
+            /*
+             * Đọc hoặc tra cứu «getObject» trong phạm vi mã QR · email.
+             * Trả về «JavaMailSender» với các giá trị trực tiếp như «fakeSender».
+             */
             @Override public JavaMailSender getObject() { return fakeSender; }
         };
 
@@ -655,6 +725,13 @@ class DynamicVietQrAndEmailRedesignTests {
         assertEquals(4, sent.size(), "Corrupt QR must not send broken email");
     }
 
+    /*
+     * Thao tác chính đi qua «b.setOwnerId», «host.getUserId», «b.setPropertyId», «property.getPropertyId», «b.setRoomId».
+     * Đầu vào gồm «type» · loại (RoomBill.InvoiceType), «total» (BigDecimal), «paid» (BigDecimal), «rentFrom» (LocalDate), «rentThrough» (LocalDate).
+     * Trả về «RoomBill».
+     * Điểm gọi trong mã gồm «DynamicVietQrAndEmailRedesignTests.uploadedVietQrRebuildsDynamicQrStrippingFixedAmountAndDetectsConflicts».
+     * H09580 · room_bills.
+     */
     private RoomBill createIssuedBill(RoomBill.InvoiceType type, BigDecimal total, BigDecimal paid,
                                       LocalDate rentFrom, LocalDate rentThrough) {
         RoomBill b = new RoomBill();
@@ -684,16 +761,34 @@ class DynamicVietQrAndEmailRedesignTests {
         return bills.saveAndFlush(b);
     }
 
+    /*
+     * Thao tác chính đi qua «sent.writeTo», «Session.getInstance», «bytes.toByteArray».
+     * Đầu vào gồm «sent» (MimeMessage).
+     * Trả về «MimeMessage».
+     * Điểm gọi trong mã gồm «DynamicVietQrAndEmailRedesignTests.redesignedEmailTemplatesSubjectsPlainTextAndInline512pxQrRoundTrip», «DynamicVietQrAndEmailRedesignTests.officialInvoiceEmailHidesTestBannerHandlesPartialPaidAllTypesAndRejectsCorruptQr».
+     */
     private static MimeMessage readWireMessage(MimeMessage sent) throws Exception {
         var bytes = new ByteArrayOutputStream();
         sent.writeTo(bytes);
         return new MimeMessage(Session.getInstance(new Properties()), new ByteArrayInputStream(bytes.toByteArray()));
     }
 
+    /*
+     * Thao tác chính đi qua «images.keySet», «cid.startsWith».
+     * Đầu vào gồm «images» (Map<String, byte[]>), «prefix» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «DynamicVietQrAndEmailRedesignTests.redesignedEmailTemplatesSubjectsPlainTextAndInline512pxQrRoundTrip», «DynamicVietQrAndEmailRedesignTests.officialInvoiceEmailHidesTestBannerHandlesPartialPaidAllTypesAndRejectsCorruptQr».
+     */
     private static String contentId(Map<String, byte[]> images, String prefix) {
         return images.keySet().stream().filter(cid -> cid.startsWith(prefix)).findFirst().orElseThrow();
     }
 
+    /*
+     * Thao tác chính đi qua «mp.getCount», «mp.getBodyPart», «part.getContent», «part.getContentType», «collectPartsByCid».
+     * Đầu vào gồm «content» (Object), «texts» (List<String>), «htmls» (List<String>), «inlineByCid» (Map<String, byte[]>), «dispositionByCid» (Map<String, String>).
+     * Điểm dừng trong thân hàm gồm «(cids == null || cids.length == 0) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «DynamicVietQrAndEmailRedesignTests.redesignedEmailTemplatesSubjectsPlainTextAndInline512pxQrRoundTrip», «DynamicVietQrAndEmailRedesignTests.officialInvoiceEmailHidesTestBannerHandlesPartialPaidAllTypesAndRejectsCorruptQr», «DynamicVietQrAndEmailRedesignTests.collectPartsByCid».
+     */
     private static void collectPartsByCid(Object content, List<String> texts, List<String> htmls,
                                           Map<String, byte[]> inlineByCid, Map<String, String> dispositionByCid) throws Exception {
         if (content instanceof Multipart mp) {

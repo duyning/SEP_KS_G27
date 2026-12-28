@@ -1,30 +1,66 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý «Modal».
+ * Phụ thuộc nội bộ gồm «MotionUI.jsx».
+ * Được tham chiếu từ «CommunityPhoneDialog.jsx», «CommunityPrototype.jsx», «PasswordRecoveryDialog.jsx», «RoomDepositTools.jsx», «SepayLinkGuide.jsx», «SepaySettings.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «Modal», «ModalBody», «focusable», «handleKeyDown».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * Modal.jsx · F00316 · docs/modules/M04.md.
+ */
 import { useEffect, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { motion, useIsPresent } from 'motion/react';
 import { AnimatePresence, useSurfaceMotion } from '../motion/MotionUI.jsx';
 
-export default function Modal({ title, subtitle = null, icon = null, isOpen = true, onClose, children, maxWidth = '560px', closeOnBackdrop = true, closeOnEscape = true, className = '', footer, initialFocus, closeDisabled = false }) {
-  return <AnimatePresence propagate>{isOpen && <ModalBody {...{ title, subtitle, icon, onClose, children, maxWidth, closeOnBackdrop, closeOnEscape, className, footer, initialFocus, closeDisabled }} />}</AnimatePresence>;
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ */
+export default function Modal({ title, subtitle = null, icon = null, headerActions = null, isOpen = true, onClose, children, maxWidth = '560px', closeOnBackdrop = true, closeOnEscape = true, className = '', footer, initialFocus, closeDisabled = false, portal = false }) {
+  return <AnimatePresence propagate>{isOpen && <ModalBody {...{ title, subtitle, icon, headerActions, onClose, children, maxWidth, closeOnBackdrop, closeOnEscape, className, footer, initialFocus, closeDisabled, portal }} />}</AnimatePresence>;
 }
 
-function ModalBody({ title, subtitle, icon, onClose, children, maxWidth, closeOnBackdrop, closeOnEscape, className, footer, initialFocus, closeDisabled }) {
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «closeDisabled», «!present», «initialFocus».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [present, initialFocus]».
+ * Điểm gọi chính gồm «useId», «useRef», «useIsPresent», «useSurfaceMotion», «focus», «overlay.querySelector».
+ * Trả về cây giao diện cho React render.
+ */
+function ModalBody({ title, subtitle, icon, headerActions, onClose, children, maxWidth, closeOnBackdrop, closeOnEscape, className, footer, initialFocus, closeDisabled, portal }) {
   const titleId = useId();
+  /* Giữ «overlayRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const overlayRef = useRef(null);
+  /* Giữ «closeRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const closeRef = useRef(onClose);
   closeRef.current = closeDisabled ? undefined : onClose;
+  /* Giữ «escapeRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const escapeRef = useRef(closeOnEscape);
   escapeRef.current = closeOnEscape;
   const present = useIsPresent();
   const surface = useSurfaceMotion();
 
+  /* Hiệu ứng liên quan đến «filter», «overlay.querySelectorAll», «el.getClientRects» khi phụ thuộc thay đổi, gồm «present», «initialFocus». Hàm trả về phụ trách dọn dẹp. K01431 · Có nhánh dọn tài nguyên qua window.removeEventListener. */
   useEffect(() => {
     if (!present) return;
     const trigger = document.activeElement;
     const overlay = overlayRef.current;
+    /*
+     * Điểm gọi chính gồm «filter», «overlay.querySelectorAll», «el.getClientRects».
+     * Điểm gọi trong mã gồm «ModalBody», «handleKeyDown».
+     * H01341 được tham chiếu từ ModalBody, handleKeyDown.
+     */
     const focusable = () => [...overlay.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]')].filter(el => el.getClientRects().length);
     (initialFocus ? overlay.querySelector(initialFocus) : focusable()[0])?.focus({ preventScroll: true });
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «e.key === 'Escape' && escapeRef.current», «e.key === 'Tab'», «e.shiftKey && document.activeElement === first».
+     * Nhận «e» từ bên gọi.
+     * Điểm gọi chính gồm «e.preventDefault», «closeRef.current», «focusable», «items.at», «last.focus», «first.focus».
+     */
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && escapeRef.current) {
+        /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
         e.preventDefault();
         closeRef.current?.();
       }
@@ -45,7 +81,7 @@ function ModalBody({ title, subtitle, icon, onClose, children, maxWidth, closeOn
     };
   }, [present, initialFocus]);
 
-  return (
+  const modalContent = (
     <div
       ref={overlayRef}
       className={`modal-overlay ${className}`.trim()}
@@ -54,7 +90,7 @@ function ModalBody({ title, subtitle, icon, onClose, children, maxWidth, closeOn
       aria-labelledby={titleId}
       inert={!present || undefined}
       aria-hidden={!present || undefined}
-      onClick={(e) => {
+      /* onClick của div chuyển tới closeRef.current. E01537. */ onClick={(e) => {
         if (closeOnBackdrop && e.target === overlayRef.current) closeRef.current?.();
       }}
       style={{
@@ -110,26 +146,29 @@ function ModalBody({ title, subtitle, icon, onClose, children, maxWidth, closeOn
               )}
             </div>
           </div>
-          <button
-            type="button"
-            disabled={closeDisabled}
-            onClick={onClose}
-            aria-label="Đóng"
-            title="Đóng"
-            style={{
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              color: '#64748b',
-              padding: '6px',
-              borderRadius: '8px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <X size={20} />
-          </button>
+          <div className="modal-header-right" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+            {headerActions}
+            <button
+              type="button"
+              disabled={closeDisabled}
+              /* «Đóng» · khóa khi closeDisabled. E01538. */ onClick={onClose}
+              aria-label="Đóng"
+              title="Đóng"
+              style={{
+                background: 'transparent',
+                border: 'none',
+                cursor: 'pointer',
+                color: '#64748b',
+                padding: '6px',
+                borderRadius: '8px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <X size={20} />
+            </button>
+          </div>
         </div>
         <div className="modal-body" style={{ padding: '20px', overflowY: 'auto', flex: 1, minHeight: 0 }}>
           {children}
@@ -138,4 +177,6 @@ function ModalBody({ title, subtitle, icon, onClose, children, maxWidth, closeOn
       </motion.div>
     </div>
   );
+
+  return portal && typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }

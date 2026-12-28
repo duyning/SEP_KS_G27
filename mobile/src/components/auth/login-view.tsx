@@ -1,3 +1,12 @@
+/*
+ * Module Tài khoản và phân quyền · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý «login-view».
+ * Phụ thuộc nội bộ gồm «auth-input.tsx», «google-sign-in-button.tsx», «inline-error.tsx», «password-input.tsx», «primary-button.tsx», «tokens.ts», «brand-logo.tsx».
+ * Được tham chiếu từ «login.tsx», «auth-screen.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «LoginFields», «LoginErrors», «LoginView», «handleUpdate», «handleSubmit», «handleGoogleCredential».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * login-view.tsx · F01014 · docs/modules/M06.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { type Href, Redirect, router, useLocalSearchParams } from 'expo-router';
@@ -30,9 +39,16 @@ import { PrimaryButton } from './primary-button';
 import { GoogleSignInButton } from './google-sign-in-button';
 import { authColors, authRadius, authSpacing } from './tokens';
 
+/* Khai báo cấu trúc dữ liệu dùng cho tài khoản và phân quyền. */
 type LoginFields = 'email' | 'password';
+/* Khai báo cấu trúc dữ liệu dùng cho tài khoản và phân quyền. */
 type LoginErrors = Partial<Record<LoginFields, string>>;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «user», «Platform.OS === 'ios'».
+ * Điểm gọi chính gồm «useSafeAreaInsets», «useWindowDimensions», «useLocalSearchParams», «resolveSafeRedirect», «useAuth», «useState».
+ * Trả về cây giao diện cho React render.
+ */
 export function LoginView() {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -42,26 +58,47 @@ export function LoginView() {
 
   const { user, loading, signIn, signInWithGoogle, signInWithGoogleCode } = useAuth();
 
+  /* Trạng thái «values» được cập nhật qua «setValues». K04228 · Nơi đặt lại gồm handleUpdate. */
   const [values, setValues] = useState({ email: '', password: '' });
+  /* Trạng thái «errors» được cập nhật qua «setErrors». K04229 · Nơi đặt lại gồm handleUpdate, handleSubmit. */
   const [errors, setErrors] = useState<LoginErrors>({});
+  /* Trạng thái «alertMessage» được cập nhật qua «setAlertMessage». K04230 · Nơi đặt lại gồm handleUpdate, handleSubmit, handleGoogleCredential. */
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
+  /* Trạng thái «busy» được cập nhật qua «setBusy». K04231 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm handleSubmit, handleGoogleCredential. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «googleProviderBusy» được cập nhật qua «setGoogleProviderBusy». */
   const [googleProviderBusy, setGoogleProviderBusy] = useState(false);
 
+  /* Giữ «pendingRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const pendingRef = useRef(false);
+  /* Giữ «emailRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const emailRef = useRef<TextInputInstance | null>(null);
+  /* Giữ «passwordRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const passwordRef = useRef<TextInputInstance | null>(null);
 
   if (user) {
-    return <Redirect href={postLoginTarget} />;
+    return <Redirect /* Đích theo href. E04607. */ href={postLoginTarget} />;
   }
 
+  /*
+   * Xử lý thao tác «handleUpdate» trong phạm vi «login-view.tsx».
+   * Nhận «field: LoginFields», «text: string» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setValues», «setErrors», «setAlertMessage».
+   * H04335 nhận thao tác từ E04608, E04610.
+   */
   const handleUpdate = (field: LoginFields, text: string) => {
     setValues(prev => ({ ...prev, [field]: text }));
     setErrors(prev => ({ ...prev, [field]: undefined }));
     setAlertMessage(null);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «pendingRef.current || busy || loading || googleProviderBusy», «validationErrors.email», «validationErrors.password».
+   * Điểm gọi chính gồm «validateLogin», «emailRef.current.focus», «AccessibilityInfo.announceForAccessibility», «passwordRef.current.focus», «Keyboard.dismiss», «signIn».
+   * Các lời gọi cập nhật gồm «setErrors», «setAlertMessage», «setBusy».
+   * Xử lý lỗi qua «error».
+   * H04336 nhận thao tác từ E04611, E04612.
+   */
   const handleSubmit = async () => {
     if (pendingRef.current || busy || loading || googleProviderBusy) return;
 
@@ -100,6 +137,14 @@ export function LoginView() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «pendingRef.current || loading», «error instanceof Error».
+   * Nhận «idToken: string» từ bên gọi.
+   * Điểm gọi chính gồm «signInWithGoogle», «router.replace», «AccessibilityInfo.announceForAccessibility».
+   * Các lời gọi cập nhật gồm «setBusy», «setAlertMessage».
+   * Xử lý lỗi qua «error».
+   * H04337 nhận thao tác từ E04613.
+   */
   const handleGoogleCredential = async (idToken: string) => {
     if (pendingRef.current || loading) return;
     pendingRef.current = true;
@@ -187,7 +232,7 @@ export function LoginView() {
                 icon="mail"
                 placeholder="Nhập email hoặc số điện thoại"
                 value={values.email}
-                onChangeText={text => handleUpdate('email', text)}
+                /* «Email hoặc số điện thoại» · cập nhật qua setValues, setErrors, setAlertMessage. E04608 → H04335. */ onChangeText={text => handleUpdate('email', text)}
                 error={errors.email}
                 editable={!isActionDisabled}
                 autoCapitalize="none"
@@ -197,7 +242,7 @@ export function LoginView() {
                 textContentType="username"
                 maxLength={255}
                 returnKeyType="next"
-                onSubmitEditing={() => passwordRef.current?.focus()}
+                /* «Email hoặc số điện thoại» · điểm xử lý passwordRef.current.focus. E04609. */ onSubmitEditing={() => passwordRef.current?.focus()}
               />
 
               <PasswordInput
@@ -207,7 +252,7 @@ export function LoginView() {
                 icon="lock"
                 placeholder="Nhập mật khẩu"
                 value={values.password}
-                onChangeText={text => handleUpdate('password', text)}
+                /* «Mật khẩu» · cập nhật qua setValues, setErrors, setAlertMessage. E04610 → H04335. */ onChangeText={text => handleUpdate('password', text)}
                 error={errors.password}
                 editable={!isActionDisabled}
                 autoCapitalize="none"
@@ -215,19 +260,19 @@ export function LoginView() {
                 autoComplete="current-password"
                 textContentType="password"
                 returnKeyType="go"
-                onSubmitEditing={handleSubmit}
+                /* «Mật khẩu» · xét pendingRef.current || busy || loading || googleProviderBusy · cập nhật qua setErrors, setAlertMessage, setBusy. E04611 → H04336. */ onSubmitEditing={handleSubmit}
               />
 
               <PrimaryButton
                 testID="auth-submit"
                 title="Đăng nhập"
-                onPress={handleSubmit}
+                /* «Đăng nhập» · khóa khi isActionDisabled · xét pendingRef.current || busy || loading || googleProviderBusy · cập nhật qua setErrors, setAlertMessage, setBusy. E04612 → H04336. */ onPress={handleSubmit}
                 loading={busy || loading}
                 disabled={isActionDisabled}
                 style={styles.submitBtn}
               />
               <View style={styles.googleDivider}><View style={styles.dividerLine} /><Text style={styles.dividerText}>hoặc</Text><View style={styles.dividerLine} /></View>
-              <GoogleSignInButton disabled={isActionDisabled} onCredential={handleGoogleCredential} onBrowserCode={signInWithGoogleCode} onError={setAlertMessage} onBusyChange={setGoogleProviderBusy} />
+              <GoogleSignInButton disabled={isActionDisabled} /* khóa khi isActionDisabled · xét pendingRef.current || loading · cập nhật qua setBusy, setAlertMessage. E04613 → H04337. */ onCredential={handleGoogleCredential} /* khóa khi isActionDisabled. E04614. */ onBrowserCode={signInWithGoogleCode} /* khóa khi isActionDisabled · cập nhật qua setAlertMessage. E04615. Setter cục bộ, xem effect khi giá trị đổi. */ onError={setAlertMessage} /* khóa khi isActionDisabled · cập nhật qua setGoogleProviderBusy. E04616. Setter cục bộ, xem effect khi giá trị đổi. */ onBusyChange={setGoogleProviderBusy} />
             </View>
 
             {/* Switch to Register */}
@@ -237,7 +282,7 @@ export function LoginView() {
                 accessibilityRole="link"
                 accessibilityLabel="Đăng ký ngay"
                 disabled={isActionDisabled}
-                onPress={() => router.push('/register')}
+                /* khóa khi isActionDisabled. E04617. */ onPress={() => router.push('/register')}
                 hitSlop={8}
                 style={styles.switchLink}
               >

@@ -1,3 +1,10 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Kiểm thử.
+ * Bao phủ các hành vi của thuê phòng · hợp đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «rental-contract-scan.js», «rental-contracts.js».
+ * Điểm đọc đầu tiên gồm «mockFile», «read», «onProgress».
+ * rental-contract-scan.test.js · F00883 · docs/modules/M03.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -18,6 +25,10 @@ import {
 } from '../src/services/rental-contract-scan.js';
 import {rentalContractsApi} from '../src/services/rental-contracts.js';
 
+/*
+ * Xử lý «mockFile» trong phạm vi thuê phòng · hợp đồng.
+ * Nhận «name» · tên, «type» · loại, «size» · kích thước từ bên gọi.
+ */
 const mockFile=(name,type,size)=>({name,type,size});
 
 test('contract photos scan two at a time and keep readable results in page order',async t=>{
@@ -31,11 +42,16 @@ test('contract photos scan two at a time and keep readable results in page order
     assert.equal(file,files[page.fileIndex]);
     assert.equal(signal,controller.signal);
     return new Promise((resolve,reject)=>pending.set(page.pageNumber,{
+      /* Điểm gọi chính gồm «resolve». */
       read:()=>resolve({...page,pageStatus:'readable',text:`Nội dung trang ${page.pageNumber}`}),
       reject,
     }));
   });
   const result=scanExternalContractPages(104,files,{signal:controller.signal,provider:'HH Tech',
+    /*
+     * Điểm gọi chính gồm «progress.push».
+     * Nhận «current», «total» từ bên gọi.
+     */
     onProgress:(current,total)=>progress.push([current,total])});
   assert.deepEqual([...pending.keys()],[1,2]);
   pending.get(2).reject(new Error('Trang 2 hết thời gian chờ'));
@@ -69,7 +85,7 @@ test('PDF page scan uses detected page numbers and stops taking pages when cance
     assert.equal(file,files[0]);
     pending.push(()=>resolve({...page,text:'Văn bản kiểm thử'}));
   }));
-  const result=scanExternalContractPages(104,files,{signal:controller.signal,provider:'HH Tech',onProgress:()=>{}});
+  const result=scanExternalContractPages(104,files,{signal:controller.signal,provider:'HH Tech',/* Xử lý thao tác «onProgress» trong phạm vi thuê phòng · hợp đồng. */ onProgress:()=>{}});
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(scan.mock.calls.map(call=>call.arguments[1].sourcePageIndex),[1,2]);
   controller.abort();

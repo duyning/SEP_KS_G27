@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của nhà trọ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «property-edit.js».
+ * property-edit.test.js · F00873 · docs/modules/M05.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {propertyEditForm,restoreEditDraft,validatePropertyEdit} from '../src/services/property-edit.js';

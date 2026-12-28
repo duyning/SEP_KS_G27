@@ -1,22 +1,68 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý gói sử dụng · ngân hàng.
+ * Phụ thuộc nội bộ gồm «subscription-helpers.js».
+ * Được tham chiếu từ «PlanPaymentModal.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PlanBankTransfer», «copyField».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * PlanBankTransfer.jsx · F00401 · docs/modules/M02.md.
+ */
 import { useEffect, useState } from 'react';
-import { ArrowLeftRight, Check, Copy, QrCode } from 'lucide-react';
+import { ArrowLeftRight, Check, Copy, QrCode, RefreshCw } from 'lucide-react';
 import QRCode from 'qrcode';
 import { formatVndPrice } from './subscription-helpers.js';
 
-export default function PlanBankTransfer({ transfer, amount }) {
-  const { bankBin, bankName, accountNumber, accountName, description, qrPayload } = transfer;
+/*
+ * Component hiển thị khu vực thanh toán VietQR & Chuyển khoản thủ công dùng chung cho
+ * Modal mua gói chủ trọ và Modal thanh toán quảng cáo payOS.
+ * - Tab "Quét mã QR": render mã QR trực tiếp từ chuỗi EMVCo qrPayload (hoặc qrDataUrl dự phòng) ngay trong modal.
+ * - Tab "Chuyển khoản": hiển thị thông tin ngân hàng + nút sao chép từng trường, không tạo đơn mới hay reset countdown khi chuyển tab.
+ * - Luôn kèm thông báo tự động cập nhật trạng thái khi hệ thống nhận thanh toán (không có nút xác nhận thủ công).
+ */
+export default function PlanBankTransfer({
+  transfer,
+  amount,
+  qrAlt = 'Mã VietQR để thanh toán gói dịch vụ',
+  autoStatusText = 'Hệ thống tự cập nhật khi nhận được thanh toán.',
+}) {
+  const {
+    bankBin,
+    bankName,
+    accountNumber,
+    accountName,
+    description,
+    qrPayload,
+    qrDataUrl = null,
+  } = transfer || {};
+  /* Trạng thái «activeTab» được cập nhật qua «setActiveTab». */
   const [activeTab, setActiveTab] = useState('qr'); // 'qr' | 'transfer'
-  const [qr, setQr] = useState(null);
+  /* Trạng thái «qr» được cập nhật qua «setQr» trong «PlanBankTransfer». */
+  const [qr, setQr] = useState(() => (qrDataUrl && !qrPayload ? { url: qrDataUrl } : null));
+  /* Trạng thái «clipboard» được cập nhật qua «setClipboard». K01990 · Nơi đặt lại gồm copyField. */
   const [clipboard, setClipboard] = useState(null);
 
+  /* Render QR từ chuỗi qrPayload chuẩn EMVCo (ưu tiên sắc nét 520px), dự phòng qrDataUrl từ backend nếu có. */
   useEffect(() => {
     let active = true;
-    QRCode.toDataURL(qrPayload, { width: 520, margin: 2, errorCorrectionLevel: 'M' })
-      .then(url => { if (active) setQr({ url }); })
-      .catch(() => { if (active) setQr({ url: null }); });
+    if (qrPayload) {
+      QRCode.toDataURL(qrPayload, { width: 520, margin: 2, errorCorrectionLevel: 'M' })
+        .then(url => { if (active) setQr({ url }); })
+        .catch(() => { if (active) setQr({ url: qrDataUrl || null }); });
+    } else if (qrDataUrl) {
+      setQr({ url: qrDataUrl });
+    } else {
+      setQr({ url: null });
+    }
     return () => { active = false; };
-  }, [qrPayload]);
+  }, [qrPayload, qrDataUrl]);
 
+  /*
+   * Điểm gọi chính gồm «navigator.clipboard.writeText».
+   * Nhận «label», «value» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setClipboard».
+   * Xử lý lỗi qua «catch».
+   * H01758 nhận thao tác từ E02172.
+   */
   async function copyField(label, value) {
     try {
       await navigator.clipboard.writeText(value);
@@ -26,14 +72,14 @@ export default function PlanBankTransfer({ transfer, amount }) {
     }
   }
 
-  const bankLabel = bankName || `Mã BIN ${bankBin}`;
+  const bankLabel = bankName || (bankBin ? `Mã BIN ${bankBin}` : 'VietQR payOS');
   const details = [
-    { label: 'Ngân hàng', value: bankLabel },
-    { label: 'Chủ tài khoản', value: accountName },
-    { label: 'Số tài khoản', value: accountNumber, copy: accountNumber },
-    { label: 'Số tiền', value: `${formatVndPrice(amount)} VNĐ`, copy: String(amount) },
-    { label: 'Nội dung chuyển khoản', value: description, copy: description, highlight: true },
-  ];
+    bankName || bankBin ? { label: 'Ngân hàng', value: bankLabel } : null,
+    accountName ? { label: 'Chủ tài khoản', value: accountName } : null,
+    accountNumber ? { label: 'Số tài khoản', value: accountNumber, copy: accountNumber } : null,
+    { label: 'Số tiền', value: `${formatVndPrice(amount)} VNĐ`, copy: String(Math.round(Number(amount || 0))) },
+    description ? { label: 'Nội dung chuyển khoản', value: description, copy: description, highlight: true } : null,
+  ].filter(Boolean);
 
   return (
     <section className="hs-transfer-unified" aria-label="Phương thức thanh toán chuyển khoản VietQR">
@@ -43,7 +89,7 @@ export default function PlanBankTransfer({ transfer, amount }) {
           role="tab"
           aria-selected={activeTab === 'qr'}
           className={`hs-pay-tab ${activeTab === 'qr' ? 'is-active' : ''}`}
-          onClick={() => setActiveTab('qr')}
+          /* cập nhật qua setActiveTab. E02170. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setActiveTab('qr')}
         >
           <QrCode size={16} aria-hidden="true" />
           <span>Quét mã QR</span>
@@ -53,7 +99,7 @@ export default function PlanBankTransfer({ transfer, amount }) {
           role="tab"
           aria-selected={activeTab === 'transfer'}
           className={`hs-pay-tab ${activeTab === 'transfer' ? 'is-active' : ''}`}
-          onClick={() => setActiveTab('transfer')}
+          /* cập nhật qua setActiveTab. E02171. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setActiveTab('transfer')}
         >
           <ArrowLeftRight size={16} aria-hidden="true" />
           <span>Chuyển khoản</span>
@@ -70,7 +116,7 @@ export default function PlanBankTransfer({ transfer, amount }) {
                   className="hs-qr-image"
                   width={232}
                   height={232}
-                  alt="Mã VietQR để thanh toán gói dịch vụ"
+                  alt={qrAlt}
                 />
               ) : (
                 <div className="hs-qr-placeholder" role="status">
@@ -88,6 +134,13 @@ export default function PlanBankTransfer({ transfer, amount }) {
             <p className="hs-qr-instruction">
               Quét mã bằng ứng dụng ngân hàng hoặc ví điện tử được payOS hỗ trợ.
             </p>
+
+            {autoStatusText && (
+              <div className="hs-qr-auto-status" role="status" aria-live="polite">
+                <RefreshCw size={14} className="hs-spin-slow" aria-hidden="true" />
+                <span>{autoStatusText}</span>
+              </div>
+            )}
           </div>
         ) : (
           <div className="hs-transfer-details" role="tabpanel" aria-label="Thông tin chuyển khoản thủ công">
@@ -103,7 +156,7 @@ export default function PlanBankTransfer({ transfer, amount }) {
                         <button
                           type="button"
                           className="hs-btn hs-btn-secondary hs-transfer-copy"
-                          onClick={() => copyField(label, copy)}
+                          /* hiển thị phụ thuộc copy · cập nhật qua setClipboard. E02172 → H01758. */ onClick={() => copyField(label, copy)}
                           aria-label={`Sao chép ${label.toLocaleLowerCase('vi-VN')}`}
                         >
                           {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
@@ -122,9 +175,14 @@ export default function PlanBankTransfer({ transfer, amount }) {
                   : 'Bạn có thể bôi đen và sao chép thông tin thủ công.'
                 : 'Khi nhập thủ công, hãy nhập chính xác số tiền và nội dung chuyển khoản.'}
             </p>
+            {autoStatusText && (
+              <div className="hs-qr-auto-status hs-qr-auto-status--inline" role="status" aria-live="polite">
+                <RefreshCw size={14} className="hs-spin-slow" aria-hidden="true" />
+                <span>{autoStatusText}</span>
+              </div>
+            )}
           </div>
         )}
-
       </div>
     </section>
   );

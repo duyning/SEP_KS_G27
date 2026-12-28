@@ -1,9 +1,24 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý người thuê · thanh toán.
+ * Phụ thuộc nội bộ gồm «tenant-billing-helpers.js», «room-billing.js», «room-types.js», «rooms.js».
+ * Được tham chiếu từ «TenantBillsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «TenantPaymentHistory».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * TenantPaymentHistory.jsx · F00418 · docs/modules/M02.md.
+ */
 import { CheckCircle2, Clock, FileText, Receipt } from 'lucide-react';
 import { formatBillingMonth, formatRoomCode, paymentMethods, vndValue } from '../../services/room-billing.js';
 import { money } from '../../services/room-types.js';
 import { leaseDateLabel } from '../../services/rooms.js';
 import { invoiceTypeMeta, submissionStatusMeta } from './tenant-billing-helpers.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «loading», «error», «confirmedPayments.length === 0 && paymentSubmissions.length === 0».
+ * Nhận «{ history, loading, error, onRetry, onOpenBill, }» từ bên gọi.
+ * Điểm gọi chính gồm «confirmedPayments.map», «invoiceTypeMeta», «money», «vndValue», «formatRoomCode», «leaseDateLabel».
+ * Trả về cây giao diện cho React render.
+ */
 export default function TenantPaymentHistory({
   history,
   loading,
@@ -31,7 +46,7 @@ export default function TenantPaymentHistory({
         </div>
         <h3>Không thể tải lịch sử thanh toán</h3>
         <p>{error}</p>
-        <button type="button" className="tb-btn tb-btn-primary" onClick={onRetry}>
+        <button type="button" className="tb-btn tb-btn-primary" /* «Thử lại» · điểm xử lý onRetry. E02236. Tra nơi truyền E03444. */ onClick={onRetry}>
           Thử lại
         </button>
       </div>
@@ -111,7 +126,7 @@ export default function TenantPaymentHistory({
                     <button
                       type="button"
                       className="tb-btn tb-btn-sm tb-btn-soft"
-                      onClick={() => onOpenBill(item.billId)}
+                      /* hiển thị phụ thuộc nhánh của confirmedPayments.length === 0. E02237. Tra nơi truyền E03445. */ onClick={() => onOpenBill(item.billId)}
                     >
                       <FileText size={13} aria-hidden="true" />
                       <span>Xem hóa đơn</span>
@@ -188,7 +203,7 @@ export default function TenantPaymentHistory({
                     <button
                       type="button"
                       className="tb-btn tb-btn-sm"
-                      onClick={() => onOpenBill(sub.billId)}
+                      /* hiển thị phụ thuộc nhánh của paymentSubmissions.length === 0. E02238. Tra nơi truyền E03445. */ onClick={() => onOpenBill(sub.billId)}
                     >
                       <FileText size={13} aria-hidden="true" />
                       <span>{isRejected ? 'Xem & gửi lại' : 'Xem hóa đơn'}</span>

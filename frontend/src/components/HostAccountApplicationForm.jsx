@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý chủ trọ · tài khoản.
+ * Phụ thuộc nội bộ gồm «HostCameraModal.jsx», «HostIdentityImage.jsx», «HostTermsModal.jsx», «PortalUI.jsx», «index.js», «MotionUI.jsx», «brand.js».
+ * Được tham chiếu từ «BecomeHostPrototype.jsx», «HostOnboardingPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «formatFileSize», «HostAccountApplicationForm», «openCamera», «handleDrop», «sample», «dataBlob».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * HostAccountApplicationForm.jsx · F00180 · docs/modules/M04.md.
+ */
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -45,12 +54,25 @@ const CCCD_SIDES = [
   }
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!bytes || bytes <= 0», «bytes < 1024 * 1024».
+ * Nhận «bytes» từ bên gọi.
+ * Điểm gọi chính gồm «toFixed».
+ * Điểm gọi trong mã gồm «HostAccountApplicationForm».
+ * H00557 được tham chiếu từ HostAccountApplicationForm.
+ */
 function formatFileSize(bytes) {
   if (!bytes || bytes <= 0) return '';
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «user.phoneVerifiedAt», «user.phoneNumber», «image || present».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useRef», «useState», «Boolean», «user.fullName.trim», «CCCD_SIDES.map», «image.slice».
+ * Trả về cây giao diện cho React render.
+ */
 export default function HostAccountApplicationForm({
   user,
   roleLabel,
@@ -72,11 +94,17 @@ export default function HostAccountApplicationForm({
   submitLabel = 'Tiếp tục: Thông tin nhà trọ',
   title = 'Thông tin tài khoản & CCCD'
 }) {
+  /* Giữ «picker» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const picker = useRef({});
+  /* Giữ «cameraInput» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const cameraInput = useRef({});
+  /* Trạng thái «draggingSide» được cập nhật qua «setDraggingSide». K00391 · Nơi đặt lại gồm handleDrop. */
   const [draggingSide, setDraggingSide] = useState('');
+  /* Trạng thái «cameraSide» được cập nhật qua «setCameraSide». K00392 · Nơi đặt lại gồm openCamera. */
   const [cameraSide, setCameraSide] = useState(null);
+  /* Trạng thái «lightbox» được cập nhật qua «setLightbox». */
   const [lightbox, setLightbox] = useState(null);
+  /* Trạng thái «termsOpen» được cập nhật qua «setTermsOpen». */
   const [termsOpen, setTermsOpen] = useState(false);
 
   const imagesBySide = { front: identityImage, back: identityBackImage };
@@ -85,6 +113,13 @@ export default function HostAccountApplicationForm({
     back: Boolean(application?.hasIdentityBackImage)
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «isCoarsePointer && cameraInput.current[side]».
+   * Nhận «side», «label» từ bên gọi.
+   * Điểm gọi chính gồm «window.matchMedia», «cameraInput.current.side.click».
+   * Các lời gọi cập nhật gồm «setCameraSide».
+   * H00559 nhận thao tác từ E00316, E00318.
+   */
   function openCamera(side, label) {
     const isCoarsePointer =
       typeof window !== 'undefined' &&
@@ -97,7 +132,15 @@ export default function HostAccountApplicationForm({
     setCameraSide({ side, label });
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy», «file».
+   * Nhận «event» · sự kiện, «side» từ bên gọi.
+   * Điểm gọi chính gồm «event.preventDefault», «onIdentityFile».
+   * Các lời gọi cập nhật gồm «setDraggingSide».
+   * H00560 nhận thao tác từ E00312.
+   */
   function handleDrop(event, side) {
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     event.preventDefault();
     setDraggingSide('');
     if (busy) return;
@@ -105,6 +148,11 @@ export default function HostAccountApplicationForm({
     if (file) onIdentityFile(file, side);
   }
 
+  /*
+   * Điểm gọi chính gồm «document.createElement», «canvas.getContext», «ctx.fillRect», «ctx.strokeRect», «ctx.fillText», «onIdentityFile».
+   * Nhận «side» từ bên gọi.
+   * H00561 nhận thao tác từ E00320.
+   */
   function sample(side) {
     const canvas = document.createElement('canvas');
     canvas.width = 640;
@@ -159,7 +207,7 @@ export default function HostAccountApplicationForm({
               <UserRound size={17} aria-hidden="true" />
               <span>Thông tin tài khoản</span>
             </h3>
-            <Link to="/profile" className="haf-profile-link">
+            <Link /* Đích «/profile». E00307. */ to="/profile" className="haf-profile-link">
               <PencilLine size={14} aria-hidden="true" />
               <span>Chỉnh sửa tại Hồ sơ cá nhân</span>
             </Link>
@@ -210,7 +258,7 @@ export default function HostAccountApplicationForm({
                       type="button"
                       className="haf-button haf-button-verify"
                       disabled={busy}
-                      onClick={onVerifyPhone}
+                      /* «Xác minh số điện thoại» · khóa khi busy · hiển thị phụ thuộc !user.phoneVerifiedAt. E00308. Tra nơi truyền E02520. */ onClick={onVerifyPhone}
                     >
                       Xác minh số điện thoại
                     </MotionButton>
@@ -220,7 +268,7 @@ export default function HostAccountApplicationForm({
                   <p className="haf-contact-note is-warning" role="alert">
                     <AlertCircle size={15} aria-hidden="true" />
                     <span>
-                      Họ và tên đang trống. Vui lòng <Link to="/profile">cập nhật họ tên tại Hồ sơ cá nhân</Link> trước khi gửi hồ sơ.
+                      Họ và tên đang trống. Vui lòng <Link /* «cập nhật họ tên tại Hồ sơ cá nhân» · Đích «/profile» · hiển thị phụ thuộc !user.fullName?.trim(). E00309. */ to="/profile">cập nhật họ tên tại Hồ sơ cá nhân</Link> trước khi gửi hồ sơ.
                     </span>
                   </p>
                 )}
@@ -258,12 +306,13 @@ export default function HostAccountApplicationForm({
                   className={`haf-identity-side${draggingSide === side ? ' is-dragging' : ''}${
                     hasError ? ' has-error' : ''
                   }${isReady && !hasError ? ' is-ready' : ''}`}
-                  onDragOver={(e) => {
+                  /* cập nhật qua setDraggingSide. E00310. */ onDragOver={(e) => {
+                    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
                     e.preventDefault();
                     if (!busy) setDraggingSide(side);
                   }}
-                  onDragLeave={() => setDraggingSide('')}
-                  onDrop={(e) => handleDrop(e, side)}
+                  /* cập nhật qua setDraggingSide. E00311. Setter cục bộ, xem effect khi giá trị đổi. */ onDragLeave={() => setDraggingSide('')}
+                  /* xét busy · cập nhật qua setDraggingSide. E00312 → H00560. Tra nơi truyền E02518. */ onDrop={(e) => handleDrop(e, side)}
                   data-upload-status={hasError ? 'error' : currentStatus}
                 >
                   <div className="haf-card-top">
@@ -316,7 +365,7 @@ export default function HostAccountApplicationForm({
                           type="button"
                           className="haf-button haf-btn-sm"
                           disabled={busy}
-                          onClick={() => setLightbox({ src: image, label })}
+                          /* khóa khi busy · hiển thị phụ thuộc nhánh của image · cập nhật qua setLightbox. E00313. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setLightbox({ src: image, label })}
                         >
                           <Eye size={14} aria-hidden="true" />
                           <span>Xem ảnh</span>
@@ -326,7 +375,7 @@ export default function HostAccountApplicationForm({
                           id={buttonId}
                           className="haf-button haf-btn-sm"
                           disabled={busy}
-                          onClick={() => picker.current[side]?.click()}
+                          /* khóa khi busy · hiển thị phụ thuộc nhánh của image. E00314. */ onClick={() => picker.current[side]?.click()}
                           aria-label={`Thay ảnh ${label.toLowerCase()}`}
                         >
                           <RefreshCw size={14} aria-hidden="true" />
@@ -336,7 +385,7 @@ export default function HostAccountApplicationForm({
                           type="button"
                           className="haf-button haf-btn-sm is-danger"
                           disabled={busy}
-                          onClick={() => onRemoveIdentity(side)}
+                          /* khóa khi busy · hiển thị phụ thuộc nhánh của image. E00315. Tra nơi truyền E02519. */ onClick={() => onRemoveIdentity(side)}
                           aria-label={`Xóa ảnh ${label.toLowerCase()}`}
                         >
                           <Trash2 size={14} aria-hidden="true" />
@@ -357,7 +406,7 @@ export default function HostAccountApplicationForm({
                           type="button"
                           className="haf-button haf-btn-sm"
                           disabled={busy}
-                          onClick={() => openCamera(side, label)}
+                          /* khóa khi busy · hiển thị phụ thuộc nhánh của present · xét isCoarsePointer && cameraInput.current[side] · cập nhật qua setCameraSide. E00316 → H00559. */ onClick={() => openCamera(side, label)}
                           aria-label={`Chụp ảnh ${label.toLowerCase()}`}
                         >
                           <Camera size={14} aria-hidden="true" />
@@ -368,7 +417,7 @@ export default function HostAccountApplicationForm({
                           id={buttonId}
                           className="haf-button haf-btn-sm"
                           disabled={busy}
-                          onClick={() => picker.current[side]?.click()}
+                          /* khóa khi busy · hiển thị phụ thuộc nhánh của present. E00317. */ onClick={() => picker.current[side]?.click()}
                           aria-label={`Thay ảnh ${label.toLowerCase()}`}
                         >
                           <RefreshCw size={14} aria-hidden="true" />
@@ -388,7 +437,7 @@ export default function HostAccountApplicationForm({
                           type="button"
                           className="haf-button"
                           disabled={busy}
-                          onClick={() => openCamera(side, label)}
+                          /* khóa khi busy · hiển thị phụ thuộc nhánh của present · xét isCoarsePointer && cameraInput.current[side] · cập nhật qua setCameraSide. E00318 → H00559. */ onClick={() => openCamera(side, label)}
                           aria-label={`Chụp ảnh ${label.toLowerCase()}`}
                         >
                           <Camera size={15} aria-hidden="true" />
@@ -399,7 +448,7 @@ export default function HostAccountApplicationForm({
                           id={buttonId}
                           className="haf-button haf-button-soft"
                           disabled={busy}
-                          onClick={() => picker.current[side]?.click()}
+                          /* khóa khi busy · hiển thị phụ thuộc nhánh của present. E00319. */ onClick={() => picker.current[side]?.click()}
                           aria-label={`Chọn ảnh ${label.toLowerCase()}`}
                         >
                           <ImagePlus size={15} aria-hidden="true" />
@@ -411,7 +460,7 @@ export default function HostAccountApplicationForm({
                           type="button"
                           className="haf-sample-link"
                           disabled={busy}
-                          onClick={() => sample(side)}
+                          /* «Dùng ảnh mẫu xem trước ( )» · khóa khi busy · hiển thị phụ thuộc preview. E00320 → H00561. Tra nơi truyền E02518. */ onClick={() => sample(side)}
                         >
                           Dùng ảnh mẫu xem trước ({side === 'front' ? 'mặt trước' : 'mặt sau'})
                         </MotionButton>
@@ -429,7 +478,7 @@ export default function HostAccountApplicationForm({
                     className="haf-file"
                     disabled={busy}
                     aria-invalid={hasError}
-                    onChange={(e) => {
+                    /* khóa khi busy. E00321. Tra nơi truyền E02518. */ onChange={(e) => {
                       onIdentityFile(e.target.files?.[0], side);
                       e.target.value = '';
                     }}
@@ -444,7 +493,7 @@ export default function HostAccountApplicationForm({
                     className="haf-file"
                     disabled={busy}
                     aria-label={`Chụp ${label.toLowerCase()}`}
-                    onChange={(e) => {
+                    /* khóa khi busy. E00322. Tra nơi truyền E02518. */ onChange={(e) => {
                       onIdentityFile(e.target.files?.[0], side);
                       e.target.value = '';
                     }}
@@ -526,7 +575,8 @@ export default function HostAccountApplicationForm({
               <button
                 type="button"
                 className="haf-terms-link"
-                onClick={(e) => {
+                /* «Quy chế hoạt động đối tác» · cập nhật qua setTermsOpen. E00323. */ onClick={(e) => {
+                  /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
                   e.preventDefault();
                   setTermsOpen(true);
                 }}
@@ -578,9 +628,9 @@ export default function HostAccountApplicationForm({
         <HostCameraModal
           side={cameraSide.side}
           label={cameraSide.label}
-          onCapture={(file) => onIdentityFile(file, cameraSide.side)}
-          onFallbackPicker={() => picker.current[cameraSide.side]?.click()}
-          onClose={() => setCameraSide(null)}
+          /* «cameraSide.label» · hiển thị phụ thuộc cameraSide. E00324. Tra nơi truyền E02518. */ onCapture={(file) => onIdentityFile(file, cameraSide.side)}
+          /* «cameraSide.label» · hiển thị phụ thuộc cameraSide. E00325. */ onFallbackPicker={() => picker.current[cameraSide.side]?.click()}
+          /* «cameraSide.label» · hiển thị phụ thuộc cameraSide · cập nhật qua setCameraSide. E00326. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setCameraSide(null)}
         />
       )}
 
@@ -589,7 +639,7 @@ export default function HostAccountApplicationForm({
         <Modal
           title={lightbox.label}
           className="hob-lightbox-modal"
-          onClose={() => setLightbox(null)}
+          /* «lightbox.label» · hiển thị phụ thuộc lightbox · cập nhật qua setLightbox. E00327. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setLightbox(null)}
         >
           <div className="hob-lightbox-body">
             <img src={lightbox.src} alt={lightbox.label} />
@@ -600,14 +650,20 @@ export default function HostAccountApplicationForm({
       {/* Terms & Conditions Modal */}
       {termsOpen && (
         <HostTermsModal
-          onClose={() => setTermsOpen(false)}
-          onAccept={onAcceptTerms}
+          /* hiển thị phụ thuộc termsOpen · cập nhật qua setTermsOpen. E00328. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setTermsOpen(false)}
+          /* hiển thị phụ thuộc termsOpen. E00329. Tra nơi truyền E02521. */ onAccept={onAcceptTerms}
         />
       )}
     </section>
   );
 }
 
+/*
+ * Điểm gọi chính gồm «atob», «url.split», «map», «c.charCodeAt».
+ * Nhận «url» · địa chỉ từ bên gọi.
+ * Điểm gọi trong mã gồm «sample».
+ * H00562 được tham chiếu từ sample.
+ */
 function dataBlob(url) {
   const bytes = atob(url.split(',')[1]);
   return new Uint8Array([...bytes].map((c) => c.charCodeAt(0)));

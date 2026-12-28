@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «CommunityCurrentMethodsUnitTest», «currentCases».
+ * CommunityCurrentMethodsUnitTest.java · F01955 · docs/modules/M08.md.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.entity.*;
@@ -11,8 +17,17 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng.
+ * Kế thừa «CommunityUnitSupport».
+ */
 /** Regression cases for Community methods added after the original matrix. */
 class CommunityCurrentMethodsUnitTest extends CommunityUnitSupport {
+    /*
+     * Thao tác chính đi qua «add», «mock», «when», «mapper.readTree», «assertThrows».
+     * Trả về «List<DynamicTest>» với các giá trị trực tiếp như «cases».
+     * T01187 đối chiếu qua assertThrows, verify, assertDoesNotThrow. Thiết lập phụ thuộc qua mock, when.
+     */
     @TestFactory List<DynamicTest> currentCases() {
         add("CommunityPostFormatting.validate","Abnormal","JSON parser returns Java null","Throw FieldValidationException",()-> {
             var mapper=mock(tools.jackson.databind.ObjectMapper.class);when(mapper.readTree("{}")).thenReturn((tools.jackson.databind.JsonNode)null);

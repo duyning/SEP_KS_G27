@@ -1,3 +1,9 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Định nghĩa kiểu hiển thị cho SePay với nhóm bộ chọn như «.sg-card», «.sg-modal», «.sg-header», «.sg-header-toggle».
+ * Được tham chiếu từ «SepayLinkGuide.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * sepay-link-guide.css · F00775 · docs/modules/M02.md.
+ */
 /* ==========================================================================
    NESTHUB — SEPAY LINK GUIDE (COLLAPSIBLE STEPPER + PREVIEW MODALS)
    Matches Modern SaaS Fintech Payment Settings design tokens

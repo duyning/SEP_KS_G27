@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp thành phần giao diện xử lý nhà trọ · xác minh.
+ * Phụ thuộc nội bộ gồm «HostIdentityImage.jsx», «PortalUI.jsx», «MotionUI.jsx», «property-registration.js».
+ * Được tham chiếu từ «RegistrationWizard.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «formatBytes», «DocumentPreviewModal», «PropertyVerificationStep».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * PropertyVerificationStep.jsx · F00381 · docs/modules/M05.md.
+ */
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -26,16 +35,33 @@ const DOC_DESCRIPTIONS = {
     'Bản chụp hoặc scan rõ nét Chứng nhận / Biên bản kiểm tra an toàn phòng cháy chữa cháy (PCCC) của cơ sở.'
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!bytes || bytes <= 0», «bytes < 1024 * 1024».
+ * Nhận «bytes» từ bên gọi.
+ * Điểm gọi chính gồm «toFixed».
+ * Điểm gọi trong mã gồm «PropertyVerificationStep».
+ * H01598 được tham chiếu từ PropertyVerificationStep.
+ */
 function formatBytes(bytes) {
   if (!bytes || bytes <= 0) return '';
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!(file instanceof Blob)», «!url», «isPdf».
+ * Nhận «{ file, label, onClose }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [file]».
+ * Điểm gọi chính gồm «useState», «URL.createObjectURL».
+ * Các lời gọi cập nhật gồm «setUrl».
+ * Trả về cây giao diện cho React render.
+ */
 function DocumentPreviewModal({ file, label, onClose }) {
+  /* Trạng thái «url» · địa chỉ được cập nhật qua «setUrl» trong «DocumentPreviewModal». */
   const [url, setUrl] = useState('');
   const isPdf = file?.type === 'application/pdf';
 
+  /* Hiệu ứng liên quan đến «URL.createObjectURL», «setUrl», «URL.revokeObjectURL» khi phụ thuộc thay đổi, gồm «file». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     if (!(file instanceof Blob)) return undefined;
     const objectUrl = URL.createObjectURL(file);
@@ -44,7 +70,7 @@ function DocumentPreviewModal({ file, label, onClose }) {
   }, [file]);
 
   return (
-    <Modal title={`Xem trước: ${label}`} className="prw-doc-preview-modal" onClose={onClose}>
+    <Modal title={`Xem trước: ${label}`} className="prw-doc-preview-modal" /* onClose của Modal chuyển tới onClose. E02011. */ onClose={onClose}>
       <div className="prw-doc-preview-body">
         {!url ? (
           <p>Không thể xem trước tệp này trực tiếp.</p>
@@ -58,6 +84,12 @@ function DocumentPreviewModal({ file, label, onClose }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «file», «hasError», «key === 'idCard'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «useRef», «DOCUMENTS.filter», «visibleDocs.map», «REQUIRED_DOCUMENTS.includes», «Boolean».
+ * Trả về cây giao diện cho React render.
+ */
 export default function PropertyVerificationStep({
   documents,
   errors,
@@ -69,7 +101,9 @@ export default function PropertyVerificationStep({
   onAddDocument,
   onRemoveDocument
 }) {
+  /* Trạng thái «previewDoc» được cập nhật qua «setPreviewDoc». */
   const [previewDoc, setPreviewDoc] = useState(null);
+  /* Giữ «inputRefs» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const inputRefs = useRef({});
   const visibleDocs = DOCUMENTS.filter(([key]) => !onboarding || key !== 'idCard');
 
@@ -150,7 +184,7 @@ export default function PropertyVerificationStep({
                       type="button"
                       className="prw-btn prw-btn-sm prw-btn-secondary"
                       disabled={disabled}
-                      onClick={() => setPreviewDoc({ file, label })}
+                      /* khóa khi disabled · hiển thị phụ thuộc canPreviewBlob · cập nhật qua setPreviewDoc. E02012. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setPreviewDoc({ file, label })}
                     >
                       <Eye size={14} aria-hidden="true" />
                       <span>Xem trước</span>
@@ -161,7 +195,7 @@ export default function PropertyVerificationStep({
                     type="button"
                     className={`prw-btn prw-btn-sm ${file ? 'prw-btn-secondary' : 'prw-btn-soft'}`}
                     disabled={disabled}
-                    onClick={() => inputRefs.current[key]?.click()}
+                    /* khóa khi disabled. E02013. */ onClick={() => inputRefs.current[key]?.click()}
                   >
                     {file ? <RefreshCw size={14} aria-hidden="true" /> : <Upload size={14} aria-hidden="true" />}
                     <span>{file ? 'Thay tệp' : 'Chọn tệp (PDF/JPG)'}</span>
@@ -173,7 +207,7 @@ export default function PropertyVerificationStep({
                       className="prw-btn prw-btn-sm prw-btn-danger"
                       disabled={disabled}
                       aria-label={`Xóa ${label}`}
-                      onClick={() => onRemoveDocument(key)}
+                      /* khóa khi disabled · hiển thị phụ thuộc file && !isSavedIdentity. E02014. Tra nơi truyền E02032. */ onClick={() => onRemoveDocument(key)}
                     >
                       <Trash2 size={14} aria-hidden="true" />
                       <span>Xóa</span>
@@ -193,7 +227,7 @@ export default function PropertyVerificationStep({
                   aria-required={required && !isSavedIdentity}
                   aria-invalid={hasError}
                   aria-describedby={hasError ? `${key}-hint ${key}-error` : `${key}-hint`}
-                  onChange={(event) => onAddDocument(key, event)}
+                  /* khóa khi disabled. E02015. Tra nơi truyền E02031. */ onChange={(event) => onAddDocument(key, event)}
                 />
               </div>
 
@@ -257,7 +291,7 @@ export default function PropertyVerificationStep({
         <DocumentPreviewModal
           file={previewDoc.file}
           label={previewDoc.label}
-          onClose={() => setPreviewDoc(null)}
+          /* «previewDoc.label» · hiển thị phụ thuộc previewDoc · cập nhật qua setPreviewDoc. E02016. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setPreviewDoc(null)}
         />
       )}
     </div>

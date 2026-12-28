@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý nhà trọ.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «motion.ts», «property-change.ts».
+ * Được tham chiếu từ «property-change.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PropertyChangeOverviewProps», «statusPillStyle», «PropertyChangeOverview».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * property-change-overview.tsx · F01064 · docs/modules/M05.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -12,6 +21,7 @@ import {
   type SectionOverviewCard,
 } from '@/services/property-change';
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ. */
 interface PropertyChangeOverviewProps {
   snapshot: PropertyEditSnapshot;
   sections: SectionOverviewCard[];
@@ -19,6 +29,12 @@ interface PropertyChangeOverviewProps {
   onSelectSection: (section: PropertyChangeSectionId) => void;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «status».
+ * Nhận «status: PropertyChangeSectionStatus» từ bên gọi.
+ * Điểm gọi trong mã gồm «PropertyChangeOverview».
+ * H04579 được tham chiếu từ PropertyChangeOverview.
+ */
 function statusPillStyle(status: PropertyChangeSectionStatus) {
   switch (status) {
     case 'changed':
@@ -32,6 +48,12 @@ function statusPillStyle(status: PropertyChangeSectionStatus) {
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reducedMotion», «isRejectedMode», «isSupplementMode».
+ * Nhận «{ snapshot, sections, hasLocalDraft, onSelectSection, }: PropertyChangeOverviewProps» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «sections.filter», «Boolean», «FadeInDown.duration», «join», «snapshot.requestedFields.map».
+ * Trả về cây giao diện cho React render.
+ */
 export function PropertyChangeOverview({
   snapshot,
   sections,
@@ -169,7 +191,7 @@ export function PropertyChangeOverview({
                   section.status === 'needs_supplement' && s.sectionCardWarn,
                   !section.editable && s.sectionCardLocked,
                 ]}
-                onPress={() => onSelectSection(section.id)}
+                /* onPress của AnimatedPressable chuyển tới onSelectSection. E05222. Tra nơi truyền E04067. */ onPress={() => onSelectSection(section.id)}
               >
                 <View style={s.sectionIconBox}>
                   <Feather

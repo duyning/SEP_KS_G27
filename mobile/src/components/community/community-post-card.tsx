@@ -1,3 +1,12 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý cộng đồng · bài đăng.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «community-media.tsx», «community-rich-text.tsx», «animated-pressable.tsx», «community.ts».
+ * Được tham chiếu từ «community.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «CommunityPostCardProps», «CommunityPostCardInner», «media».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * community-post-card.tsx · F01021 · docs/modules/M08.md.
+ */
 import { memo, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -13,6 +22,7 @@ import {
 import { buildServerMediaDisplay, CommunityMediaGallery } from './community-media';
 import { CommunityRichText } from './community-rich-text';
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng · bài đăng. */
 export interface CommunityPostCardProps {
   post: CommunityPost;
   authToken?: string | null;
@@ -22,6 +32,13 @@ export interface CommunityPostCardProps {
   onPressShare: (post: CommunityPost) => void;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «post.commentCount > 0».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [authToken, post.id, post.images, post.videos]».
+ * Điểm gọi chính gồm «categoryMeta», «formatCommunityPrice», «buildServerMediaDisplay», «post.content.trim», «post.content.includes», «authorInitials».
+ * Trả về cây giao diện cho React render.
+ */
 function CommunityPostCardInner({
   post,
   authToken,
@@ -32,6 +49,8 @@ function CommunityPostCardInner({
 }: CommunityPostCardProps) {
   const cat = categoryMeta(post.type);
   const priceLabel = formatCommunityPrice(post.price, post.type);
+  /* Tính lại «media» khi phụ thuộc thay đổi, gồm «authToken», «post.id», «post.images», «post.videos». */
+  /* Điểm gọi chính gồm «buildServerMediaDisplay». */
   const media = useMemo(
     () => buildServerMediaDisplay(post.id, post.images, post.videos, authToken),
     [authToken, post.id, post.images, post.videos]
@@ -65,7 +84,7 @@ function CommunityPostCardInner({
         <AnimatedPressable
           style={s.menuBtn}
           accessibilityLabel={`Tùy chọn cho bài viết ${post.title}`}
-          onPress={() => onPressMenu(post)}
+          /* onPress của AnimatedPressable chuyển tới onPressMenu. E04654. */ onPress={() => onPressMenu(post)}
         >
           <Feather name="more-horizontal" size={20} color={c.textSecondary} />
         </AnimatedPressable>
@@ -76,7 +95,7 @@ function CommunityPostCardInner({
         scaleTo={0.992}
         accessibilityRole="button"
         accessibilityLabel={`Xem bài viết: ${post.title}`}
-        onPress={() => onPressDetail(post)}
+        /* onPress của AnimatedPressable chuyển tới onPressDetail. E04655. */ onPress={() => onPressDetail(post)}
         style={s.contentArea}
       >
         {/* Category Pill & Price */}
@@ -115,7 +134,7 @@ function CommunityPostCardInner({
         <AnimatedPressable
           style={s.footerBtn}
           accessibilityLabel={`Xem chi tiết và ${post.commentCount} bình luận`}
-          onPress={() => onPressDetail(post)}
+          /* onPress của AnimatedPressable chuyển tới onPressDetail. E04656. */ onPress={() => onPressDetail(post)}
         >
           <Feather name="message-circle" size={15} color={c.textSecondary} />
           <Text style={s.footerText}>
@@ -126,7 +145,7 @@ function CommunityPostCardInner({
         <AnimatedPressable
           style={s.footerBtn}
           accessibilityLabel="Chia sẻ bài viết"
-          onPress={() => onPressShare(post)}
+          /* onPress của AnimatedPressable chuyển tới onPressShare. E04657. */ onPress={() => onPressShare(post)}
         >
           <Feather name="share-2" size={15} color={c.textSecondary} />
           <Text style={s.footerText}>Chia sẻ</Text>
@@ -135,7 +154,7 @@ function CommunityPostCardInner({
         <AnimatedPressable
           style={s.contactPill}
           accessibilityLabel={`Liên hệ ${post.authorName}`}
-          onPress={() => onPressContact(post)}
+          /* onPress của AnimatedPressable chuyển tới onPressContact. E04658. */ onPress={() => onPressContact(post)}
         >
           <Feather name="phone" size={13.5} color="#FFFFFF" />
           <Text style={s.contactPillText}>Liên hệ</Text>

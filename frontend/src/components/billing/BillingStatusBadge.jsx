@@ -1,5 +1,18 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý hóa đơn và công nợ.
+ * Phụ thuộc nội bộ gồm «room-billing.js».
+ * Được tham chiếu từ «RoomBillingDialogs.jsx», «BillingDetailDrawer.jsx», «BillingInvoiceTable.jsx», «BillingUnifiedRoomTable.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «BillingStatusBadge».
+ * BillingStatusBadge.jsx · F00296 · docs/modules/M02.md.
+ */
 import { billStatuses } from '../../services/room-billing.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!bill», «bill.status === 'PARTIAL' || bill.status === 'PARTIALLY_PAID'».
+ * Nhận «{ bill }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export default function BillingStatusBadge({ bill }) {
   if (!bill) return null;
   const tone =

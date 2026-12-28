@@ -1,3 +1,7 @@
+# Module Hợp đồng, thuê phòng và định danh · Dịch vụ xử lý tài liệu. pipeline.py · F00017 · docs/modules/M03.md.
+# Cung cấp các định danh và thao tác dùng cho «pipeline».
+# Được tham chiếu từ «routes.py», «test_pipeline.py». Tra cứu thêm trong tài liệu đường gọi hàm.
+# Điểm đọc đầu tiên gồm «PreprocessResult», «decode_image_bytes», «_order_quad_points», «_detect_document_quad», «_warp_perspective», «_estimate_deskew_angle», «_rotate_bound».
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -6,6 +10,8 @@ import cv2
 import numpy as np
 
 
+# Tổ chức dữ liệu và phương thức cho «pipeline.py».
+# Decorator áp dụng gồm «dataclass».
 @dataclass
 class PreprocessResult:
     processed_bgr: np.ndarray
@@ -15,6 +21,11 @@ class PreprocessResult:
     applied_steps: List[str] = field(default_factory=list)
 
 
+# Chuẩn hóa hoặc chuyển đổi «decode_image_bytes» trong phạm vi «pipeline.py».
+# Đầu vào gồm «data».
+# Điểm gọi trong thân hàm gồm «cv2.imdecode», «np.frombuffer», «ValueError».
+# Có nhánh phát sinh «ValueError».
+# Kết quả theo kiểu «np.ndarray».
 def decode_image_bytes(data: bytes) -> np.ndarray:
     image = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
     if image is None or not image.size:
@@ -22,6 +33,10 @@ def decode_image_bytes(data: bytes) -> np.ndarray:
     return image
 
 
+# Xử lý «_order_quad_points» trong phạm vi «pipeline.py».
+# Đầu vào gồm «pts».
+# Điểm gọi trong thân hàm gồm «np.zeros», «pts.sum», «np.argmin», «np.argmax», «np.diff».
+# Kết quả theo kiểu «np.ndarray».
 def _order_quad_points(pts: np.ndarray) -> np.ndarray:
     rect = np.zeros((4, 2), dtype="float32")
     s = pts.sum(axis=1)
@@ -33,6 +48,9 @@ def _order_quad_points(pts: np.ndarray) -> np.ndarray:
     return rect
 
 
+# Xử lý «_detect_document_quad» trong phạm vi tài liệu.
+# Đầu vào gồm «image_bgr», «min_area_ratio».
+# Điểm gọi trong thân hàm gồm «min», «max», «cv2.resize», «int», «cv2.cvtColor», «cv2.GaussianBlur».
 def _detect_document_quad(image_bgr: np.ndarray, min_area_ratio: float = 0.22) -> Optional[np.ndarray]:
     h, w = image_bgr.shape[:2]
     scale = min(1.0, 900.0 / max(h, w))
@@ -58,6 +76,10 @@ def _detect_document_quad(image_bgr: np.ndarray, min_area_ratio: float = 0.22) -
     return None
 
 
+# Xử lý «_warp_perspective» trong phạm vi «pipeline.py».
+# Đầu vào gồm «image_bgr», «quad».
+# Điểm gọi trong thân hàm gồm «np.linalg.norm», «max», «int», «np.array», «cv2.getPerspectiveTransform», «cv2.warpPerspective».
+# Kết quả theo kiểu «np.ndarray».
 def _warp_perspective(image_bgr: np.ndarray, quad: np.ndarray) -> np.ndarray:
     tl, tr, br, bl = quad
     width_a = np.linalg.norm(br - bl)
@@ -76,6 +98,10 @@ def _warp_perspective(image_bgr: np.ndarray, quad: np.ndarray) -> np.ndarray:
     return cv2.warpPerspective(image_bgr, matrix, (max_w, max_h), flags=cv2.INTER_CUBIC)
 
 
+# Xử lý «_estimate_deskew_angle» trong phạm vi «pipeline.py».
+# Đầu vào gồm «gray».
+# Điểm gọi trong thân hàm gồm «cv2.Canny», «cv2.HoughLinesP», «max», «abs», «float», «np.degrees».
+# Kết quả theo kiểu «float».
 def _estimate_deskew_angle(gray: np.ndarray) -> float:
     edges = cv2.Canny(gray, 60, 180)
     lines = cv2.HoughLinesP(edges, 1, np.pi / 180.0, threshold=100, minLineLength=max(40, gray.shape[1] // 6), maxLineGap=15)
@@ -96,6 +122,10 @@ def _estimate_deskew_angle(gray: np.ndarray) -> float:
     return float(np.median(angles))
 
 
+# Xử lý «_rotate_bound» trong phạm vi «pipeline.py».
+# Đầu vào gồm «image_bgr», «angle».
+# Điểm gọi trong thân hàm gồm «cv2.getRotationMatrix2D», «cv2.warpAffine».
+# Kết quả theo kiểu «np.ndarray».
 def _rotate_bound(image_bgr: np.ndarray, angle: float) -> np.ndarray:
     h, w = image_bgr.shape[:2]
     center = (w / 2.0, h / 2.0)
@@ -103,6 +133,10 @@ def _rotate_bound(image_bgr: np.ndarray, angle: float) -> np.ndarray:
     return cv2.warpAffine(image_bgr, mat, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
 
 
+# Xử lý «_gentle_shadow_and_contrast» trong phạm vi «pipeline.py».
+# Đầu vào gồm «image_bgr».
+# Điểm gọi trong thân hàm gồm «cv2.cvtColor», «cv2.split», «cv2.createCLAHE», «clahe.apply», «cv2.merge», «cv2.bilateralFilter».
+# Kết quả theo kiểu «np.ndarray».
 def _gentle_shadow_and_contrast(image_bgr: np.ndarray) -> np.ndarray:
     """Controlled CLAHE on LAB L-channel + light denoise to preserve Vietnamese diacritics & punctuation."""
     lab = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2LAB)
@@ -115,6 +149,9 @@ def _gentle_shadow_and_contrast(image_bgr: np.ndarray) -> np.ndarray:
     return cv2.bilateralFilter(enhanced, d=5, sigmaColor=28, sigmaSpace=28)
 
 
+# Xử lý «_extract_cccd_qr_roi» trong phạm vi mã QR.
+# Đầu vào gồm «image_bgr».
+# Điểm gọi trong thân hàm gồm «int», «copy».
 def _extract_cccd_qr_roi(image_bgr: np.ndarray) -> Optional[np.ndarray]:
     """Vietnamese chip CCCD places QR in the upper-right quadrant (approx x: 65%-100%, y: 0%-48%)."""
     h, w = image_bgr.shape[:2]
@@ -125,6 +162,10 @@ def _extract_cccd_qr_roi(image_bgr: np.ndarray) -> Optional[np.ndarray]:
     return image_bgr[0:y1, x0:w].copy()
 
 
+# Xử lý «preprocess_document_image» trong phạm vi tài liệu.
+# Đầu vào gồm «image_bgr», «document_kind».
+# Điểm gọi trong thân hàm gồm «image_bgr.copy», «document_kind.upper», «_detect_document_quad», «int», «round», «_warp_perspective».
+# Kết quả theo kiểu «PreprocessResult».
 def preprocess_document_image(image_bgr: np.ndarray, document_kind: str = "CONTRACT") -> PreprocessResult:
     """
     Non-destructive preprocessing pipeline for OCR.

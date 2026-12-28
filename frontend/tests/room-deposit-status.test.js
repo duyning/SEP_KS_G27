@@ -1,3 +1,9 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của phòng · đặt cọc qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «host-management.js», «rooms.js».
+ * room-deposit-status.test.js · F00888 · docs/modules/M02.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {getRoomVisualState,filterAndSortRooms,groupRoomsByFloor,computePropertyCardStats,computePortfolioSummary} from '../src/services/host-management.js';

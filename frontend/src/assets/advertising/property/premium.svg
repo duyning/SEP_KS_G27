@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 156" fill="none">
+  <!-- Ground line -->
+  <path d="M16 144H212" stroke="#B45309" stroke-opacity="0.28" stroke-width="1.5" stroke-linecap="round"/>
+
+  <!-- Left background apartment wing -->
+  <g stroke="#78350F" stroke-width="1.35" stroke-linejoin="round">
+    <polygon points="32,58 76,42 76,144 32,144" fill="#FEF3C7"/>
+    <polygon points="76,42 102,52 102,144 76,144" fill="#FDE68A"/>
+    <polygon points="29,57 77,39 105,50 102,54 76,44 32,60" fill="#D97706"/>
+    <!-- Left wing windows & balconies -->
+    <rect x="40" y="64" width="28" height="14" rx="1.5" fill="#FFFFFF"/>
+    <rect x="40" y="86" width="28" height="14" rx="1.5" fill="#FFFFFF"/>
+    <rect x="40" y="108" width="28" height="14" rx="1.5" fill="#FFFFFF"/>
+    <line x1="54" y1="64" x2="54" y2="78"/>
+    <line x1="54" y1="86" x2="54" y2="100"/>
+    <line x1="54" y1="108" x2="54" y2="122"/>
+  </g>
+
+  <!-- Main luxury multi-story apartment complex -->
+  <g stroke="#78350F" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Main tower front -->
+    <polygon points="94,34 164,14 164,144 94,144" fill="#FFFFFF"/>
+    <!-- Main tower right depth -->
+    <polygon points="164,14 198,30 198,144 164,144" fill="#FEF3C7"/>
+    <!-- Stepped architectural roof -->
+    <polygon points="90,33 166,11 202,28 198,33 164,17 94,37" fill="#D97706"/>
+    <polygon points="114,22 152,11 162,15 124,26" fill="#F59E0B"/>
+
+    <!-- 4 floors of sleek balconies & windows -->
+    <!-- Floor 4 -->
+    <rect x="103" y="42" width="52" height="16" rx="2" fill="#FEF3C7"/>
+    <line x1="120" y1="42" x2="120" y2="58"/>
+    <line x1="138" y1="42" x2="138" y2="58"/>
+    <rect x="100" y="53" width="58" height="6" rx="1" fill="#FDE68A"/>
+
+    <!-- Floor 3 -->
+    <rect x="103" y="67" width="52" height="16" rx="2" fill="#FEF3C7"/>
+    <line x1="120" y1="67" x2="120" y2="83"/>
+    <line x1="138" y1="67" x2="138" y2="83"/>
+    <rect x="100" y="78" width="58" height="6" rx="1" fill="#FDE68A"/>
+
+    <!-- Floor 2 -->
+    <rect x="103" y="92" width="52" height="16" rx="2" fill="#FEF3C7"/>
+    <line x1="120" y1="92" x2="120" y2="108"/>
+    <line x1="138" y1="92" x2="138" y2="108"/>
+    <rect x="100" y="103" width="58" height="6" rx="1" fill="#FDE68A"/>
+
+    <!-- Ground lobby -->
+    <rect x="104" y="118" width="50" height="26" rx="2" fill="#FDE68A"/>
+    <rect x="118" y="122" width="22" height="22" rx="1.5" fill="#FFFBEB"/>
+    <line x1="129" y1="122" x2="129" y2="144"/>
+
+    <!-- Right facade vertical windows -->
+    <polygon points="172,38 190,44 190,56 172,51" fill="#FFFFFF"/>
+    <polygon points="172,64 190,69 190,81 172,77" fill="#FFFFFF"/>
+    <polygon points="172,90 190,94 190,106 172,103" fill="#FFFFFF"/>
+    <polygon points="172,116 190,119 190,132 172,130" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Warm olive-gold landscape trees -->
+  <g stroke="#5C4012" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Left tree -->
+    <path d="M58 144V124" stroke-width="2"/>
+    <path d="M58 100C49 100 44 107 46 114C41 118 43 127 51 129C56 132 65 131 69 126C75 123 75 114 69 110C71 104 65 100 58 100Z" fill="#BEF264"/>
+    <!-- Right tree -->
+    <path d="M196 144V116" stroke-width="2"/>
+    <path d="M196 86C184 86 178 96 181 105C175 109 177 121 186 124C192 128 204 127 209 121C216 117 215 105 208 101C211 93 204 86 196 86Z" fill="#A3E635"/>
+    <!-- Foreground golden shrubs -->
+    <path d="M22 144C22 137 29 133 35 136C39 132 48 135 48 144H22Z" fill="#FCD34D"/>
+    <path d="M74 144C74 136 82 132 88 135C93 131 102 135 102 144H74Z" fill="#BEF264"/>
+  </g>
+</svg>

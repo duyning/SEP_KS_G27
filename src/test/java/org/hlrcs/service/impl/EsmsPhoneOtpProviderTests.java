@@ -1,3 +1,10 @@
+/*
+ * Module Tài khoản và phân quyền · Kiểm thử.
+ * Bao phủ các hành vi của điện thoại · OTP qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «AppException.java», «EsmsSmsClient.java», «EsmsPhoneOtpProvider.java».
+ * Điểm đọc đầu tiên gồm «EsmsPhoneOtpProviderTests», «start», «close», «postsRealDeliveryContractAndStoresOnlyHash», «providerErrorsAndMalformedAcknowledgementsNeverCreateChallenge», «missingCredentialsFailBeforeNetworkCall», «usesAnApprovedInvitationBrandAndDoesNotSendLinksWithTheDemoBrand».
+ * EsmsPhoneOtpProviderTests.java · F01997 · docs/modules/M06.md.
+ */
 package org.hlrcs.service.impl;
 
 import com.sun.net.httpserver.HttpServer;
@@ -11,12 +18,14 @@ import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import static org.junit.jupiter.api.Assertions.*;
 
+/* Kiểm thử các trường hợp của điện thoại · OTP. */
 class EsmsPhoneOtpProviderTests {
     HttpServer server;
     final ObjectMapper json=new ObjectMapper();
     final BCryptPasswordEncoder encoder=new BCryptPasswordEncoder(4);
     String response,requestBody;int status;
     EsmsPhoneOtpProvider provider;
+    /* Thao tác chính đi qua «HttpServer.create», «server.createContext», «exchange.getRequestBody», «response.getBytes», «exchange.getResponseHeaders». */
     @BeforeEach void start()throws Exception{
         status=200;response="{\"CodeResult\":\"100\",\"SMSID\":\"accepted-test-sms\"}";
         server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
@@ -29,7 +38,9 @@ class EsmsPhoneOtpProviderTests {
                 URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/sms"));
         provider = new EsmsPhoneOtpProvider("Ma xac nhan cua ban la {code}", "", encoder, sms);
     }
+    /* Thao tác chính đi qua «server.stop». */
     @AfterEach void close(){server.stop(0);}
+    /* Thao tác chính đi qua «provider.send», «json.readTree», «assertEquals», «body.path», «assertTrue». T01335 đối chiếu qua assertEquals, assertTrue, assertNotEquals. */
     @Test void postsRealDeliveryContractAndStoresOnlyHash()throws Exception{
         var sent=provider.send("+84934567812");var body=json.readTree(requestBody);
         assertEquals("0934567812",body.path("Phone").asString());assertEquals("Baotrixemay",body.path("Brandname").asString());
@@ -41,6 +52,7 @@ class EsmsPhoneOtpProviderTests {
         provider.send("0934567812");assertNotEquals(first,json.readTree(requestBody).path("RequestId").asString());
         assertFalse(provider.check("old-twilio-ref","123456"));
     }
+    /* Thao tác chính đi qua «assertThrows», «provider.send», «assertFalse», «ex.getMessage», «assertEquals». T01336 đối chiếu qua assertThrows, assertFalse, assertEquals. */
     @Test void providerErrorsAndMalformedAcknowledgementsNeverCreateChallenge(){
         for(String code:new String[]{"101","103","104","146","177","124"}){
             response="{\"CodeResult\":\""+code+"\",\"ErrorMessage\":\"fake-secret raw provider details\"}";
@@ -52,12 +64,14 @@ class EsmsPhoneOtpProviderTests {
         status=500;assertThrows(AppException.class,()->provider.send("0934567812"));
         status=429;assertEquals(429,assertThrows(AppException.class,()->provider.send("0934567812")).getStatus().value());
     }
+    /* Thao tác chính đi qua «assertEquals», «assertThrows», «missing.send», «assertNull». T01337 đối chiếu qua assertEquals, assertThrows, assertNull. */
     @Test void missingCredentialsFailBeforeNetworkCall(){
         var missing = new EsmsPhoneOtpProvider("Ma xac nhan cua ban la {code}", "", encoder,
                 new EsmsSmsClient("", "", "", json));
         assertEquals(503,assertThrows(AppException.class,()->missing.send("0934567812")).getStatus().value());assertNull(requestBody);
     }
 
+    /* Thao tác chính đi qua «assertThrows», «provider.sendInvitation», «assertNull», «HttpClient.newHttpClient», «URI.create». T01338 đối chiếu qua assertThrows, assertNull, assertEquals. */
     @Test void usesAnApprovedInvitationBrandAndDoesNotSendLinksWithTheDemoBrand() {
         assertThrows(org.hlrcs.service.PhoneOtpProvider.TemplateRejected.class,
                 () -> provider.sendInvitation("0934567812","Mo hop dong https://nesthub.example"));
@@ -70,6 +84,7 @@ class EsmsPhoneOtpProviderTests {
         approved.send("0934567812");
         assertEquals("Baotrixemay", json.readTree(requestBody).path("Brandname").asString());
     }
+    /* Thao tác chính đi qua «runner.withPropertyValues», «assertNull», «context.getStartupFailure», «assertEquals», «context.getBeansOfType». T01339 đối chiếu qua assertNull, assertEquals, assertInstanceOf. */
     @Test void springSelectsExactlyOneProviderAndPreservesOtpPlaceholder(){
         var runner=new org.springframework.boot.test.context.runner.ApplicationContextRunner()
             .withBean(ObjectMapper.class,ObjectMapper::new)

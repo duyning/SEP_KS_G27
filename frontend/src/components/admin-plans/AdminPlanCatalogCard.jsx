@@ -1,3 +1,12 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Cung cấp thành phần giao diện xử lý quản trị · gói sử dụng.
+ * Phụ thuộc nội bộ gồm «PlanFeatureList.jsx», «subscription-helpers.js».
+ * Được tham chiếu từ «AdminHostPlansPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «AdminPlanCatalogCard».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * AdminPlanCatalogCard.jsx · F00273 · docs/modules/M07.md.
+ */
 import {
   Building2,
   Crown,
@@ -24,6 +33,12 @@ const QUOTA_ICONS = {
   maxImages: ImageIcon,
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «free», «!plan.active», «plan.active».
+ * Nhận «{ plan, onEdit, onToggle, busy }» từ bên gọi.
+ * Điểm gọi chính gồm «isFreePlan», «extractPlanFeatures», «buildPlanQuotas», «plan.description.trim», «formatVndPrice», «formatPlanCycle».
+ * Trả về cây giao diện cho React render.
+ */
 export default function AdminPlanCatalogCard({ plan, onEdit, onToggle, busy }) {
   const free = isFreePlan(plan);
   const features = extractPlanFeatures(plan);
@@ -96,7 +111,7 @@ export default function AdminPlanCatalogCard({ plan, onEdit, onToggle, busy }) {
         <button
           type="button"
           className="ahp-btn ahp-btn-secondary ahp-btn-grow"
-          onClick={() => onEdit(plan)}
+          /* khóa khi busy. E01215. Tra nơi truyền E02644. */ onClick={() => onEdit(plan)}
           disabled={busy}
         >
           <Pencil size={15} aria-hidden="true" />
@@ -107,7 +122,7 @@ export default function AdminPlanCatalogCard({ plan, onEdit, onToggle, busy }) {
           <button
             type="button"
             className={`ahp-btn ${plan.active ? 'ahp-btn-ghost-danger' : 'ahp-btn-ghost-teal'}`}
-            onClick={() => onToggle(plan)}
+            /* khóa khi busy · hiển thị phụ thuộc !free. E01216. Tra nơi truyền E02645. */ onClick={() => onToggle(plan)}
             disabled={busy}
           >
             {plan.active ? (

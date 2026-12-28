@@ -1,3 +1,7 @@
+# Module Hợp đồng, thuê phòng và định danh · Kiểm thử. test_pipeline.py · F00024 · docs/modules/M03.md.
+# Bao phủ các hành vi của «test_pipeline» qua các ca kiểm thử trong tệp.
+# Phụ thuộc nội bộ gồm «config.py», «analyzer.py», «main.py», «engine.py», «pipeline.py», «checker.py», «parser.py».
+# Điểm đọc đầu tiên gồm «_make_sharp_document_image», «test_quality_checker_detects_sharp_vs_blurry_and_glare», «test_preprocessing_pipeline_preserves_shape_and_crops_qr_region», «test_vietnamese_identity_ocr_parser_extracts_strict_grounded_fields», «test_contract_layout_analyzer_segments_vietnamese_contract», «test_health_and_quality_endpoint», «test_ocr_contract_endpoint_returns_lines_for_java_client».
 from __future__ import annotations
 
 from io import BytesIO
@@ -17,6 +21,10 @@ from app.quality.checker import assess_image_quality
 from app.reconciliation.parser import normalize_iso_date, parse_vietnamese_identity_ocr
 
 
+# Xử lý «_make_sharp_document_image» trong phạm vi tài liệu.
+# Đầu vào gồm «width», «height».
+# Điểm gọi trong thân hàm gồm «np.full», «range», «cv2.putText».
+# Kết quả theo kiểu «np.ndarray».
 def _make_sharp_document_image(width: int = 1200, height: int = 800) -> np.ndarray:
     img = np.full((height, width, 3), 245, dtype=np.uint8)
     for y in range(80, height - 80, 45):
@@ -33,6 +41,8 @@ def _make_sharp_document_image(width: int = 1200, height: int = 800) -> np.ndarr
     return img
 
 
+# Xử lý «test_quality_checker_detects_sharp_vs_blurry_and_glare» trong phạm vi «test_pipeline.py».
+# Điểm gọi trong thân hàm gồm «_make_sharp_document_image», «assess_image_quality», «cv2.GaussianBlur», «np.full».
 def test_quality_checker_detects_sharp_vs_blurry_and_glare():
     sharp = _make_sharp_document_image()
     sharp_report = assess_image_quality(sharp)
@@ -51,6 +61,8 @@ def test_quality_checker_detects_sharp_vs_blurry_and_glare():
     assert "OVEREXPOSED" in glare_report.issues
 
 
+# Xử lý «test_preprocessing_pipeline_preserves_shape_and_crops_qr_region» trong phạm vi mã QR.
+# Điểm gọi trong thân hàm gồm «_make_sharp_document_image», «preprocess_document_image».
 def test_preprocessing_pipeline_preserves_shape_and_crops_qr_region():
     img = _make_sharp_document_image()
     result = preprocess_document_image(img, document_kind="IDENTITY_CARD")
@@ -64,6 +76,8 @@ def test_preprocessing_pipeline_preserves_shape_and_crops_qr_region():
     assert qr_crop.shape[1] < result.processed_bgr.shape[1]
 
 
+# Xử lý «test_vietnamese_identity_ocr_parser_extracts_strict_grounded_fields» trong phạm vi định danh · nhận dạng ký tự.
+# Điểm gọi trong thân hàm gồm «parse_vietnamese_identity_ocr», «normalize_iso_date».
 def test_vietnamese_identity_ocr_parser_extracts_strict_grounded_fields():
     sample_lines = [
         {"text": "Số / No.: 001204012345", "confidence": 0.99, "bbox": [[10, 10], [200, 10], [200, 40], [10, 40]]},
@@ -83,6 +97,8 @@ def test_vietnamese_identity_ocr_parser_extracts_strict_grounded_fields():
     assert normalize_iso_date("05.01.2026") == "2026-01-05"
 
 
+# Xử lý «test_contract_layout_analyzer_segments_vietnamese_contract» trong phạm vi hợp đồng · bố cục.
+# Điểm gọi trong thân hàm gồm «analyze_contract_layout», «len».
 def test_contract_layout_analyzer_segments_vietnamese_contract():
     pages = [
         {
@@ -109,6 +125,9 @@ def test_contract_layout_analyzer_segments_vietnamese_contract():
     assert len(summary["tables"]) == 1
 
 
+# Xử lý «test_health_and_quality_endpoint» trong phạm vi «test_pipeline.py».
+# Đầu vào gồm «monkeypatch».
+# Điểm gọi trong thân hàm gồm «monkeypatch.setattr», «TestClient», «client.get», «resp.json», «_make_sharp_document_image», «cv2.imencode».
 def test_health_and_quality_endpoint(monkeypatch):
     monkeypatch.setattr(settings, "api_token", "test-only")
     client = TestClient(app)
@@ -130,6 +149,10 @@ def test_health_and_quality_endpoint(monkeypatch):
     assert q_resp.json()["usableForOcr"] is True
 
 
+# Xử lý «test_ocr_contract_endpoint_returns_lines_for_java_client» trong phạm vi nhận dạng ký tự · hợp đồng.
+# Đầu vào gồm «monkeypatch», «file_type».
+# Điểm gọi trong thân hàm gồm «monkeypatch.setattr», «_make_sharp_document_image», «BytesIO», «save», «Image.fromarray», «cv2.cvtColor».
+# Decorator áp dụng gồm «pytest.mark.parametrize».
 @pytest.mark.parametrize("file_type", ["png", "pdf"])
 def test_ocr_contract_endpoint_returns_lines_for_java_client(monkeypatch, file_type):
     monkeypatch.setattr(settings, "api_token", "test-only")

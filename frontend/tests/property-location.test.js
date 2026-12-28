@@ -1,3 +1,10 @@
+/*
+ * Module Bản đồ và địa chỉ · Kiểm thử.
+ * Bao phủ các hành vi của nhà trọ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «property-location.js», «property-registration.js».
+ * Điểm đọc đầu tiên gồm «getItem».
+ * property-location.test.js · F00875 · docs/modules/M09.md.
+ */
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import {applyLocationSuggestion,lookupPropertyLocation,nearbyPlaces} from '../src/services/property-location.js';
@@ -42,7 +49,7 @@ test('remove full and short Plus Codes from suggested addresses and existing dra
   assert.equal(restorePropertyDraft(draft).addressDetail, area);
 });
 test('host lookup uses the authenticated existing API client; nearby reads are public and cancellable',async()=>{
-  globalThis.sessionStorage={getItem:()=>null};globalThis.localStorage={getItem:()=>null};
+  globalThis.sessionStorage={/* Đọc hoặc tra cứu «getItem» trong phạm vi nhà trọ. */ getItem:()=>null};globalThis.localStorage={/* Đọc hoặc tra cứu «getItem» trong phạm vi nhà trọ. */ getItem:()=>null};
   const controller=new AbortController();
   globalThis.fetch=async(url,options)=>{assert.equal(url,'/api/host/property-registrations/location/resolve');assert.equal(options.method,'POST');assert.deepEqual(JSON.parse(options.body),{input:'https://maps.app.goo.gl/example'});return new Response(JSON.stringify({success:true,data:{latitude:21,longitude:105,places:[],warnings:[]}}));};
   assert.equal((await lookupPropertyLocation('https://maps.app.goo.gl/example',controller.signal)).latitude,21);

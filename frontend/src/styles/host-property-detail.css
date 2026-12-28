@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ · nhà trọ với nhóm bộ chọn như «.host-property-page», «.hp-summary-copy», «.hp-summary-top», «.hp-address».
+ * Được tham chiếu từ «HostPropertyPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-property-detail.css · F00697 · docs/modules/M05.md.
+ */
 /* Detail view uses a familiar system typeface with full Vietnamese support. */
 .host-property-page .hp-detail{--hpd-ink:#182e37;--hpd-muted:#60717c;--hpd-line:#dce5e9;--hpd-action:#0f766e;font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;font-size:.9rem;color:var(--hpd-ink);line-height:1.65}
 .host-property-page .hp-detail .hp-sheet{display:flex;flex-direction:column;gap:20px;border:0;background:none}

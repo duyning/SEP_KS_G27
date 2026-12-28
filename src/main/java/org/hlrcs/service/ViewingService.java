@@ -1,3 +1,11 @@
+/*
+ * Module Xem phòng và lịch hẹn · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho lịch xem phòng · dịch vụ.
+ * Phụ thuộc nội bộ gồm «ViewingRequests.java», «Booking.java», «RoomType.java», «Service.java», «User.java», «ViewingNotification.java», «BookingStatus.java».
+ * Được tham chiếu từ «HostViewingController.java», «ViewingController.java», «ViewingFlowTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ViewingService», «create», «pending», «update», «list», «detail», «cancel».
+ * ViewingService.java · F01872 · docs/modules/M11.md. Bảng liên quan gồm users, bookings, rooms, viewing_notifications. Điểm kích hoạt ngoài HTTP gồm ViewingService.expirePending.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -37,6 +45,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
+/* Cung cấp «ViewingService» trong phạm vi lịch xem phòng · dịch vụ. */
 @Service
 @RequiredArgsConstructor
 public class ViewingService {
@@ -57,6 +66,16 @@ public class ViewingService {
     private final ApplicationEventPublisher events;
     private final ViewingSmsReminders smsReminders;
 
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate», «currentId», «publicType», «request.propertyId», «request.roomTypeId».
+     * Đầu vào gồm «request» · yêu cầu (Create).
+     * Trả về «Viewing».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(owner.getUserId().equals(renter.getUserId())) → dừng bằng ngoại lệ», «(OPEN.contains(existing.getStatus())) → dừng bằng ngoại lệ», «(pendingFor(renter.getUserId(), type.getRoomTypeId()).isPresent()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ViewingController.create».
+     * H09181 · users, bookings.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Viewing create(Create request) {
         // Serialize requests from the same account, including retries arriving on another server.
@@ -76,6 +95,7 @@ public class ViewingService {
         if (existing != null) {
             if (name.equals(existing.getContactName()) && phone.equals(existing.getContactPhone())
                     && Objects.equals(note, existing.getNote())) return Viewing.from(existing);
+            /* Ràng buộc về trạng thái hiện tại. Nếu nhánh này chạy, ngoại lệ ngăn bước bookings.save phía dưới. */
             if (OPEN.contains(existing.getStatus())) {
                 throw new AppException("Bạn đã có yêu cầu xem loại phòng này vào cùng thời điểm.", HttpStatus.CONFLICT);
             }
@@ -93,6 +113,13 @@ public class ViewingService {
         return Viewing.from(booking);
     }
 
+    /*
+     * Thao tác chính đi qua «pendingFor», «currentId», «booking.getRoomType».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «roomTypeId» (Integer).
+     * Trả về «Viewing».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «ViewingController.pending».
+     */
     @Transactional(readOnly = true)
     public Viewing pending(Integer propertyId, Integer roomTypeId) {
         return pendingFor(currentId(), roomTypeId)
@@ -100,11 +127,22 @@ public class ViewingService {
                 .map(Viewing::from).orElse(null);
     }
 
+    /*
+     * Thao tác chính đi qua «currentId», «bookings.existsByBookingIdAndRenter_UserId», «missing», «bookings.findForDecision», «booking.getStatus».
+     * Đầu vào gồm «id» · định danh (Integer), «request» · yêu cầu (Create).
+     * Trả về «Viewing».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(!bookings.existsByBookingIdAndRenter_UserId(id, renterId)) → dừng bằng ngoại lệ», «(booking.getStatus() != BookingStatus.PENDING) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ViewingController.update».
+     * H09183 · bookings, users.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Viewing update(Integer id, Create request) {
         Integer renterId = currentId();
         if (!bookings.existsByBookingIdAndRenter_UserId(id, renterId)) throw missing();
         var booking = bookings.findForDecision(id).orElseThrow(ViewingService::missing);
+        /* Ràng buộc về trạng thái hiện tại. Nếu nhánh này chạy, ngoại lệ ngăn bước booking.setScheduledDate phía dưới. */
         if (booking.getStatus() != BookingStatus.PENDING) {
             throw new AppException("Lịch đã được xử lý và không thể cập nhật.", HttpStatus.CONFLICT);
         }
@@ -133,6 +171,16 @@ public class ViewingService {
         return Viewing.from(booking);
     }
 
+    /*
+     * Thao tác chính đi qua «currentId», «page», «query.strip», «q.length», «Sort.by».
+     * Đầu vào gồm «status» · trạng thái (BookingStatus), «page» · trang kết quả (int), «query» · truy vấn (String), «sort» (String).
+     * Trả về «ViewingPage».
+     * Thực thi trong transaction chỉ đọc.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(q.length() > 100) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ViewingController.list».
+     * H09184 · bookings, rooms.
+     */
     @Transactional(readOnly = true)
     public ViewingPage list(BookingStatus status, int page, String query, String sort) {
         Integer userId = currentId();
@@ -161,17 +209,36 @@ public class ViewingService {
                 new ViewingSummary(counts, upcoming, total - upcoming - counts.getOrDefault(BookingStatus.PENDING, 0L)));
     }
 
+    /*
+     * Thao tác chính đi qua «bookings.findByBookingIdAndRenter_UserId», «currentId».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Trả về «Viewing».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «ViewingController.detail».
+     * H09185 · bookings.
+     */
     @Transactional(readOnly = true)
     public Viewing detail(Integer id) {
         return bookings.findByBookingIdAndRenter_UserId(id, currentId()).map(Viewing::from)
                 .orElseThrow(ViewingService::missing);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «bookings.existsByBookingIdAndRenter_UserId», «renter.getUserId», «missing», «bookings.findForDecision».
+     * Đầu vào gồm «id» · định danh (Integer), «request» · yêu cầu (Cancel).
+     * Trả về «Viewing».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(!bookings.existsByBookingIdAndRenter_UserId(id, renter.getUserId())) → dừng bằng ngoại lệ», «(booking.getStatus() != BookingStatus.PENDING) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ViewingController.cancel».
+     * H09186 · bookings.
+     */
     @Transactional
     public Viewing cancel(Integer id, Cancel request) {
         var renter = auth.getCurrentUser();
         if (!bookings.existsByBookingIdAndRenter_UserId(id, renter.getUserId())) throw missing();
         var booking = bookings.findForDecision(id).orElseThrow(ViewingService::missing);
+        /* Ràng buộc về trạng thái hiện tại. Nếu nhánh này chạy, ngoại lệ ngăn bước booking.setStatus phía dưới. */
         if (booking.getStatus() != BookingStatus.PENDING) {
             throw new AppException("Chỉ lịch đang chờ xác nhận mới có thể hủy.", HttpStatus.CONFLICT);
         }
@@ -188,11 +255,27 @@ public class ViewingService {
         return Viewing.from(booking);
     }
 
+    /*
+     * Thao tác chính đi qua «decide», «auth.getCurrentUser».
+     * Đầu vào gồm «id» · định danh (Integer), «request» · yêu cầu (Decision).
+     * Trả về «Viewing».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «HostViewingController.decide», «ViewingService.decide», «ViewingService.approveBatch».
+     */
     @Transactional
     public Viewing decide(Integer id, Decision request) {
         return decide(id, request, auth.getCurrentUser());
     }
 
+    /*
+     * Thao tác chính đi qua «request.from», «request.to», «request.items», «item.expectedScheduledDate», «scheduledMinute.isBefore».
+     * Đầu vào gồm «request» · yêu cầu (BatchApproval).
+     * Trả về «List<Viewing>».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(!request.from().toLocalDate().equals(request.to().toLocalDate()) || !request.to().isAfter(request.from())) → dừng bằng ngoại lệ», «(request.items().stream().map(ApprovalItem::bookingId).distinct().count() != request.items().size()) → dừng bằng ngoại lệ», «(scheduledMinute.isBefore(request.from()) || scheduledMinute.isAfter(request.to())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostViewingController.approveBatch».
+     */
     @Transactional
     public List<Viewing> approveBatch(BatchApproval request) {
         if (!request.from().toLocalDate().equals(request.to().toLocalDate()) || !request.to().isAfter(request.from())) {
@@ -213,6 +296,15 @@ public class ViewingService {
                 .toList();
     }
 
+    /*
+     * Thao tác chính đi qua «LocalDateTime.now», «Boolean.TRUE.equals», «request.vacanciesConfirmed», «request.from», «request.to».
+     * Đầu vào gồm «request» · yêu cầu (org.hlrcs.dto.request.ViewingRequests.Availability).
+     * Trả về «List<Viewing>» với các giá trị trực tiếp như «result».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(!Boolean.TRUE.equals(request.vacanciesConfirmed())) → dừng bằng ngoại lệ», «(all.isEmpty() || all.size() > 100 || all.stream().map((i)->i.bookingId()).distinct().count() != all.size()) → dừng bằng ngoại lệ», «(!bookings.existsByBookingIdAndRoomType_Property_Owner_UserId(item.bookingId(), host.getUserId())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostViewingController.availability».
+     */
     /** Explicit snapshot of the displayed day: do not silently touch newly arrived or edited requests. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public List<Viewing> applyAvailability(org.hlrcs.dto.request.ViewingRequests.Availability request) {
@@ -264,6 +356,16 @@ public class ViewingService {
         return result;
     }
 
+    /*
+     * Thao tác chính đi qua «currentId», «bookings.existsByBookingIdAndRenter_UserId», «missing», «bookings.findForDecision», «request.accept».
+     * Đầu vào gồm «id» · định danh (Integer), «request» · yêu cầu (org.hlrcs.dto.request.ViewingRequests.OfferResponse).
+     * Trả về «Viewing».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(!bookings.existsByBookingIdAndRenter_UserId(id, renterId)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ViewingController.respondOffer».
+     * H09190 · bookings, users.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Viewing respondOffer(Integer id, org.hlrcs.dto.request.ViewingRequests.OfferResponse request) {
         var renterId = currentId();
@@ -300,16 +402,37 @@ public class ViewingService {
         return Viewing.from(booking);
     }
 
+    /*
+     * Thao tác chính đi qua «booking.getRoomType», «rooms.findFirstByRoomTypeAndPropertyAndStatusAndPublicVisibleTrueOrderByRoomIdAsc», «type.getProperty».
+     * Đầu vào gồm «booking» (Booking).
+     * Có nhánh phát sinh «AppException».
+     * Điểm gọi trong mã gồm «ViewingService.applyAvailability», «ViewingService.respondOffer».
+     * H09191 · rooms.
+     */
     private void requireVacancy(Booking booking) {
         var type = booking.getRoomType();
         if (rooms.findFirstByRoomTypeAndPropertyAndStatusAndPublicVisibleTrueOrderByRoomIdAsc(type, type.getProperty(), "VACANT").isEmpty())
             throw new AppException("Loại phòng này đã hết phòng trống. Chủ trọ cần cập nhật lại tình trạng phòng.", HttpStatus.CONFLICT);
     }
 
+    /*
+     * Thao tác chính đi qua «booking.setOfferFrom», «booking.setOfferTo», «booking.setOfferExpiresAt».
+     * Đầu vào gồm «booking» (Booking).
+     * Điểm gọi trong mã gồm «ViewingService.update», «ViewingService.cancel», «ViewingService.respondOffer».
+     */
     private static void clearOffer(Booking booking) {
         booking.setOfferFrom(null); booking.setOfferTo(null); booking.setOfferExpiresAt(null);
     }
 
+    /*
+     * Thao tác chính đi qua «bookings.existsByBookingIdAndRoomType_Property_Owner_UserId», «host.getUserId», «missing», «bookings.findForDecision», «booking.getRoomType».
+     * Đầu vào gồm «id» · định danh (Integer), «request» · yêu cầu (Decision), «host» (User).
+     * Trả về «Viewing».
+     * Có nhánh phát sinh «BadRequestException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(!bookings.existsByBookingIdAndRoomType_Property_Owner_UserId(id, host.getUserId())) → dừng bằng ngoại lệ», «(!booking.getRoomType().getProperty().getOwner().getUserId().equals(host.getUserId())) → dừng bằng ngoại lệ», «(decision != BookingStatus.APPROVED && decision != BookingStatus.REJECTED) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostViewingController.decide», «ViewingService.decide», «ViewingService.approveBatch».
+     * H09193 · bookings, rooms.
+     */
     private Viewing decide(Integer id, Decision request, User host) {
         // Scope before locking so another host cannot use this endpoint to lock a foreign request.
         if (!bookings.existsByBookingIdAndRoomType_Property_Owner_UserId(id, host.getUserId())) throw missing();
@@ -324,6 +447,7 @@ public class ViewingService {
         if (decision == BookingStatus.REJECTED && reason == null) {
             throw new BadRequestException("Vui lòng nhập lý do từ chối.");
         }
+        /* Ràng buộc về trạng thái hiện tại. Nếu nhánh này chạy, ngoại lệ ngăn bước booking.setStatus phía dưới. */
         if (booking.getStatus() != BookingStatus.PENDING) {
             throw new AppException("Yêu cầu này đã được xử lý. Vui lòng tải lại kết quả.", HttpStatus.CONFLICT);
         }
@@ -355,6 +479,14 @@ public class ViewingService {
         return Viewing.from(booking);
     }
 
+    /*
+     * Thao tác chính đi qua «currentId», «page», «notifications.findByRecipient_UserIdAndReadFalse», «notifications.findByRecipient_UserId», «result.map».
+     * Đầu vào gồm «unread» (boolean), «page» · trang kết quả (int).
+     * Trả về «Inbox».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «ViewingController.inbox».
+     * H09194 · viewing_notifications.
+     */
     @Transactional(readOnly = true)
     public Inbox inbox(boolean unread, int page) {
         var id = currentId();
@@ -365,6 +497,14 @@ public class ViewingService {
                 notifications.countByRecipient_UserIdAndReadFalse(id));
     }
 
+    /*
+     * Thao tác chính đi qua «notifications.findByNotificationIdAndRecipient_UserId», «currentId», «notification.setRead», «realtime.record», «notification.getNotificationId».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Trả về «Notification».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «ViewingController.markRead».
+     * H09195 · viewing_notifications.
+     */
     @Transactional
     public Notification markRead(Integer id) {
         var notification = notifications.findByNotificationIdAndRecipient_UserId(id, currentId())
@@ -375,6 +515,12 @@ public class ViewingService {
         return Notification.from(notification);
     }
 
+    /*
+     * Thao tác chính đi qua «notifications.save», «ViewingNotification.builder», «booking.getOfferRevision», «booking.getRoomType», «LocalDateTime.now».
+     * Đầu vào gồm «booking» (Booking), «recipient» (User), «event» · sự kiện (Event), «content» (String).
+     * Điểm gọi trong mã gồm «ViewingService.create», «ViewingService.cancel», «ViewingService.applyAvailability».
+     * H09196 · viewing_notifications.
+     */
     private void notify(Booking booking, User recipient, Event event, String content) {
         var notification=notifications.save(ViewingNotification.builder().booking(booking).recipient(recipient)
                 .event(event).occurrence(event == Event.TIME_OFFERED || event == Event.OFFER_DECLINED || event == Event.OFFER_ACCEPTED ? booking.getOfferRevision() : 0)
@@ -384,17 +530,36 @@ public class ViewingService {
         publishChange(booking);
     }
 
+    /*
+     * Thao tác chính đi qua «realtime.record», «booking.getBookingId», «java.util.List.of», «booking.getRenter», «booking.getRoomType».
+     * Đầu vào gồm «booking» (Booking).
+     * Điểm gọi trong mã gồm «ViewingService.update», «ViewingService.notify».
+     */
     private void publishChange(Booking booking) {
         realtime.record("booking.updated",booking.getBookingId(),java.util.List.of("user:"+booking.getRenter().getUserId(),"user:"+booking.getRoomType().getProperty().getOwner().getUserId()));
         events.publishEvent(new ViewingUpdates.Changed(booking.getRenter().getUserId()));
         events.publishEvent(new ViewingUpdates.Changed(booking.getRoomType().getProperty().getOwner().getUserId()));
     }
 
+    /*
+     * Thao tác chính đi qua «bookings.findFirstByRenter_UserIdAndRoomType_RoomTypeIdAndStatusOrderByBookingIdDesc».
+     * Đầu vào gồm «renterId» (Integer), «roomTypeId» (Integer).
+     * Trả về «java.util.Optional<Booking>».
+     * Điểm gọi trong mã gồm «ViewingService.create», «ViewingService.pending».
+     * H09198 · bookings.
+     */
     private java.util.Optional<Booking> pendingFor(Integer renterId, Integer roomTypeId) {
         return bookings.findFirstByRenter_UserIdAndRoomType_RoomTypeIdAndStatusOrderByBookingIdDesc(
                 renterId, roomTypeId, BookingStatus.PENDING);
     }
 
+    /*
+     * Thao tác chính đi qua «roomTypes.findOne», «PublicAccommodationPolicy.visible», «cb.and», «cb.equal», «root.get».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «roomTypeId» (Integer).
+     * Trả về «RoomType».
+     * Điểm gọi trong mã gồm «ViewingService.create», «ViewingService.update», «ViewingService.applyAvailability».
+     * H09199 · room_types.
+     */
     private RoomType publicType(Integer propertyId, Integer roomTypeId) {
         return roomTypes.findOne(PublicAccommodationPolicy.visible().and((root, query, cb) -> cb.and(
                 cb.equal(root.get("roomTypeId"), roomTypeId),
@@ -402,6 +567,13 @@ public class ViewingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Nhà trọ hoặc loại phòng không còn được công khai."));
     }
 
+    /*
+     * Thao tác chính đi qua «LocalDateTime.now», «now.plusMinutes», «bookings.findReviewDueIds», «PageRequest.of», «dueIds.addAll».
+     * Thực thi trong transaction do Spring quản lý.
+     * Spring gọi định kỳ theo cấu hình trong @Scheduled.
+     * Điểm gọi trong mã gồm «ViewingFlowTests.enforcesLeadTimeAndCancelsOnlyPendingRequestsAtTheDeadline», «ViewingFlowTests.proposalDeadlineOverridesOriginalExpiryAndUpdateInvalidatesOffer».
+     * H09200 · bookings.
+     */
     @Scheduled(fixedDelayString = "${app.viewing.expiration-interval-ms:5000}",
                initialDelayString = "${app.viewing.expiration-initial-delay-ms:5000}")
     @Transactional
@@ -423,6 +595,12 @@ public class ViewingService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «booking.getOfferFrom», «booking.getOfferExpiresAt», «booking.getScheduledDate», «now.plusMinutes».
+     * Đầu vào gồm «booking» (Booking), «now» (LocalDateTime).
+     * Có nhánh phát sinh «AppException».
+     * Điểm gọi trong mã gồm «ViewingService.update», «ViewingService.cancel», «ViewingService.applyAvailability».
+     */
     private static void requireReviewWindow(Booking booking, LocalDateTime now) {
         if (booking.getOfferFrom() != null ? !booking.getOfferExpiresAt().isAfter(now)
                 : !booking.getScheduledDate().isAfter(now.plusMinutes(REVIEW_LEAD_MINUTES))) {
@@ -430,12 +608,27 @@ public class ViewingService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «date.isBefore», «now.plusMinutes», «date.toLocalDate», «now.toLocalDate».
+     * Đầu vào gồm «date» · ngày (LocalDateTime), «now» (LocalDateTime).
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(date.isBefore(now.plusMinutes(BOOKING_LEAD_MINUTES)) || date.toLocalDate().isAfter(now.toLocalDate().plusDays(30))) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ViewingService.create», «ViewingService.update», «ViewingService.applyAvailability».
+     */
     private static void validateDate(LocalDateTime date, LocalDateTime now) {
         if (date.isBefore(now.plusMinutes(BOOKING_LEAD_MINUTES)) || date.toLocalDate().isAfter(now.toLocalDate().plusDays(30))) {
             throw new BadRequestException("Chọn giờ hẹn cách hiện tại ít nhất 30 phút và tối đa 30 ngày tới theo giờ Việt Nam.");
         }
     }
 
+    /*
+     * Thao tác chính đi qua «value.replaceAll», «phone.matches», «phone.startsWith», «phone.substring».
+     * Đầu vào gồm «value» (String).
+     * Trả về «String».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(!phone.matches(…)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ViewingService.create», «ViewingService.update».
+     */
     private static String contactPhone(String value) {
         String phone = value.replaceAll("[\\s.()-]", "");
         if (!phone.matches("(?:0|\\+84)[35789]\\d{8}")) {
@@ -444,19 +637,43 @@ public class ViewingService {
         return phone.startsWith("+84") ? "0" + phone.substring(3) : phone;
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser».
+     * Trả về «Integer».
+     * Điểm gọi trong mã gồm «ViewingService.create», «ViewingService.pending», «ViewingService.update».
+     */
     private Integer currentId() {
         return auth.getCurrentUser().getUserId();
     }
 
+    /*
+     * Thao tác chính đi qua «PageRequest.of», «Sort.by».
+     * Đầu vào gồm «page» · trang kết quả (int), «idColumn» (String).
+     * Trả về «PageRequest».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(page < 0 || page > Integer.MAX_VALUE / 20) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ViewingService.list», «ViewingService.inbox».
+     */
     private static PageRequest page(int page, String idColumn) {
         if (page < 0 || page > Integer.MAX_VALUE / 20) throw new BadRequestException("Trang không hợp lệ.");
         return PageRequest.of(page, 20, Sort.by(Sort.Direction.DESC, idColumn));
     }
 
+    /*
+     * Thao tác chính đi qua «value.isBlank», «value.strip».
+     * Đầu vào gồm «value» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «ViewingService.create», «ViewingService.update», «ViewingService.cancel».
+     */
     private static String optionalText(String value) {
         return value == null || value.isBlank() ? null : value.strip();
     }
 
+    /*
+     * Xử lý «missing» trong phạm vi lịch xem phòng · dịch vụ.
+     * Trả về «ResourceNotFoundException».
+     * Điểm gọi trong mã gồm «ViewingService.update», «ViewingService.cancel», «ViewingService.applyAvailability».
+     */
     private static ResourceNotFoundException missing() {
         return new ResourceNotFoundException("Không tìm thấy yêu cầu xem phòng.");
     }

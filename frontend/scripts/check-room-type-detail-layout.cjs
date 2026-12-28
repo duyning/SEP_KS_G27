@@ -1,3 +1,8 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-room-type-detail-layout.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * check-room-type-detail-layout.cjs · F00108 · docs/modules/M05.md.
+ */
 // Isolated browser contracts; no real database reads or writes.
 const assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');

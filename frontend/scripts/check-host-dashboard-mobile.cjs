@@ -1,3 +1,9 @@
+/*
+ * Module Gói chủ trọ và quản trị · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-host-dashboard-mobile.cjs» cho gói chủ trọ và quản trị.
+ * Điểm đọc đầu tiên gồm «ok», «fits».
+ * check-host-dashboard-mobile.cjs · F00055 · docs/modules/M07.md.
+ */
 // UI fixtures are intercepted in the browser; this check never writes to the database.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -30,6 +36,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     await page.route('http://127.0.0.1:5173/api/**', async route => {
       const request = route.request(), url = new URL(request.url()).pathname;
       assert.equal(request.method(), 'GET', 'Dashboard only reads API data');
+      /*
+       * Điểm gọi chính gồm «route.fulfill».
+       * Nhận «value» từ bên gọi.
+       */
       const ok = value => route.fulfill({ json: { success: true, data: value } });
       if (url === '/api/auth/me') return ok({ userId: 8, role: 'ROOM_HOST', fullName: 'Trần Nguyễn Gia Huy', email: 'host.long.email@example.test' });
       if (url.endsWith('/eligibility')) return eligibilityFailed
@@ -42,6 +52,11 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       }
       throw Error('Unexpected API: ' + url);
     });
+    /*
+     * Điểm gọi chính gồm «assert.ok», «page.evaluate», «evaluateAll», «page.locator», «map», «nodes.filter».
+     * Nhận «label» từ bên gọi.
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     const fits = async label => {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), label + ': no horizontal overflow');
       const escaped = await page.locator('.kpi-card, .btn-quick-action, #viewingRequestsTable tbody tr, .my-prop-row, .host-empty-action').evaluateAll(nodes => nodes.filter(node => {

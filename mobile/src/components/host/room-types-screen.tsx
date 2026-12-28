@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý phòng · loại.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «host-ui.tsx», «management-ui.tsx», «room-type-editor-sheets.tsx», «room-types-sheets.tsx», «motion.ts».
+ * Được tham chiếu từ «room-types.tsx», «property-management.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomTypesScreen», «RoomTypesContent», «handleSelectProperty», «propertyTypes», «propertyRooms», «overview», «displayedRows».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * room-types-screen.tsx · F01081 · docs/modules/M05.md.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -35,6 +44,11 @@ import {
   RoomTypeFilterSheet,
 } from './room-types-sheets';
 
+/*
+ * Điểm gọi chính gồm «useLocalSearchParams».
+ * Nhận «{ scopedPropertyId, onBack, }: { scopedPropertyId?: string onBack?(): void } = {}» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomTypesScreen({
   scopedPropertyId,
   onBack,
@@ -49,11 +63,18 @@ export function RoomTypesScreen({
       key={`${initialPropertyId || 'all'}:${params.notice || ''}`}
       initialPropertyId={initialPropertyId}
       initialNotice={params.notice}
-      onBack={onBack}
+      /* onBack của RoomTypesContent chuyển tới onBack. E05540. Tra nơi truyền E04098. */ onBack={onBack}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!hasTypesData || propertyId == null», «!hasRoomsData || propertyId == null», «filter !== 'ALL'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useFocusEffect», «useCallback [host.store]», «useEffect []».
+ * Điểm gọi chính gồm «useHost», «useReducedMotionPreference», «useManagedProperty», «host.store.refresh», «useState», «useRef».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomTypesContent({
   initialPropertyId,
   initialNotice,
@@ -74,26 +95,42 @@ function RoomTypesContent({
     }, [host.store])
   );
 
+  /* Trạng thái «search» được cập nhật qua «setSearch». K04684 · Nơi đặt lại gồm resetAllFilters. */
   const [search, setSearch] = useState('');
+  /* Trạng thái «filter» được cập nhật qua «setFilter». K04685 · Nơi đặt lại gồm resetAllFilters. */
   const [filter, setFilter] = useState<RoomTypeFilterKey>('ALL');
+  /* Trạng thái «sort» được cập nhật qua «setSort». K04686 · Nơi đặt lại gồm resetAllFilters. */
   const [sort, setSort] = useState<RoomTypeSortKey>('NEWEST');
+  /* Trạng thái «filterSheetOpen» được cập nhật qua «setFilterSheetOpen». */
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
 
   // Availability confirmation sheet state + property-switch guard
+  /* Trạng thái «confirmTarget» được cập nhật qua «setConfirmTarget». K04688 · Nơi đặt lại gồm handleSelectProperty, handleOpenConfirm, handleConfirmSubmit. */
   const [confirmTarget, setConfirmTarget] = useState<HostRoomType | null>(null);
+  /* Trạng thái «confirmBusy» được cập nhật qua «setConfirmBusy». K04689 · Nơi đặt lại gồm handleSelectProperty, handleConfirmSubmit. */
   const [confirmBusy, setConfirmBusy] = useState(false);
+  /* Trạng thái «confirmError» được cập nhật qua «setConfirmError». K04690 · Nơi đặt lại gồm handleSelectProperty, handleOpenConfirm, handleConfirmSubmit. */
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  /* Trạng thái «confirmBanner» được cập nhật qua «setConfirmBanner». K04691 · Nơi đặt lại gồm handleSelectProperty, handleOpenDelete, handleDeleteSubmit. */
   const [confirmBanner, setConfirmBanner] = useState<string | null>(initialNotice || null);
+  /* Giữ «confirmLock» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const confirmLock = useRef(false);
 
   // Overflow menu & safe delete sheet state
+  /* Trạng thái «menuTarget» được cập nhật qua «setMenuTarget». K04693 · Nơi đặt lại gồm handleSelectProperty. */
   const [menuTarget, setMenuTarget] = useState<HostRoomType | null>(null);
+  /* Trạng thái «deleteTarget» được cập nhật qua «setDeleteTarget». K04694 · Nơi đặt lại gồm handleSelectProperty, handleOpenDelete, handleDeleteSubmit. */
   const [deleteTarget, setDeleteTarget] = useState<HostRoomType | null>(null);
+  /* Trạng thái «deleteBusy» được cập nhật qua «setDeleteBusy». K04695 · Nơi đặt lại gồm handleSelectProperty, handleDeleteSubmit. */
   const [deleteBusy, setDeleteBusy] = useState(false);
+  /* Trạng thái «deleteError» được cập nhật qua «setDeleteError». K04696 · Nơi đặt lại gồm handleSelectProperty, handleOpenDelete, handleDeleteSubmit. */
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  /* Giữ «deleteLock» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const deleteLock = useRef(false);
 
+  /* Giữ «activePropertyRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const activePropertyRef = useRef<number | undefined>(propertyId);
+  /* Giữ «mountedRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -107,6 +144,13 @@ function RoomTypesContent({
     activePropertyRef.current = propertyId;
   }, [propertyId]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «nextPropertyId === propertyId».
+   * Nhận «nextPropertyId: number» từ bên gọi.
+   * Điểm gọi chính gồm «select».
+   * Các lời gọi cập nhật gồm «setConfirmTarget», «setConfirmError», «setConfirmBanner», «setConfirmBusy», «setMenuTarget», «setDeleteTarget».
+   * H04716 nhận thao tác từ E05541.
+   */
   const handleSelectProperty = (nextPropertyId: number) => {
     if (nextPropertyId === propertyId) return;
     activePropertyRef.current = nextPropertyId;
@@ -127,21 +171,35 @@ function RoomTypesContent({
   const hasRoomsData = Boolean(host.data.rooms);
 
   // Authoritative property-level lists (NEVER filtered)
+  /* Tính lại «propertyTypes» khi phụ thuộc thay đổi, gồm «hasTypesData», «host.data.roomTypes.roomTypes», «propertyId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!hasTypesData || propertyId == null».
+   * Điểm gọi chính gồm «filter».
+   */
   const propertyTypes = useMemo(() => {
     if (!hasTypesData || propertyId == null) return undefined;
     return (host.data.roomTypes?.roomTypes || []).filter(item => item.propertyId === propertyId);
   }, [hasTypesData, host.data.roomTypes?.roomTypes, propertyId]);
 
+  /* Tính lại «propertyRooms» khi phụ thuộc thay đổi, gồm «hasRoomsData», «host.data.rooms.rooms», «propertyId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!hasRoomsData || propertyId == null».
+   * Điểm gọi chính gồm «filter».
+   */
   const propertyRooms = useMemo(() => {
     if (!hasRoomsData || propertyId == null) return undefined;
     return (host.data.rooms?.rooms || []).filter(room => room.propertyId === propertyId);
   }, [hasRoomsData, host.data.rooms?.rooms, propertyId]);
 
+  /* Tính lại «overview» khi phụ thuộc thay đổi, gồm «propertyTypes», «propertyRooms». */
+  /* Điểm gọi chính gồm «propertyRoomTypesOverview». */
   const overview = useMemo(
     () => propertyRoomTypesOverview(propertyTypes, propertyRooms),
     [propertyTypes, propertyRooms]
   );
 
+  /* Tính lại «displayedRows» khi phụ thuộc thay đổi, gồm «propertyTypes», «propertyRooms», «search», «filter», «sort». */
+  /* Điểm gọi chính gồm «filterAndSortHostRoomTypes». */
   const displayedRows = useMemo(
     () =>
       filterAndSortHostRoomTypes(propertyTypes || [], propertyRooms, {
@@ -155,12 +213,22 @@ function RoomTypesContent({
   const activeFilterCount = (filter !== 'ALL' ? 1 : 0) + (sort !== 'NEWEST' ? 1 : 0);
   const hasQueryOrFilter = search.trim().length > 0 || activeFilterCount > 0;
 
+  /*
+   * Xử lý «resetAllFilters» trong phạm vi phòng · loại.
+   * Các lời gọi cập nhật gồm «setSearch», «setFilter», «setSort».
+   * H04721 nhận thao tác từ E05547, E05554.
+   */
   const resetAllFilters = () => {
     setSearch('');
     setFilter('ALL');
     setSort('NEWEST');
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «host.allowed && propertyId != null».
+   * Điểm gọi chính gồm «router.push», «String».
+   * H04722 nhận thao tác từ E05549, E05555.
+   */
   const openRoomSetup = () => {
     if (host.allowed && propertyId != null) {
       router.push({
@@ -170,6 +238,11 @@ function RoomTypesContent({
     }
   };
 
+  /*
+   * Điểm gọi chính gồm «router.push», «String».
+   * Nhận «item: HostRoomType» từ bên gọi.
+   * H04723 nhận thao tác từ E05551, E05562.
+   */
   const openDetail = (item: HostRoomType) => {
     router.push({
       pathname: '/host/room-type-detail',
@@ -177,6 +250,11 @@ function RoomTypesContent({
     });
   };
 
+  /*
+   * Điểm gọi chính gồm «router.push», «String».
+   * Nhận «item: HostRoomType» từ bên gọi.
+   * H04724 nhận thao tác từ E05559, E05563, E05567.
+   */
   const openRoomsForType = (item: HostRoomType) => {
     router.push({
       pathname: '/host/rooms',
@@ -184,6 +262,11 @@ function RoomTypesContent({
     });
   };
 
+  /*
+   * Điểm gọi chính gồm «router.push», «String».
+   * Nhận «item: HostRoomType» từ bên gọi.
+   * H04725 nhận thao tác từ E05564.
+   */
   const openEditType = (item: HostRoomType) => {
     router.push({
       pathname: '/host/room-type',
@@ -191,12 +274,25 @@ function RoomTypesContent({
     });
   };
 
+  /*
+   * Xử lý thao tác «handleOpenDelete» trong phạm vi phòng · loại.
+   * Nhận «item: HostRoomType» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setDeleteTarget», «setDeleteError», «setConfirmBanner».
+   * H04726 nhận thao tác từ E05565.
+   */
   const handleOpenDelete = (item: HostRoomType) => {
     setDeleteTarget(item);
     setDeleteError(null);
     setConfirmBanner(null);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!deleteTarget || deleteLock.current», «!mountedRef.current || activePropertyRef.current !== requestedPropertyId», «err instanceof Error».
+   * Điểm gọi chính gồm «host.store.mutate», «deleteHostRoomType», «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setDeleteBusy», «setDeleteError», «setDeleteTarget», «setConfirmBanner».
+   * Xử lý lỗi qua «err».
+   * H04727 nhận thao tác từ E05568.
+   */
   const handleDeleteSubmit = async () => {
     if (!deleteTarget || deleteLock.current) return;
     const targetType = deleteTarget;
@@ -238,12 +334,25 @@ function RoomTypesContent({
     }
   };
 
+  /*
+   * Xử lý thao tác «handleOpenConfirm» trong phạm vi phòng · loại.
+   * Nhận «item: HostRoomType» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setConfirmTarget», «setConfirmError», «setConfirmBanner».
+   * H04728 nhận thao tác từ E05553.
+   */
   const handleOpenConfirm = (item: HostRoomType) => {
     setConfirmTarget(item);
     setConfirmError(null);
     setConfirmBanner(null);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!confirmTarget || confirmLock.current», «!mountedRef.current || activePropertyRef.current !== requestedPropertyId», «err instanceof Error».
+   * Điểm gọi chính gồm «host.store.mutate», «confirmRoomTypeAvailability».
+   * Các lời gọi cập nhật gồm «setConfirmBusy», «setConfirmError», «setConfirmTarget», «setConfirmBanner».
+   * Xử lý lỗi qua «err».
+   * H04729 nhận thao tác từ E05560.
+   */
   const handleConfirmSubmit = async () => {
     if (!confirmTarget || confirmLock.current) return;
     const targetType = confirmTarget;
@@ -284,16 +393,31 @@ function RoomTypesContent({
     }
   };
 
+  /* Tính lại «confirmInventory» khi phụ thuộc thay đổi, gồm «confirmTarget», «propertyRooms». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «confirmTarget».
+   * Điểm gọi chính gồm «roomTypeInventory».
+   */
   const confirmInventory = useMemo(
     () => (confirmTarget ? roomTypeInventory(confirmTarget, propertyRooms) : null),
     [confirmTarget, propertyRooms]
   );
 
+  /* Tính lại «menuInventory» khi phụ thuộc thay đổi, gồm «menuTarget», «propertyRooms». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «menuTarget».
+   * Điểm gọi chính gồm «roomTypeInventory».
+   */
   const menuInventory = useMemo(
     () => (menuTarget ? roomTypeInventory(menuTarget, propertyRooms) : null),
     [menuTarget, propertyRooms]
   );
 
+  /* Tính lại «deleteInventory» khi phụ thuộc thay đổi, gồm «deleteTarget», «propertyRooms». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «deleteTarget».
+   * Điểm gọi chính gồm «roomTypeInventory».
+   */
   const deleteInventory = useMemo(
     () => (deleteTarget ? roomTypeInventory(deleteTarget, propertyRooms) : null),
     [deleteTarget, propertyRooms]
@@ -310,7 +434,7 @@ function RoomTypesContent({
         <CompactPropertyPicker
           properties={properties}
           property={property}
-          onSelect={handleSelectProperty}
+          /* hiển thị phụ thuộc properties.length > 0 · xét nextPropertyId === propertyId · cập nhật qua setConfirmTarget, setConfirmError, setConfirmBanner. E05541 → H04716. */ onSelect={handleSelectProperty}
         />
       )}
 
@@ -341,7 +465,7 @@ function RoomTypesContent({
             <AnimatedPressable
               accessibilityLabel="Thử lại tải danh sách loại phòng"
               style={s.retryBtn}
-              onPress={() => {
+              /* hiển thị phụ thuộc loadError. E05542. */ onPress={() => {
                 void host.store.refresh();
               }}
             >
@@ -360,7 +484,7 @@ function RoomTypesContent({
           <AnimatedPressable
             accessibilityLabel="Đóng thông báo"
             style={s.bannerDismiss}
-            onPress={() => setConfirmBanner(null)}
+            /* hiển thị phụ thuộc confirmBanner · cập nhật qua setConfirmBanner. E05543. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setConfirmBanner(null)}
           >
             <Feather name="x" size={15} color={c.primaryDark} />
           </AnimatedPressable>
@@ -375,7 +499,7 @@ function RoomTypesContent({
               <Feather name="search" size={17} color={c.textSecondary} />
               <TextInput
                 value={search}
-                onChangeText={setSearch}
+                /* «Tìm loại phòng…» · hiển thị phụ thuộc propertyTypes && propertyTypes.length > 0 · cập nhật qua setSearch. E05544. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setSearch}
                 placeholder="Tìm loại phòng…"
                 placeholderTextColor={c.placeholder}
                 accessibilityLabel="Tìm loại phòng"
@@ -386,7 +510,7 @@ function RoomTypesContent({
                 <AnimatedPressable
                   accessibilityLabel="Xóa từ khóa tìm kiếm"
                   style={s.clearBtn}
-                  onPress={() => setSearch('')}
+                  /* hiển thị phụ thuộc search.length > 0 · cập nhật qua setSearch. E05545. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSearch('')}
                 >
                   <Feather name="x" size={15} color={c.textSecondary} />
                 </AnimatedPressable>
@@ -399,7 +523,7 @@ function RoomTypesContent({
                 activeFilterCount > 0 ? `, đang áp dụng ${activeFilterCount} tiêu chí` : ''
               }`}
               style={[s.filterBtn, activeFilterCount > 0 && s.filterBtnActive]}
-              onPress={() => setFilterSheetOpen(true)}
+              /* hiển thị phụ thuộc propertyTypes && propertyTypes.length > 0 · cập nhật qua setFilterSheetOpen. E05546. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setFilterSheetOpen(true)}
             >
               <Feather
                 name="sliders"
@@ -428,7 +552,7 @@ function RoomTypesContent({
               <AnimatedPressable
                 accessibilityLabel="Đặt lại tìm kiếm và bộ lọc"
                 style={s.resetLink}
-                onPress={resetAllFilters}
+                /* hiển thị phụ thuộc hasQueryOrFilter · cập nhật qua setSearch, setFilter, setSort. E05547 → H04721. */ onPress={resetAllFilters}
               >
                 <Text style={s.resetLinkText}>Đặt lại</Text>
               </AnimatedPressable>
@@ -450,7 +574,7 @@ function RoomTypesContent({
           <AnimatedPressable
             accessibilityLabel="Quay lại"
             style={s.backBtn}
-            onPress={onBack}
+            /* hiển thị phụ thuộc onBack. E05548. */ onPress={onBack}
           >
             <Feather name="arrow-left" size={20} color={c.forestInk} />
           </AnimatedPressable>
@@ -464,7 +588,7 @@ function RoomTypesContent({
             accessibilityLabel="Thêm loại phòng mới"
             accessibilityHint="Mở màn Thiết lập phòng"
             style={s.addBtn}
-            onPress={openRoomSetup}
+            /* hiển thị phụ thuộc canCreate · xét host.allowed && propertyId != null. E05549 → H04722. */ onPress={openRoomSetup}
           >
             <Feather name="plus" size={16} color="#FFFFFF" />
             <Text style={s.addBtnText}>Thêm loại</Text>
@@ -480,7 +604,7 @@ function RoomTypesContent({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           refreshing={host.loading}
-          onRefresh={() => {
+          /* hiển thị phụ thuộc nhánh của host.allowed. E05550. */ onRefresh={() => {
             void host.store.refresh();
           }}
           contentContainerStyle={s.listContent}
@@ -493,9 +617,9 @@ function RoomTypesContent({
               propertyRooms={propertyRooms}
               imageToken={host.imageToken}
               reducedMotion={reducedMotion}
-              onPressDetail={() => openDetail(item)}
-              onPressMenu={() => setMenuTarget(item)}
-              onPressConfirm={() => handleOpenConfirm(item)}
+              /* hiển thị phụ thuộc nhánh của host.allowed. E05551 → H04723. */ onPressDetail={() => openDetail(item)}
+              /* hiển thị phụ thuộc nhánh của host.allowed · cập nhật qua setMenuTarget. E05552. Setter cục bộ, xem effect khi giá trị đổi. */ onPressMenu={() => setMenuTarget(item)}
+              /* hiển thị phụ thuộc nhánh của host.allowed · cập nhật qua setConfirmTarget, setConfirmError, setConfirmBanner. E05553 → H04728. */ onPressConfirm={() => handleOpenConfirm(item)}
             />
           )}
           ListEmptyComponent={
@@ -538,7 +662,7 @@ function RoomTypesContent({
                 <AnimatedPressable
                   scaleTo={0.97}
                   style={s.emptySecondaryBtn}
-                  onPress={resetAllFilters}
+                  /* hiển thị phụ thuộc nhánh của propertyTypes && propertyTypes.length > 0 && displayedRows.length === 0 · cập nhật qua setSearch, setFilter, setSort. E05554 → H04721. */ onPress={resetAllFilters}
                   accessibilityLabel="Đặt lại bộ lọc"
                 >
                   <Text style={s.emptySecondaryBtnText}>Đặt lại bộ lọc</Text>
@@ -557,7 +681,7 @@ function RoomTypesContent({
                   <AnimatedPressable
                     scaleTo={0.97}
                     style={s.emptyPrimaryBtn}
-                    onPress={openRoomSetup}
+                    /* hiển thị phụ thuộc canCreate · xét host.allowed && propertyId != null. E05555 → H04722. */ onPress={openRoomSetup}
                     accessibilityLabel="Thêm loại phòng đầu tiên"
                     accessibilityHint="Mở màn Thiết lập phòng"
                   >
@@ -584,8 +708,8 @@ function RoomTypesContent({
         visible={filterSheetOpen}
         filter={filter}
         sort={sort}
-        onClose={() => setFilterSheetOpen(false)}
-        onApply={({ filter: nextFilter, sort: nextSort }) => {
+        /* cập nhật qua setFilterSheetOpen. E05556. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setFilterSheetOpen(false)}
+        /* cập nhật qua setFilter, setSort. E05557. */ onApply={({ filter: nextFilter, sort: nextSort }) => {
           setFilter(nextFilter);
           setSort(nextSort);
         }}
@@ -598,20 +722,20 @@ function RoomTypesContent({
         inventory={confirmInventory}
         busy={confirmBusy}
         error={confirmError}
-        onClose={() => {
+        /* cập nhật qua setConfirmTarget, setConfirmError. E05558. */ onClose={() => {
           if (!confirmBusy) {
             setConfirmTarget(null);
             setConfirmError(null);
           }
         }}
-        onInspectRooms={() => {
+        /* cập nhật qua setConfirmTarget, setConfirmError. E05559 → H04724. */ onInspectRooms={() => {
           if (!confirmTarget || confirmBusy) return;
           const target = confirmTarget;
           setConfirmTarget(null);
           setConfirmError(null);
           openRoomsForType(target);
         }}
-        onConfirm={() => {
+        /* xét !confirmTarget || confirmLock.current · cập nhật qua setConfirmBusy, setConfirmError, setConfirmTarget. E05560 → H04729. */ onConfirm={() => {
           void handleConfirmSubmit();
         }}
       />
@@ -623,17 +747,17 @@ function RoomTypesContent({
         inventory={menuInventory}
         canEdit={canCreate}
         canDelete={host.allowed}
-        onClose={() => setMenuTarget(null)}
-        onViewDetail={() => {
+        /* cập nhật qua setMenuTarget. E05561. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setMenuTarget(null)}
+        /* gọi tiếp router.push, String. E05562 → H04723. */ onViewDetail={() => {
           if (menuTarget) openDetail(menuTarget);
         }}
-        onManageRooms={() => {
+        /* gọi tiếp router.push, String. E05563 → H04724. */ onManageRooms={() => {
           if (menuTarget) openRoomsForType(menuTarget);
         }}
-        onEdit={() => {
+        /* gọi tiếp router.push, String. E05564 → H04725. */ onEdit={() => {
           if (menuTarget) openEditType(menuTarget);
         }}
-        onDelete={() => {
+        /* cập nhật qua setDeleteTarget, setDeleteError, setConfirmBanner. E05565 → H04726. */ onDelete={() => {
           if (menuTarget) handleOpenDelete(menuTarget);
         }}
       />
@@ -646,20 +770,20 @@ function RoomTypesContent({
         canManage={host.allowed}
         busy={deleteBusy}
         error={deleteError}
-        onClose={() => {
+        /* cập nhật qua setDeleteTarget, setDeleteError. E05566. */ onClose={() => {
           if (!deleteBusy) {
             setDeleteTarget(null);
             setDeleteError(null);
           }
         }}
-        onInspectRooms={() => {
+        /* cập nhật qua setDeleteTarget, setDeleteError. E05567 → H04724. */ onInspectRooms={() => {
           if (!deleteTarget || deleteBusy) return;
           const target = deleteTarget;
           setDeleteTarget(null);
           setDeleteError(null);
           openRoomsForType(target);
         }}
-        onConfirmDelete={() => {
+        /* xét !deleteTarget || deleteLock.current · cập nhật qua setDeleteBusy, setDeleteError, setDeleteTarget. E05568 → H04727. */ onConfirmDelete={() => {
           void handleDeleteSubmit();
         }}
       />
@@ -671,6 +795,11 @@ function RoomTypesContent({
 /* Overview Strip Cell                                                         */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value != null».
+ * Nhận «{ label, value, highlight = false, }: { label: string value: number | null highlight?: boolean }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function OverviewCell({
   label,
   value,
@@ -696,6 +825,13 @@ function OverviewCell({
 /* Single-Column Room Type Card                                                */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «firstImage && imageToken», «!privateImageUri», «item.areaSqm != null».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [item, propertyRooms]», «useMemo [item]».
+ * Điểm gọi chính gồm «useState», «roomTypeInventory», «roomTypeOperationalStatus», «canConfirmRoomTypeAvailability», «availabilityPresentation», «getApiBase».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomTypeCard({
   item,
   index,
@@ -715,14 +851,19 @@ function RoomTypeCard({
   onPressMenu: () => void;
   onPressConfirm: () => void;
 }) {
+  /* Trạng thái «imgFailed» được cập nhật qua «setImgFailed». */
   const [imgFailed, setImgFailed] = useState(false);
 
+  /* Tính lại «inventory» khi phụ thuộc thay đổi, gồm «item», «propertyRooms». */
+  /* Điểm gọi chính gồm «roomTypeInventory». */
   const inventory = useMemo(
     () => roomTypeInventory(item, propertyRooms),
     [item, propertyRooms]
   );
   const opStatus = roomTypeOperationalStatus(inventory);
   const canConfirm = canConfirmRoomTypeAvailability(inventory);
+  /* Tính lại «availability» khi phụ thuộc thay đổi, gồm «item». */
+  /* Điểm gọi chính gồm «availabilityPresentation». */
   const availability = useMemo(() => availabilityPresentation(item), [item]);
 
   const firstImage = item.images?.[0];
@@ -766,7 +907,7 @@ function RoomTypeCard({
           scaleTo={0.99}
           accessibilityLabel={`Xem chi tiết loại phòng ${item.roomType}, giá ${hostPrice(item.price)}`}
           style={s.cardHeroRow}
-          onPress={onPressDetail}
+          /* onPress của AnimatedPressable chuyển tới onPressDetail. E05569. */ onPress={onPressDetail}
         >
           {/* Left Thumbnail */}
           <View style={s.thumbBox}>
@@ -779,14 +920,14 @@ function RoomTypeCard({
                 style={s.thumbImg}
                 contentFit="cover"
                 cachePolicy="none"
-                onError={() => setImgFailed(true)}
+                /* hiển thị phụ thuộc nhánh của privateImageUri && !imgFailed · cập nhật qua setImgFailed. E05570. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setImgFailed(true)}
               />
             ) : fallbackPublicUri && !imgFailed ? (
               <Image
                 source={{ uri: fallbackPublicUri }}
                 style={s.thumbImg}
                 contentFit="cover"
-                onError={() => setImgFailed(true)}
+                /* hiển thị phụ thuộc nhánh của fallbackPublicUri && !imgFailed · cập nhật qua setImgFailed. E05571. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setImgFailed(true)}
               />
             ) : (
               <Feather name="image" size={22} color={c.textMuted} />
@@ -808,7 +949,7 @@ function RoomTypeCard({
           accessibilityRole="button"
           accessibilityLabel={`Tùy chọn cho loại phòng ${item.roomType}`}
           style={s.cardMoreBtn}
-          onPress={onPressMenu}
+          /* onPress của AnimatedPressable chuyển tới onPressMenu. E05572. */ onPress={onPressMenu}
         >
           <Feather name="more-horizontal" size={19} color={c.forestInk} />
         </AnimatedPressable>
@@ -877,7 +1018,7 @@ function RoomTypeCard({
                 s.confirmBtn,
                 availability.state !== 'CURRENT' && s.confirmBtnHighlighted,
               ]}
-              onPress={onPressConfirm}
+              /* hiển thị phụ thuộc canConfirm. E05573. */ onPress={onPressConfirm}
             >
               <Feather
                 name={availability.state === 'CURRENT' ? 'refresh-cw' : 'check-circle'}

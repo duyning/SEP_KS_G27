@@ -1,3 +1,12 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Web React.
+ * Cung cấp thành phần giao diện xử lý người thuê · định danh.
+ * Phụ thuộc nội bộ gồm «auth.js», «citizen-identity-images.js», «document-intelligence.js», «rental-contracts.js».
+ * Được tham chiếu từ «RentalContractEditor.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «extractFormPayload», «TenantIdentityUpload», «selectFiles», «scan», «applyConflictResolution».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * TenantIdentityUpload.jsx · F00264 · docs/modules/M03.md. Các thao tác có thể đi qua A00434, A00292.
+ */
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -16,6 +25,13 @@ import {
   documentIntelligenceApi,
 } from '../services/document-intelligence.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «val != null && String(val).trim()».
+ * Nhận «fields» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String».
+ * Điểm gọi trong mã gồm «scan».
+ * H01122 được tham chiếu từ scan.
+ */
 function extractFormPayload(fields) {
   const payload = {};
   for (const [canonKey, formKey] of Object.entries(IDENTITY_TO_LEGACY_KEY)) {
@@ -27,21 +43,44 @@ function extractFormPayload(fields) {
   return payload;
 }
 
-export default function TenantIdentityUpload({ roomId, label, available, scanProvider, onRead }) {
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «files.length», «busy», «scanMode === 'VLM_ONLY'».
+ * Nhận «{ roomId, label, available, scanProvider, onRead }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []».
+ * Điểm gọi chính gồm «useId», «useRef», «useState», «includes», «warnings.map», «conflicts.map».
+ * Trả về cây giao diện cho React render.
+ */
+export default function TenantIdentityUpload({ roomId, label, available, scanProvider, onRead, frontOnly = false }) {
   const id = useId();
   const provider = scanProvider || 'Gemini';
+  /* Giữ «picker» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const picker = useRef(null);
+  /* Giữ «request» · yêu cầu giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const request = useRef(null);
+  /* Trạng thái «files» · các tệp được cập nhật qua «setFiles». K01230 · Nơi đặt lại gồm selectFiles, scan, applyConflictResolution. */
   const [files, setFiles] = useState([]);
+  /* Trạng thái «busy» được cập nhật qua «setBusy». K01231 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm selectFiles, scan. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «status» · trạng thái được cập nhật qua «setStatus». K01232 · Nơi đặt lại gồm selectFiles, scan, applyConflictResolution. */
   const [status, setStatus] = useState('');
+  /* Trạng thái «warnings» được cập nhật qua «setWarnings». K01233 · Nơi đặt lại gồm selectFiles, scan. */
   const [warnings, setWarnings] = useState([]);
+  /* Trạng thái «scanMode» được cập nhật qua «setScanMode». K01234 · Nơi đặt lại gồm selectFiles, scan. */
   const [scanMode, setScanMode] = useState('');
+  /* Trạng thái «conflicts» được cập nhật qua «setConflicts». K01235 · Nơi đặt lại gồm selectFiles, scan, applyConflictResolution. */
   const [conflicts, setConflicts] = useState([]); // Only shown when 2 sources disagree!
+  /* Trạng thái «pendingPayload» được cập nhật qua «setPendingPayload». K01236 · Nơi đặt lại gồm selectFiles, scan, applyConflictResolution. */
   const [pendingPayload, setPendingPayload] = useState(null);
 
   useEffect(() => () => request.current?.abort(), []);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!selected.length», «!validIdentityImages(selected)».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «request.current.abort», «validIdentityImages».
+   * Các lời gọi cập nhật gồm «setBusy», «setWarnings», «setScanMode», «setConflicts», «setPendingPayload», «setFiles».
+   * H01124 nhận thao tác từ E01192.
+   */
   function selectFiles(event) {
     const input = event.currentTarget;
     const selected = Array.from(input.files);
@@ -54,15 +93,22 @@ export default function TenantIdentityUpload({ roomId, label, available, scanPro
     setScanMode('');
     setConflicts([]);
     setPendingPayload(null);
-    if (!validIdentityImages(selected)) {
+    if ((frontOnly && selected.length !== 1) || !validIdentityImages(selected)) {
       setFiles([]);
-      setStatus('Chọn một hoặc hai ảnh JPG/PNG, tối đa 5 MB mỗi ảnh.');
+      setStatus(frontOnly ? 'Chọn một ảnh mặt trước CCCD dạng JPG/PNG, tối đa 5 MB.' : 'Chọn một hoặc hai ảnh JPG/PNG, tối đa 5 MB mỗi ảnh.');
       return;
     }
     setFiles(selected);
     setStatus('');
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!files.length || request.current», «controller.signal.aborted», «available».
+   * Điểm gọi chính gồm «Promise.all», «files.map», «prepareIdentityImage», «documentIntelligenceApi.scanIdentityCards», «Boolean», «includes».
+   * Các lời gọi cập nhật gồm «setBusy», «setWarnings», «setScanMode», «setConflicts», «setPendingPayload», «setStatus».
+   * Xử lý lỗi qua «err», «throw», «error».
+   * H01125 nhận thao tác từ E01194.
+   */
   async function scan() {
     if (!files.length || request.current) return;
     const controller = new AbortController();
@@ -155,6 +201,13 @@ export default function TenantIdentityUpload({ roomId, label, available, scanPro
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!pendingPayload».
+   * Điểm gọi chính gồm «onRead».
+   * Các lời gọi cập nhật gồm «setStatus», «setFiles», «setConflicts», «setPendingPayload».
+   * Xử lý lỗi qua «error».
+   * H01126 nhận thao tác từ E01196.
+   */
   function applyConflictResolution() {
     if (!pendingPayload) return;
     try {
@@ -178,11 +231,11 @@ export default function TenantIdentityUpload({ roomId, label, available, scanPro
         id={id}
         type="file"
         accept=".jpg,.jpeg,.png,image/jpeg,image/png"
-        multiple
-        onChange={selectFiles}
+        multiple={!frontOnly}
+        /* xét !selected.length · cập nhật qua setBusy, setWarnings, setScanMode. E01192 → H01124. */ onChange={selectFiles}
       />
       <small id={`${id}-hint`}>
-        Chọn 1 hoặc 2 ảnh JPG/PNG (tối đa 5 MB mỗi ảnh). NestHub đọc mã QR bằng ZXing.
+        {frontOnly ? 'Chọn một ảnh mặt trước CCCD dạng JPG/PNG (tối đa 5 MB).' : 'Chọn 1 hoặc 2 ảnh JPG/PNG (tối đa 5 MB mỗi ảnh).'} NestHub đọc mã QR bằng ZXing.
         {available && ` Khi bấm quét, bạn đồng ý gửi ảnh tới ${provider} để AI đọc nếu mã QR bị mờ hoặc thiếu địa chỉ.`}
       </small>
       <div className="rc-inline-actions">
@@ -191,7 +244,7 @@ export default function TenantIdentityUpload({ roomId, label, available, scanPro
           className="p-button"
           aria-labelledby={`${id}-action ${id}-label`}
           aria-describedby={`${id}-hint`}
-          onClick={() => picker.current.click()}
+          /* onClick của button chuyển tới picker.current.click. E01193. */ onClick={() => picker.current.click()}
         >
           <ImagePlus size={16} aria-hidden="true" />
           <span id={`${id}-action`}>{files.length ? 'Chọn lại ảnh' : 'Chọn ảnh CCCD'}</span>
@@ -203,7 +256,7 @@ export default function TenantIdentityUpload({ roomId, label, available, scanPro
           aria-describedby={`${id}-hint`}
           aria-busy={busy}
           disabled={!files.length || busy}
-          onClick={scan}
+          /* khóa khi !files.length || busy · xét !files.length || request.current · có thể gọi POST /api/identity-cards/scan, POST /api/host/rental-contracts/rooms/{}/tenant-identity · cập nhật qua setBusy, setWarnings, setScanMode. E01194 → H01125. Tra nơi truyền E00559, E00806. Đích có thể có A00434, A00292. */ onClick={scan}
         >
           {busy ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <ScanLine size={16} aria-hidden="true" />}
           <span id={`${id}-scan`}>{busy ? 'Đang quét…' : 'Quét & điền tự động'}</span>
@@ -249,7 +302,7 @@ export default function TenantIdentityUpload({ roomId, label, available, scanPro
                       key={src}
                       type="button"
                       className={`doc-ai-choice-btn ${active ? 'is-selected' : ''}`}
-                      onClick={() => setPendingPayload(prev => ({ ...prev, [item.formKey]: val }))}
+                      /* «:» · hiển thị phụ thuộc conflicts.length > 0 && pendingPayload · cập nhật qua setPendingPayload. E01195. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setPendingPayload(prev => ({ ...prev, [item.formKey]: val }))}
                     >
                       {active ? '✓ ' : ''}{src}: {val}
                     </button>
@@ -259,11 +312,11 @@ export default function TenantIdentityUpload({ roomId, label, available, scanPro
             </div>
           ))}
           <div className="doc-ai-review-actions">
-            <button type="button" className="p-button primary" onClick={applyConflictResolution}>
+            <button type="button" className="p-button primary" /* hiển thị phụ thuộc conflicts.length > 0 && pendingPayload · xét !pendingPayload · cập nhật qua setStatus, setFiles, setConflicts. E01196 → H01126. Tra nơi truyền E00559, E00806. */ onClick={applyConflictResolution}>
               <CheckCircle2 size={15} aria-hidden="true" />
               <span>Áp dụng vào biểu mẫu</span>
             </button>
-            <button type="button" className="p-button" onClick={() => { setConflicts([]); setPendingPayload(null); }}>
+            <button type="button" className="p-button" /* «Bỏ qua» · hiển thị phụ thuộc conflicts.length > 0 && pendingPayload · cập nhật qua setConflicts, setPendingPayload. E01197. */ onClick={() => { setConflicts([]); setPendingPayload(null); }}>
               Bỏ qua
             </button>
           </div>

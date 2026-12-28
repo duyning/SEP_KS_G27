@@ -1,3 +1,5 @@
+-- Module Thanh toán, hóa đơn và đặt cọc · MySQL. 20261129_invoice_payment_snapshot_metadata.sql · F01290 · docs/modules/M02.md.
+-- Chuẩn bị hoặc thay đổi dữ liệu MySQL cho hóa đơn · thanh toán.
 -- Idempotent migration: enrich invoice_payment_snapshots with immutable invoice metadata & transfer content
 -- Safe to run multiple times on existing Local/Dev MySQL databases without deleting or resetting any data.
 

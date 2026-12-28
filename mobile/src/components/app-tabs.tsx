@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý «app-tabs».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «theme.ts», «host-mode-context.tsx».
+ * Được tham chiếu từ «_layout.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «AppTabs».
+ * app-tabs.tsx · F01001 · docs/modules/M04.md.
+ */
 import { useHostMode } from '@/context/host-mode-context';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { Feather } from '@expo/vector-icons';
@@ -5,6 +13,11 @@ import { useColorScheme } from 'react-native';
 import { authColors } from '@/components/auth/tokens';
 import { Colors } from '@/constants/theme';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «scheme === 'dark'», «isHostMode».
+ * Điểm gọi chính gồm «useHostMode», «useColorScheme», «require».
+ * Trả về cây giao diện cho React render.
+ */
 export default function AppTabs() {
  const {isHostMode}=useHostMode();
   const scheme = useColorScheme();

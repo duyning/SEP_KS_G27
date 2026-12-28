@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho người thuê · hóa đơn và công nợ · dịch vụ.
+ * Phụ thuộc nội bộ gồm «RoomBillingRequest.java», «Service.java», «AppException.java», «BadRequestException.java», «ResourceNotFoundException.java», «RoomBillItemRepository.java», «RoomBillPaymentProofRepository.java».
+ * Được tham chiếu từ «InvoicePaymentController.java», «TenantBillingController.java», «InvoicePaymentService.java», «TenantBillingRedesignE2ETests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «TenantBillingService», «HostContact», «PaymentDisplayInfo», «PaymentProofView», «from», «TenantBillSummary», «TenantBalanceSummary».
+ * TenantBillingService.java · F01866 · docs/modules/M02.md. Bảng liên quan gồm properties, room_bill_payment_proofs, users, room_bills.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -21,6 +29,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+/* Cung cấp «TenantBillingService» trong phạm vi người thuê · hóa đơn và công nợ · dịch vụ. */
 @Service
 @RequiredArgsConstructor
 public class TenantBillingService {
@@ -41,15 +50,30 @@ public class TenantBillingService {
     private final InvoicePaymentSettingsService invoicePaymentSettings;
     private final ObjectMapper json;
 
+    @Transactional(readOnly = true)
+    public boolean hasActiveTenantContract() {
+        var user = auth.getCurrentUser();
+        return tenancies.hasActiveTenantContract(user.getUserId(),
+                BillingNotificationService.phoneVariants(user.getPhoneNumber()), RoomTenancyService.today());
+    }
+
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý chủ trọ. */
     public record HostContact(String name, String phone, String email, String contactInfo) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý thanh toán. */
     public record PaymentDisplayInfo(boolean showQr, boolean showBankInformation, boolean showTransferContent,
                                      String paymentInstruction, String paymentNote, String allowedPaymentMethods,
                                      String warningMessage) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý thanh toán. */
     public record PaymentProofView(Long id, String amount, LocalDate paidOn, Instant reportedPaymentAt,
                                    String note, String proofImageData,
                                    String status, String submissionStatus,
                                    String confirmedAmount, Long paymentTransactionId,
                                    String reviewNote, Instant reviewedAt, Instant createdAt) {
+        /*
+         * Khởi tạo «PaymentProofView» và nhận cấu hình hoặc phụ thuộc qua tham số.
+         * Đầu vào gồm «id» · định danh (Long), «amount» · số tiền (String), «paidOn» (LocalDate), «note» (String), «proofImageData» (String), «status» · trạng thái (String), «reviewNote» (String), «reviewedAt» (Instant), «createdAt» · thời điểm tạo (Instant).
+         * Thao tác chính đi qua «this».
+         */
         public PaymentProofView(Long id, String amount, LocalDate paidOn, String note, String proofImageData,
                                 String status, String reviewNote, Instant reviewedAt, Instant createdAt) {
             this(id, amount, paidOn, null, note, proofImageData, status,
@@ -57,6 +81,11 @@ public class TenantBillingService {
                     null, null, reviewNote, reviewedAt, createdAt);
         }
 
+        /*
+         * Thao tác chính đi qua «p.getId», «p.getAmount», «p.getPaidOn», «p.getReportedPaymentAt», «p.getNote».
+         * Đầu vào gồm «p» (RoomBillPaymentProof).
+         * Trả về «PaymentProofView».
+         */
         public static PaymentProofView from(RoomBillPaymentProof p) {
             return new PaymentProofView(
                     p.getId(),
@@ -76,6 +105,7 @@ public class TenantBillingService {
         }
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý người thuê · hóa đơn. */
     public record TenantBillSummary(Long id, String billCode, Integer propertyId, String propertyName,
                                     Integer roomId, String roomNumber, String month, String kind,
                                     RoomBill.InvoiceType invoiceType,
@@ -86,6 +116,7 @@ public class TenantBillingService {
                                     Integer billingCycleMonths, LocalDate paidThroughDate,
                                     LocalDate nextBillingDate, boolean prepaid) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý người thuê. */
     public record TenantBalanceSummary(
             String totalOutstanding,
             String rentServiceOutstanding,
@@ -97,6 +128,7 @@ public class TenantBillingService {
             int totalBillCount
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý người thuê · thanh toán. */
     public record TenantPaymentTransactionView(
             Long id,
             Long billId,
@@ -114,6 +146,7 @@ public class TenantBillingService {
             Instant recordedAt
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý người thuê · thanh toán. */
     public record TenantPaymentSubmissionHistoryItem(
             Long id,
             Long billId,
@@ -134,10 +167,12 @@ public class TenantBillingService {
             boolean hasProofImage
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý người thuê · thanh toán. */
     public record TenantPaymentHistoryView(
             List<TenantPaymentTransactionView> confirmedPayments,
             List<TenantPaymentSubmissionHistoryItem> paymentSubmissions
     ) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý người thuê · hóa đơn. */
     public record TenantBillDetail(TenantBillSummary summary,
                                    LocalDate rentFrom, LocalDate rentThrough, String rentAmount,
                                    boolean includesElectricity, boolean includesWater,
@@ -151,6 +186,14 @@ public class TenantBillingService {
                                    PropertyBillingConfigService.PaymentQrView paymentQr,
                                    PaymentDisplayInfo paymentDisplay) {}
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «findAccessibleBills», «myBills.isEmpty», «properties.findAllById», «myBills.stream».
+     * Trả về «List<TenantBillSummary>».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm dừng trong thân hàm gồm «(myBills.isEmpty()) → trả về sớm».
+     * Điểm gọi trong mã gồm «TenantBillingController.list», «TenantBillingRedesignE2ETests.tenantSummaryBalancesSeparatedTypesAndExcludesCancelledAndOtherTenants».
+     * H09079 · properties, room_bill_payment_proofs.
+     */
     @Transactional(readOnly = true)
     public List<TenantBillSummary> listMyBills() {
         User current = auth.getCurrentUser();
@@ -167,6 +210,14 @@ public class TenantBillingService {
                 .toList();
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «findAccessibleBills», «myBills.isEmpty», «RoomTenancyService.today», «b.isCancelled».
+     * Trả về «TenantBalanceSummary».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm dừng trong thân hàm gồm «(myBills.isEmpty()) → trả về sớm», «(b.isCancelled() || b.getIssuedAt() == null) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «TenantBillingController.summary», «TenantBillingRedesignE2ETests.tenantSummaryBalancesSeparatedTypesAndExcludesCancelledAndOtherTenants», «TenantBillingRedesignE2ETests.partialPaymentUpdatesDynamicQrDuplicatePendingBlockedAndFullPaymentMarksMultiMonthPrepaid».
+     * H09080 · room_bill_payment_proofs.
+     */
     @Transactional(readOnly = true)
     public TenantBalanceSummary getMyBalanceSummary() {
         User current = auth.getCurrentUser();
@@ -217,6 +268,14 @@ public class TenantBillingService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «findAccessibleBills», «myBills.isEmpty», «myBills.stream», «Collectors.toMap».
+     * Trả về «TenantPaymentHistoryView».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm dừng trong thân hàm gồm «(myBills.isEmpty()) → trả về sớm».
+     * Điểm gọi trong mã gồm «TenantBillingController.paymentHistory», «TenantBillingRedesignE2ETests.partialPaymentUpdatesDynamicQrDuplicatePendingBlockedAndFullPaymentMarksMultiMonthPrepaid».
+     * H09081 · properties, users, room_bill_payment_proofs.
+     */
     @Transactional(readOnly = true)
     public TenantPaymentHistoryView getMyPaymentHistory() {
         User current = auth.getCurrentUser();
@@ -284,6 +343,14 @@ public class TenantBillingService {
         return new TenantPaymentHistoryView(confirmedList, submissionList);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «requireAccessibleBill», «bill.getViewedAt», «bill.setViewedAt», «Instant.now».
+     * Đầu vào gồm «billId» (Long).
+     * Trả về «TenantBillDetail».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «InvoicePaymentController.tenantInvoiceDetail», «TenantBillingController.detail», «TenantBillingRedesignE2ETests.tenantSummaryBalancesSeparatedTypesAndExcludesCancelledAndOtherTenants».
+     * H09082 · room_bills.
+     */
     @Transactional
     public TenantBillDetail getMyBillDetail(Long billId) {
         User current = auth.getCurrentUser();
@@ -295,10 +362,21 @@ public class TenantBillingService {
         return buildDetail(bill);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «requireAccessibleBill», «bill.isCancelled», «request.idempotencyKey», «proofs.findByBillIdAndIdempotencyKey».
+     * Đầu vào gồm «billId» (Long), «request» · yêu cầu (RoomBillingRequest.ProofSubmit).
+     * Trả về «TenantBillDetail».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(bill.isCancelled()) → dừng bằng ngoại lệ», «(existing != null) → trả về sớm», «(outstanding.signum() <= 0) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «TenantBillingController.submitProof», «InvoicePaymentService.submitTenantPaymentConfirmation», «TenantBillingRedesignE2ETests.tenantSummaryBalancesSeparatedTypesAndExcludesCancelledAndOtherTenants».
+     * H09083 · room_bill_payment_proofs.
+     */
     @Transactional
     public TenantBillDetail submitPaymentProof(Long billId, RoomBillingRequest.ProofSubmit request) {
         User current = auth.getCurrentUser();
         RoomBill bill = requireAccessibleBill(billId, current);
+        /* Ràng buộc về dấu hủy của bản ghi. Nếu nhánh này chạy, ngoại lệ ngăn bước proof.setBillId phía dưới. */
         if (bill.isCancelled()) {
             throw new AppException("Hóa đơn đã hủy — không thể gửi yêu cầu xác nhận thanh toán.", HttpStatus.CONFLICT);
         }
@@ -357,6 +435,14 @@ public class TenantBillingService {
         return buildDetail(bill);
     }
 
+    /*
+     * Thao tác chính đi qua «raw.isBlank», «raw.trim», «PROOF_IMAGE_PATTERN.matcher», «matcher.matches», «matcher.group».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «String» với các giá trị trực tiếp như «null», «trimmed».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(raw == null || raw.isBlank()) → trả về sớm», «(!matcher.matches()) → dừng bằng ngoại lệ», «(decoded.length == 0 || decoded.length > MAX_PROOF_IMAGE_BYTES) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «TenantBillingService.submitPaymentProof».
+     */
     private String validateProofImageData(String raw) {
         if (raw == null || raw.isBlank()) return null;
         String trimmed = raw.trim();
@@ -385,6 +471,13 @@ public class TenantBillingService {
         return trimmed;
     }
 
+    /*
+     * Thao tác chính đi qua «bills.findByTenantUserIdAndIssuedAtIsNotNullOrderByBillingMonthDescIdDesc», «user.getUserId», «resultMap.put», «b.getId», «BillingNotificationService.phoneVariants».
+     * Đầu vào gồm «user» (User).
+     * Trả về «List<RoomBill>».
+     * Điểm gọi trong mã gồm «TenantBillingService.listMyBills», «TenantBillingService.getMyBalanceSummary», «TenantBillingService.getMyPaymentHistory».
+     * H09085 · room_bills, room_tenancies.
+     */
     private List<RoomBill> findAccessibleBills(User user) {
         var resultMap = new LinkedHashMap<Long, RoomBill>();
         for (var b : bills.findByTenantUserIdAndIssuedAtIsNotNullOrderByBillingMonthDescIdDesc(user.getUserId())) {
@@ -408,6 +501,15 @@ public class TenantBillingService {
                 .toList();
     }
 
+    /*
+     * Thao tác chính đi qua «bills.findById», «b.getIssuedAt», «user.getUserId», «bill.getTenantUserId», «BillingNotificationService.phoneVariants».
+     * Đầu vào gồm «billId» (Long), «user» (User).
+     * Trả về «RoomBill» với các giá trị trực tiếp như «bill».
+     * Có nhánh phát sinh «ResourceNotFoundException».
+     * Điểm dừng trong thân hàm gồm «(user.getUserId().equals(bill.getTenantUserId())) → trả về sớm», «(bill.getTenantUserId() != null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «TenantBillingService.getMyBillDetail», «TenantBillingService.submitPaymentProof».
+     * H09086 · room_bills, room_tenancies.
+     */
     private RoomBill requireAccessibleBill(Long billId, User user) {
         RoomBill bill = bills.findById(billId)
                 .filter(b -> b.getIssuedAt() != null)
@@ -430,6 +532,13 @@ public class TenantBillingService {
         throw new ResourceNotFoundException("Không tìm thấy phiếu thu thuộc tài khoản của bạn.");
     }
 
+    /*
+     * Thao tác chính đi qua «properties.findById», «bill.getPropertyId», «users.findById», «bill.getOwnerId», «RoomTenancyService.today».
+     * Đầu vào gồm «bill» (RoomBill).
+     * Trả về «TenantBillDetail».
+     * Điểm gọi trong mã gồm «TenantBillingService.getMyBillDetail», «TenantBillingService.submitPaymentProof».
+     * H09087 · properties, users, room_bill_payment_proofs.
+     */
     private TenantBillDetail buildDetail(RoomBill bill) {
         var property = properties.findById(bill.getPropertyId()).orElse(null);
         var owner = users.findById(bill.getOwnerId()).orElse(null);
@@ -484,6 +593,14 @@ public class TenantBillingService {
                 snapshot, charges, itemViews, paymentList, proofList, hostContact, paymentQr, paymentDisplay);
     }
 
+    /*
+     * Thao tác chính đi qua «bill.getUtilitySnapshotJson», «json.readValue», «bill.getUtilityReadingId», «bill.getElectricityReadingId», «bill.getWaterReadingId».
+     * Đầu vào gồm «bill» (RoomBill).
+     * Trả về «RoomBillingService.UtilitySnapshot» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(readingId == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «TenantBillingService.buildDetail».
+     * H09088 · room_utility_readings.
+     */
     private RoomBillingService.UtilitySnapshot resolveSnapshot(RoomBill bill) {
         if (bill.getUtilitySnapshotJson() != null && !bill.getUtilitySnapshotJson().isBlank()) {
             try {
@@ -498,6 +615,12 @@ public class TenantBillingService {
         return readings.findById(readingId).map(r -> RoomBillingService.snapshotFromReading(r, bill.effectiveIncludesElectricity(), bill.effectiveIncludesWater())).orElse(null);
     }
 
+    /*
+     * Thao tác chính đi qua «bill.getTotalAmount», «bill.getPaidAmount», «bill.isCancelled», «outstanding.signum», «bill.getDueDate».
+     * Đầu vào gồm «bill» (RoomBill), «property» (Property), «today» (LocalDate), «pendingProofCount» (int).
+     * Trả về «TenantBillSummary».
+     * Điểm gọi trong mã gồm «TenantBillingService.listMyBills», «TenantBillingService.buildDetail».
+     */
     private TenantBillSummary toSummary(RoomBill bill, Property property, LocalDate today, int pendingProofCount) {
         BigDecimal outstanding = bill.getTotalAmount().subtract(bill.getPaidAmount()).max(BigDecimal.ZERO);
         String status = bill.isCancelled() ? "CANCELLED"

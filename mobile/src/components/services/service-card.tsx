@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp các thao tác dịch vụ cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «service-category-grid.tsx», «accommodations.ts», «services-marketplace.ts».
+ * Được tham chiếu từ «services.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ServiceCardProps», «ServiceCard», «ServicePartnerBanner».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * service-card.tsx · F01104 · docs/modules/M04.md.
+ */
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -19,17 +28,25 @@ const SVC_INK = '#173B33';
 const SVC_MUTED = '#71857B';
 const SVC_BORDER = '#DFE7E0';
 
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ. */
 export interface ServiceCardProps {
   item: ServiceListing;
   onPressDetail: (item: ServiceListing) => void;
   onPressContact: (item: ServiceListing) => void;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «uri && !imgErr».
+ * Nhận «{ item, onPressDetail, onPressContact, }: ServiceCardProps» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «resolveImageUrl», «serviceCategoryKind», «getCategoryVisual», «formatServicePrice», «formatServiceAreasDisplay».
+ * Trả về cây giao diện cho React render.
+ */
 export function ServiceCard({
   item,
   onPressDetail,
   onPressContact,
 }: ServiceCardProps) {
+  /* Trạng thái «imgErr» được cập nhật qua «setImgErr». */
   const [imgErr, setImgErr] = useState(false);
   const uri = resolveImageUrl(item.imageUrl || item.imageUrls?.[0]);
   const kind = serviceCategoryKind(item.categoryName);
@@ -43,7 +60,7 @@ export function ServiceCard({
       style={s.card}
       accessibilityRole="button"
       accessibilityLabel={`Dịch vụ ${item.serviceName}, ${item.categoryName}, ${priceText}`}
-      onPress={() => onPressDetail(item)}
+      /* onPress của AnimatedPressable chuyển tới onPressDetail. E05854. Tra nơi truyền E03747. */ onPress={() => onPressDetail(item)}
     >
       <View style={s.topRow}>
         {/* 96x96 thumbnail or honest category pastel placeholder */}
@@ -54,7 +71,7 @@ export function ServiceCard({
               style={s.thumbImg}
               contentFit="cover"
               recyclingKey={`svc-${item.serviceId}`}
-              onError={() => setImgErr(true)}
+              /* hiển thị phụ thuộc nhánh của uri && !imgErr · cập nhật qua setImgErr. E05855. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setImgErr(true)}
             />
           ) : (
             <Feather name={visual.icon} size={30} color={visual.iconColor} />
@@ -113,7 +130,8 @@ export function ServiceCard({
             style={s.outlineBtn}
             accessibilityRole="button"
             accessibilityLabel={`Xem chi tiết ${item.serviceName}`}
-            onPress={event => {
+            /* onPress của AnimatedPressable chuyển tới event.stopPropagation, onPressDetail. E05856. Tra nơi truyền E03747. */ onPress={event => {
+              /* Chặn sự kiện lan lên phần tử cha để tránh chạy thêm thao tác của vùng bao ngoài. */
               event.stopPropagation();
               onPressDetail(item);
             }}
@@ -126,7 +144,8 @@ export function ServiceCard({
             style={s.primaryBtn}
             accessibilityRole="button"
             accessibilityLabel={`Liên hệ ${item.providerName}`}
-            onPress={event => {
+            /* onPress của AnimatedPressable chuyển tới event.stopPropagation, onPressContact. E05857. Tra nơi truyền E03748. */ onPress={event => {
+              /* Chặn sự kiện lan lên phần tử cha để tránh chạy thêm thao tác của vùng bao ngoài. */
               event.stopPropagation();
               onPressContact(item);
             }}
@@ -140,6 +159,10 @@ export function ServiceCard({
   );
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ onPress }: { onPress: () => void }» từ bên gọi.
+ */
 export function ServicePartnerBanner({ onPress }: { onPress: () => void }) {
   return (
     <AnimatedPressable
@@ -147,7 +170,7 @@ export function ServicePartnerBanner({ onPress }: { onPress: () => void }) {
       style={s.partnerCard}
       accessibilityRole="button"
       accessibilityLabel="Đăng ký trở thành đối tác dịch vụ NestHub"
-      onPress={onPress}
+      /* onPress của AnimatedPressable chuyển tới onPress. E05858. Tra nơi truyền E03737. */ onPress={onPress}
     >
       <View style={s.partnerIconWrap}>
         <Feather name="shopping-bag" size={20} color={SVC_TEAL} />

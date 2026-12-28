@@ -1,5 +1,18 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp các thao tác bản đồ cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «map-location.js».
+ * Được tham chiếu từ «SearchMapWorkspace.jsx», «map-clustering.test.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «groupRoomsByCoordinate», «clusterCoordinateGroups», «formatShortPrice», «formatPinPriceLabel», «filterRoomsInBounds».
+ * map-clustering.js · F00574 · docs/modules/M05.md.
+ */
 import { roomCoordinates } from './map-location.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!coords», «!map.has(key)», «propertyNames.length === 1».
+ * Nhận «rooms = []» từ bên gọi.
+ * Điểm gọi chính gồm «roomCoordinates», «coords.toFixed», «map.has», «map.set», «rooms.push», «map.get».
+ */
 /**
  * Group rooms sharing the exact same coordinate key so markers never overlap
  * when a single property has multiple room types or properties share a location.
@@ -35,6 +48,11 @@ export function groupRoomsByCoordinate(rooms = []) {
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!groups.length», «zoom >= 16 || groups.length <= 2», «dLat * dLat + dLng * dLng <= thresholdSq».
+ * Nhận «groups = []», «zoom = 14» từ bên gọi.
+ * Điểm gọi chính gồm «groups.map», «matched.members.push», «matched.members.reduce», «clusters.push», «clusters.map», «members.flatMap».
+ */
 /**
  * Lightweight, deterministic distance-based zoom clustering for Leaflet markers.
  * Prevents overlapping pins when zoomed out (without grid-boundary splitting artifacts)
@@ -98,17 +116,35 @@ export function clusterCoordinateGroups(groups = [], zoom = 14) {
   });
 }
 
+/*
+ * Điểm gọi chính gồm «format».
+ * Nhận «price» · đơn giá từ bên gọi.
+ * Điểm gọi trong mã gồm «formatPinPriceLabel».
+ * H02864 được tham chiếu từ createClusterIcon, formatPinPriceLabel.
+ */
 export function formatShortPrice(price) {
   const millions = price / 1_000_000;
   return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(millions)} tr`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!rooms?.length», «rooms.length > 1».
+ * Nhận «rooms» từ bên gọi.
+ * Điểm gọi chính gồm «rooms.map», «formatShortPrice».
+ * H02865 được tham chiếu từ createPropertyPinIcon, SearchMapWorkspace.
+ */
 export function formatPinPriceLabel(rooms) {
   if (!rooms?.length) return '';
   const minPrice = Math.min(...rooms.map(r => r.price));
   return `${rooms.length > 1 ? 'Từ ' : ''}${formatShortPrice(minPrice)}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!bounds», «!coords».
+ * Nhận «rooms», «bounds» từ bên gọi.
+ * Điểm gọi chính gồm «rooms.filter», «roomCoordinates».
+ * H02866 được tham chiếu từ SearchMapWorkspace.
+ */
 export function filterRoomsInBounds(rooms, bounds) {
   if (!bounds) return rooms;
   return rooms.filter(room => {

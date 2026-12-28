@@ -1,3 +1,12 @@
+/*
+ * Module Dịch vụ và xét duyệt · Web React.
+ * Cung cấp các thao tác dịch vụ cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «ServiceDiscoveryParts.jsx», «ServiceGallery.jsx», «ServicePrice.jsx», «ServiceRatings.jsx», «Button.jsx», «service-areas.js», «service-category.js».
+ * Được tham chiếu từ «ServicesCatalog.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «providerInitials», «pricingModeLabel», «priceEyebrow», «ServiceDetailView».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * ServiceDetailView.jsx · F00398 · docs/modules/M12.md.
+ */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -20,16 +29,30 @@ import ServiceGallery from '../ServiceGallery.jsx';
 import ServicePrice from '../ServicePrice.jsx';
 import ServiceRatings from '../ServiceRatings.jsx';
 import UIButton from '../common/Button.jsx';
+import { SponsoredBadge } from '../ads/SponsoredBadge.jsx';
 import { ServiceCategoryIcon } from '../ServiceDiscoveryParts.jsx';
 import { serviceCategoryStyle } from '../../services/service-category.js';
 import { areaList, serviceAreaText } from '../../services/service-areas.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!parts.length».
+ * Nhận «name» · tên từ bên gọi.
+ * Điểm gọi chính gồm «filter», «split», «trim», «toUpperCase», «join», «map».
+ * Điểm gọi trong mã gồm «ServiceDetailView».
+ * H01731 được tham chiếu từ ServiceDetailView.
+ */
 function providerInitials(name) {
   const parts = (name || '?').trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return '?';
   return parts.slice(-2).map(part => part[0]).join('').toUpperCase();
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «row.pricingType === 'NEGOTIABLE'», «row.pricingType === 'FROM'», «row.priceUnit».
+ * Nhận «row» từ bên gọi.
+ * Điểm gọi trong mã gồm «ServiceDetailView».
+ * H01732 được tham chiếu từ ServiceDetailView.
+ */
 function pricingModeLabel(row) {
   if (row.pricingType === 'NEGOTIABLE') return 'Thỏa thuận theo nhu cầu thực tế';
   if (row.pricingType === 'FROM') {
@@ -40,12 +63,24 @@ function pricingModeLabel(row) {
   return row.priceUnit ? `Giá niêm yết cố định theo ${row.priceUnit}` : 'Giá niêm yết cố định';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «row.pricingType === 'NEGOTIABLE'», «row.pricingType === 'FROM'».
+ * Nhận «row» từ bên gọi.
+ * Điểm gọi trong mã gồm «ServiceDetailView».
+ * H01733 được tham chiếu từ ServiceDetailView.
+ */
 function priceEyebrow(row) {
   if (row.pricingType === 'NEGOTIABLE') return 'Báo giá theo nhu cầu';
   if (row.pricingType === 'FROM') return 'Giá tham khảo từ';
   return 'Giá dịch vụ';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «areas.length > 2», «row.imageUrls?.length», «row.imageUrl».
+ * Nhận «{ row, user, onContact, onOpenRequest, onOpenReport, }» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «areaList», «serviceAreaText», «join», «areas.slice», «areas.join».
+ * Trả về cây giao diện cho React render.
+ */
 export default function ServiceDetailView({
   row,
   user,
@@ -53,6 +88,7 @@ export default function ServiceDetailView({
   onOpenRequest,
   onOpenReport,
 }) {
+  /* Trạng thái «ratingSummary» được cập nhật qua «setRatingSummary». */
   const [ratingSummary, setRatingSummary] = useState(null);
   const isOwner = user?.userId === row.providerId;
   const areas = areaList(serviceAreaText(row));
@@ -65,18 +101,18 @@ export default function ServiceDetailView({
   return (
     <div className="sv-detail-shell">
       <nav className="sv-breadcrumb" aria-label="Đường dẫn">
-        <Link to="/services" className="sv-breadcrumb-back" aria-label="Quay lại danh sách dịch vụ">
+        <Link /* «Quay lại danh sách dịch vụ» · Đích «/services». E02154. */ to="/services" className="sv-breadcrumb-back" aria-label="Quay lại danh sách dịch vụ">
           <ArrowLeft size={16} aria-hidden="true" />
         </Link>
         <ol className="sv-breadcrumb-list">
           <li>
-            <Link to="/">Trang chủ</Link>
+            <Link /* «Trang chủ» · Đích «/». E02155. */ to="/">Trang chủ</Link>
           </li>
           <li aria-hidden="true" className="sv-breadcrumb-sep">
             <ChevronRight size={14} />
           </li>
           <li>
-            <Link to="/services">Dịch vụ</Link>
+            <Link /* «Dịch vụ» · Đích «/services». E02156. */ to="/services">Dịch vụ</Link>
           </li>
           <li aria-hidden="true" className="sv-breadcrumb-sep">
             <ChevronRight size={14} />
@@ -108,8 +144,9 @@ export default function ServiceDetailView({
                 <ShieldCheck size={14} aria-hidden="true" />
                 <span>Đã xét duyệt trên NestHub</span>
               </span>
+              {row.sponsored && <SponsoredBadge label={row.adLabel || 'Được tài trợ'} />}
               {ratingSummary && ratingSummary.total > 0 && (
-                <a href="#service-reviews" className="sv-rating-anchor">
+                <a /* Đích theo href · hiển thị phụ thuộc ratingSummary && ratingSummary.total > 0. E02157. */ href="#service-reviews" className="sv-rating-anchor">
                   <Star size={14} fill="currentColor" aria-hidden="true" />
                   <strong>{ratingSummary.average.toFixed(1)}</strong>
                   <span>({ratingSummary.total} đánh giá)</span>
@@ -206,7 +243,7 @@ export default function ServiceDetailView({
             <ServiceRatings
               key={`${row.serviceId}-${user?.userId || 'guest'}`}
               service={row}
-              onSummaryChange={setRatingSummary}
+              /* cập nhật qua setRatingSummary. E02158. Setter cục bộ, xem effect khi giá trị đổi. */ onSummaryChange={setRatingSummary}
             />
           </div>
         </div>
@@ -242,7 +279,7 @@ export default function ServiceDetailView({
                 type="button"
                 variant="primary"
                 className="sv-btn sv-btn-primary sv-btn-lg"
-                onClick={() => onContact(row)}
+                /* onClick của UIButton chuyển tới onContact. E02159. Tra nơi truyền E01163. */ onClick={() => onContact(row)}
               >
                 <Phone size={17} aria-hidden="true" />
                 <span>Liên hệ nhà cung cấp</span>
@@ -253,7 +290,7 @@ export default function ServiceDetailView({
                 variant="secondary"
                 className="sv-btn sv-btn-outline sv-btn-lg"
                 disabled={isOwner}
-                onClick={onOpenRequest}
+                /* khóa khi isOwner. E02160. Tra nơi truyền E01164. */ onClick={onOpenRequest}
               >
                 <Send size={16} aria-hidden="true" />
                 <span>Gửi yêu cầu</span>
@@ -278,7 +315,7 @@ export default function ServiceDetailView({
                   type="button"
                   variant="ghost"
                   className="sv-btn sv-btn-report"
-                  onClick={onOpenReport}
+                  /* hiển thị phụ thuộc !isOwner. E02161. Tra nơi truyền E01165. */ onClick={onOpenReport}
                 >
                   <Flag size={16} aria-hidden="true" />
                   <span>Báo cáo dịch vụ</span>
@@ -317,7 +354,7 @@ export default function ServiceDetailView({
               type="button"
               variant="secondary"
               className="sv-btn sv-btn-outline"
-              onClick={onOpenRequest}
+              /* hiển thị phụ thuộc !isOwner. E02162. Tra nơi truyền E01164. */ onClick={onOpenRequest}
             >
               <Send size={15} aria-hidden="true" />
               <span>Gửi yêu cầu</span>
@@ -327,7 +364,7 @@ export default function ServiceDetailView({
             type="button"
             variant="primary"
             className="sv-btn sv-btn-primary"
-            onClick={() => onContact(row)}
+            /* onClick của UIButton chuyển tới onContact. E02163. Tra nơi truyền E01163. */ onClick={() => onContact(row)}
           >
             <Phone size={16} aria-hidden="true" />
             <span>Liên hệ</span>

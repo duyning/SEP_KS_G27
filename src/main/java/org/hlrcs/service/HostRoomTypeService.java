@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho chủ trọ · phòng · loại · dịch vụ.
+ * Phụ thuộc nội bộ gồm «RoomTypeRequest.java», «HostRoomTypesResponse.java», «HostViewingsResponse.java», «Property.java», «RoomType.java», «RoomTypeImage.java», «Service.java».
+ * Được tham chiếu từ «HostRoomTypeController.java», «HostRoomsService.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HostRoomTypeService», «summary», «create», «createWithRooms», «save», «owned», «detail».
+ * HostRoomTypeService.java · F01781 · docs/modules/M05.md. Bảng liên quan gồm rooms, room_type_images, users, properties.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -27,6 +35,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.Objects;
 
+/* Cung cấp «HostRoomTypeService» trong phạm vi chủ trọ · phòng · loại · dịch vụ. */
 @Service
 @RequiredArgsConstructor
 public class HostRoomTypeService {
@@ -47,11 +56,24 @@ public class HostRoomTypeService {
     private final RoomMapping roomMapper;
     private static final Set<String> AMENITIES = Set.of("airConditioner", "waterHeater", "balcony", "kitchen", "loft", "refrigerator", "washingMachine", "bed", "wardrobe", "desk", "wifi", "privateBathroom", "ceilingFan", "window", "curtains", "smartLock", "television", "sofa", "diningTable", "inductionCooker", "microwave", "kitchenHood", "privateDrying");
 
+    /*
+     * Thao tác chính đi qua «rooms.findByRoomType_RoomTypeIdOrderByRoomNumberAsc», «type.getRoomTypeId», «summary», «roomMapper.summaries», «type.getProperty».
+     * Đầu vào gồm «type» · loại (RoomType).
+     * Trả về «RoomTypeSummary».
+     * Điểm gọi trong mã gồm «HostRoomTypeService.summary», «HostRoomTypeService.createWithRooms», «HostRoomTypeService.save».
+     * H08097 · rooms, room_type_images.
+     */
     private RoomTypeSummary summary(RoomType type) {
         var physical=rooms.findByRoomType_RoomTypeIdOrderByRoomNumberAsc(type.getRoomTypeId());
         return summary(type,physical,roomMapper.summaries(type.getProperty().getOwner().getUserId(),physical),images.findByRoomType_RoomTypeIdOrderByImageIdAsc(type.getRoomTypeId()).stream().map(row -> new HostRoomTypesResponse.Image(row.getImageId(), row.getFileName())).toList());
     }
 
+    /*
+     * Thao tác chính đi qua «type.getAmenitiesJson», «java.util.Arrays.asList», «json.readValue», «AvailabilityFreshness.status», «type.getAvailabilityConfirmedAt».
+     * Đầu vào gồm «type» · loại (RoomType), «physical» (List<org.hlrcs.entity.Room>), «roomSummaries» (List<org.hlrcs.dto.response.HostRoomsResponse.RoomSummary>), «imageSummaries» (List<HostRoomTypesResponse.Image>).
+     * Trả về «RoomTypeSummary».
+     * Điểm gọi trong mã gồm «HostRoomTypeService.summary», «HostRoomTypeService.createWithRooms», «HostRoomTypeService.save».
+     */
     private RoomTypeSummary summary(RoomType type,List<org.hlrcs.entity.Room> physical,List<org.hlrcs.dto.response.HostRoomsResponse.RoomSummary> roomSummaries,List<HostRoomTypesResponse.Image> imageSummaries) {
         List<String> amenities = List.of();
         if (type.getAmenitiesJson() != null) try { amenities = java.util.Arrays.asList(json.readValue(type.getAmenitiesJson(), String[].class)); }
@@ -60,11 +82,28 @@ public class HostRoomTypeService {
         return new RoomTypeSummary(type.getRoomTypeId(), type.getProperty().getPropertyId(), type.getRoomType(), type.getPrice(), type.getAreaSqm(), type.getServicePrice(), type.getDescription(), type.getCapacity(), type.getDeposit(), type.getImageUrl(), amenities, type.getElectricityPrice(), type.getWaterPrice(), type.getInternetPrice(), physical.size(), (int)physical.stream().filter(room->"VACANT".equals(room.getStatus())).count(), type.getCreatedAt(), imageSummaries,roomSummaries,type.getAvailabilityConfirmedAt(),freshness,"STALE".equals(freshness), type.getWaterCalculationMethod());
     }
 
+    /*
+     * Thao tác chính đi qua «save».
+     * Đầu vào gồm «value» (RoomTypeRequest).
+     * Trả về «RoomTypeSummary».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «HostRoomTypeController.create».
+     */
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public RoomTypeSummary create(RoomTypeRequest value) {
         return save(value, null, List.of());
     }
 
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate», «authService.getCurrentUser», «layout.rooms», «hostPlans.checkRooms», «owner.getUserId».
+     * Đầu vào gồm «value» (RoomTypeRequest), «layout» (org.hlrcs.dto.request.RoomBatchRequest), «photos» (List<MultipartFile>).
+     * Trả về «RoomTypeSummary».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(layout.rooms() == null || layout.rooms().isEmpty() || layout.rooms().size() > 200) → dừng bằng ngoại lệ», «(!submitted.add(RoomRules.numberKey(number))) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostRoomTypeController.createWithRooms».
+     * H08100 · users, rooms.
+     */
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED,rollbackFor=Exception.class)
     public RoomTypeSummary createWithRooms(RoomTypeRequest value,org.hlrcs.dto.request.RoomBatchRequest layout,List<MultipartFile> photos) {
         var owner = users.findForRegistrationUpdate(authService.getCurrentUser().getUserId()).orElseThrow();
@@ -90,6 +129,16 @@ public class HostRoomTypeService {
         return summary(type);
     }
 
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate», «authService.getCurrentUser», «properties.findByOwner_UserIdOrderByPropertyIdAsc», «owner.getUserId», «row.getPropertyId».
+     * Đầu vào gồm «value» (RoomTypeRequest), «id» · định danh (Integer), «photos» (List<MultipartFile>).
+     * Trả về «RoomTypeSummary».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException», «BadRequestException», «IllegalArgumentException».
+     * Điểm dừng trong thân hàm gồm «(name.length() < 3) → dừng bằng ngoại lệ», «(!type.getProperty().getPropertyId().equals(property.getPropertyId())) → dừng bằng ngoại lệ», «(!….equalsIgnoreCase(url.getScheme()) || url.getHost() == null || url.getRawUserInfo() != null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostRoomTypeController.createWithImages», «HostRoomTypeController.update», «HostRoomTypeService.create».
+     * H08101 · users, properties, room_types.
+     */
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED, rollbackFor = Exception.class)
     public RoomTypeSummary save(RoomTypeRequest value, Integer id, List<MultipartFile> photos) {
         var owner = users.findForRegistrationUpdate(authService.getCurrentUser().getUserId()).orElseThrow();
@@ -126,13 +175,37 @@ public class HostRoomTypeService {
         return summary(type);
     }
 
+    /*
+     * Thao tác chính đi qua «roomTypes.findById», «type.getProperty», «authService.getCurrentUser».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Trả về «RoomType».
+     * Điểm gọi trong mã gồm «HostRoomTypeService.createWithRooms», «HostRoomTypeService.save», «HostRoomTypeService.detail».
+     * H08102 · room_types.
+     */
     private RoomType owned(Integer id) {
         return roomTypes.findById(id).filter(type -> type.getProperty().getOwner().getUserId().equals(authService.getCurrentUser().getUserId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy loại phòng trong nhà trọ của bạn."));
     }
+    /*
+     * Thao tác chính đi qua «summary», «owned».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Trả về «RoomTypeSummary».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «HostRoomTypeController.detail».
+     */
     @Transactional(readOnly = true)
     public RoomTypeSummary detail(Integer id) { return summary(owned(id)); }
 
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate», «authService.getCurrentUser», «owned», «type.getProperty», «property.getStatus».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Trả về «RoomTypeSummary».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(inventory.isEmpty()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostRoomTypeController.confirmAvailability».
+     * H08104 · users, rooms, room_types.
+     */
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public RoomTypeSummary confirmAvailability(Integer id) {
         var owner = users.findForRegistrationUpdate(authService.getCurrentUser().getUserId()).orElseThrow();
@@ -155,7 +228,16 @@ public class HostRoomTypeService {
         return summary(type);
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ImageContent». */
     public record ImageContent(byte[] bytes, String contentType) {}
+    /*
+     * Thao tác chính đi qua «owned», «images.findById», «row.getRoomType», «row.getFileContent», «image.getFileContent».
+     * Đầu vào gồm «id» · định danh (Integer), «imageId» (Integer).
+     * Trả về «ImageContent».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «HostRoomTypeController.image».
+     * H08105 · room_type_images.
+     */
     @Transactional(readOnly = true)
     public ImageContent image(Integer id, Integer imageId) {
         owned(id);
@@ -163,6 +245,14 @@ public class HostRoomTypeService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ảnh của loại phòng này."));
         return new ImageContent(image.getFileContent(), image.getContentType());
     }
+    /*
+     * Thao tác chính đi qua «file.isEmpty», «file.getSize», «file.getBytes», «file.getContentType», «java.util.Arrays.equals».
+     * Đầu vào gồm «type» · loại (RoomType), «file» · tệp (MultipartFile).
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(file.isEmpty() || file.getSize() > 5L * 1024 * 1024) → dừng bằng ngoại lệ», «(!valid) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostRoomTypeService.save».
+     * H08106 · room_type_images.
+     */
     private void saveImage(RoomType type, MultipartFile file) {
         if (file.isEmpty() || file.getSize() > 5L * 1024 * 1024) throw new BadRequestException("Ảnh rỗng hoặc vượt quá 5 MB.");
         try {
@@ -179,6 +269,15 @@ public class HostRoomTypeService {
             images.save(RoomTypeImage.builder().roomType(type).imageUrl("").fileName(name.substring(0,Math.min(name.length(),200))).contentType(mime).fileContent(bytes).build());
         } catch (IOException error) { throw new BadRequestException("Không đọc được ảnh tải lên."); }
     }
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate», «authService.getCurrentUser», «owned», «rooms.existsByRoomType_RoomTypeId», «bookings.existsByRoomType_RoomTypeId».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(rooms.existsByRoomType_RoomTypeId(id)) → dừng bằng ngoại lệ», «(bookings.existsByRoomType_RoomTypeId(id)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostRoomTypeController.delete».
+     * H08107 · users, rooms, bookings.
+     */
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void delete(Integer id) {
         users.findForRegistrationUpdate(authService.getCurrentUser().getUserId()).orElseThrow();
@@ -191,6 +290,16 @@ public class HostRoomTypeService {
         catch (org.springframework.dao.DataIntegrityViolationException error) { throw new AppException("Loại phòng đang có dữ liệu liên quan, không thể xóa. Vui lòng tải lại danh sách.",HttpStatus.CONFLICT); }
     }
 
+    /*
+     * Thao tác chính đi qua «authService.getCurrentUser», «properties.findByOwner_UserIdOrderByPropertyIdAsc», «owned.stream», «propertyId.equals», «property.getPropertyId».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer).
+     * Trả về «HostRoomTypesResponse».
+     * Thực thi trong transaction chỉ đọc.
+     * Có nhánh phát sinh «ResourceNotFoundException».
+     * Điểm dừng trong thân hàm gồm «(propertyId != null && owned.stream().noneMatch((property)->propertyId.equals(property.getPropertyId()))) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostRoomTypeController.getRoomTypes», «HostRoomsService.list».
+     * H08108 · properties, room_types, rooms.
+     */
     @Transactional(readOnly = true)
     public HostRoomTypesResponse getRoomTypes(Integer propertyId) {
         Integer ownerId = authService.getCurrentUser().getUserId();

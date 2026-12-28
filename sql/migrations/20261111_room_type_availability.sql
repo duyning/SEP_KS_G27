@@ -1,3 +1,5 @@
+-- Module Nhà trọ, phòng và tìm kiếm · MySQL. 20261111_room_type_availability.sql · F01271 · docs/modules/M05.md.
+-- Chuẩn bị hoặc thay đổi dữ liệu MySQL cho phòng · loại.
 -- MySQL 8, additive and rerunnable. Run against the selected application schema.
 -- Normal development startup uses Hibernate ddl-auto=update; no backfill is performed.
 SET @availability_ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns

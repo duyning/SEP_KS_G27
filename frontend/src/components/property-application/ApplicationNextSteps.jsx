@@ -1,3 +1,10 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp thành phần giao diện xử lý «ApplicationNextSteps».
+ * Được tham chiếu từ «PropertyApplicationStatusPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ApplicationNextSteps».
+ * ApplicationNextSteps.jsx · F00370 · docs/modules/M05.md.
+ */
 const NEXT_STEPS = [
   {
     number: 1,
@@ -16,6 +23,10 @@ const NEXT_STEPS = [
   },
 ];
 
+/*
+ * Điểm gọi chính gồm «NEXT_STEPS.map».
+ * Trả về cây giao diện cho React render.
+ */
 export default function ApplicationNextSteps() {
   return (
     <section className="pas-card pas-next-steps-card" aria-labelledby="pas-next-steps-title">

@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho «design-system» với nhóm bộ chọn như «.layout-container», «.portal-app», «.portal-topbar-inner», «.page-container».
+ * Được tham chiếu từ «main.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * design-system.css · F00671 · docs/modules/M04.md.
+ */
 /* Shared foundations. Legacy class hooks remain for layout compatibility. */
 :root{--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;--space-8:32px;--space-12:48px;--layout-max:1200px;--layout-gutter:24px;--ui-primary:#0f766e;--ui-primary-hover:#115e59;--ui-tint:#f0fdfa;--ui-text:#0f172a;--ui-muted:#475569;--ui-border:#cbd5e1;--ui-danger:#b91c1c;--ui-surface:#fff;--ui-radius:8px}
 @media(max-width:600px){:root{--layout-gutter:16px}}

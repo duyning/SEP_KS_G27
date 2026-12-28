@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho vận hành với nhóm bộ chọn như «.sw-page», «.sw-page-heading», «.portal-app», «.sw-heading-actions».
+ * Được tham chiếu từ «StaffUI.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * staff-workspace.css · F00806 · docs/modules/M04.md.
+ */
 .sw-page{min-width:0;color:#0f172a;font-size:13px;line-height:1.6}
 .sw-page-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:var(--space-6)}
 .portal-app .sw-page-heading h2{font-size:25px;font-weight:800;margin-bottom:var(--space-1)}

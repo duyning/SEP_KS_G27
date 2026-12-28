@@ -1,3 +1,5 @@
+-- Module Nhà trọ, phòng và tìm kiếm · MySQL. seed-accommodations-demo.sql · F01320 · docs/modules/M05.md.
+-- Chuẩn bị hoặc thay đổi dữ liệu MySQL liên quan «tmp_hlrcs_demo_users», «tmp_hlrcs_demo_properties», «property_registrations», «properties», «tmp_hlrcs_demo_types».
 -- Local development/demo only. All properties are fictional and visibly labelled DEMO.
 -- Run against hlrcs after the application has created tables and demo accounts.
 -- Requires the room availability and property reverification migrations.
@@ -7,15 +9,20 @@ SET @demo_host = (SELECT user_id FROM users WHERE email = 'host@hlrcs.com' AND r
 SET @demo_staff = (SELECT user_id FROM users WHERE email = 'staff@hlrcs.com' AND role = 'STAFF' AND status = 'ACTIVE');
 
 -- Fail before writing any real rows when required demo users are missing.
+-- Tạo cấu trúc bảng «tmp_hlrcs_demo_users» cho tài khoản.
 CREATE TEMPORARY TABLE tmp_hlrcs_demo_users (user_id INT NOT NULL);
+-- Ghi dữ liệu vào bảng «tmp_hlrcs_demo_users» cho tài khoản.
 INSERT INTO tmp_hlrcs_demo_users VALUES (@demo_host), (@demo_staff);
 
+-- Tạo cấu trúc bảng «tmp_hlrcs_demo_properties» cho nhà trọ.
 CREATE TEMPORARY TABLE tmp_hlrcs_demo_properties (
+-- Cột «ordinal» lưu giá trị «ordinal» (khóa chính).
     ordinal INT PRIMARY KEY, name VARCHAR(100), address VARCHAR(255), commune VARCHAR(30),
     property_status VARCHAR(20), approval VARCHAR(20),
     type1 VARCHAR(100), price1 DECIMAL(12,2), area1 FLOAT, vacant1 INT,
     type2 VARCHAR(100), price2 DECIMAL(12,2), area2 FLOAT, vacant2 INT
 );
+-- Ghi dữ liệu vào bảng «tmp_hlrcs_demo_properties» cho nhà trọ.
 INSERT INTO tmp_hlrcs_demo_properties VALUES
     (1, 'DEMO - An Nhiên Tân Xã', 'Khu demo 01, Tân Xã, Hòa Lạc, Hà Nội', 'tan-xa', 'ACTIVE', 'APPROVED', 'Studio khép kín ban công', 1800000, 22, 2, 'Phòng khép kín tiêu chuẩn', 1400000, 18, 1),
     (2, 'DEMO - Minh Quân Tân Xã', 'Khu demo 02, Tân Xã, Hòa Lạc, Hà Nội', 'tan-xa', 'ACTIVE', 'APPROVED', 'Studio khép kín rộng', 2600000, 30, 3, 'Phòng gác lửng', 2200000, 26, 1),
@@ -43,6 +50,7 @@ INSERT INTO tmp_hlrcs_demo_properties VALUES
     (24, 'DEMO - Chờ Tái Xác Minh', 'Khu demo 24, Tân Xã, Hòa Lạc, Hà Nội', 'tan-xa', 'ACTIVE', 'APPROVED', 'Studio khép kín tạm ẩn', 1000000, 28, 3, 'Chung cư mini tạm ẩn', 1500000, 42, 2);
 
 START TRANSACTION;
+-- Ghi dữ liệu vào bảng «property_registrations» cho nhà trọ.
 INSERT INTO property_registrations
     (user_id, name, address, contact_info, status, created_at, reviewed_at, reviewed_by, reason_note, registration_details)
 SELECT @demo_host, d.name, d.address, 'Dữ liệu demo, không phải thông tin liên hệ thực tế.', d.approval,
@@ -71,6 +79,7 @@ SELECT @demo_host, d.name, d.address, 'Dữ liệu demo, không phải thông ti
 FROM tmp_hlrcs_demo_properties d
 WHERE NOT EXISTS (SELECT 1 FROM property_registrations r WHERE r.user_id = @demo_host AND r.name = d.name);
 
+-- Ghi dữ liệu vào bảng «properties» cho nhà trọ.
 INSERT INTO properties (owner_id, registration_id, name, address, contact_info, description, status,
     reverification_required, reverification_reasons_json, created_at, updated_at)
 SELECT @demo_host, r.registration_id, d.name, d.address, 'Dữ liệu demo, không phải thông tin liên hệ thực tế.',
@@ -80,6 +89,7 @@ FROM tmp_hlrcs_demo_properties d
 JOIN property_registrations r ON r.user_id = @demo_host AND r.name = d.name
 WHERE NOT EXISTS (SELECT 1 FROM properties p WHERE p.registration_id = r.registration_id);
 
+-- Tạo cấu trúc bảng «tmp_hlrcs_demo_types» cho loại.
 CREATE TEMPORARY TABLE tmp_hlrcs_demo_types AS
 SELECT p.property_id, d.ordinal, n.type_no,
     IF(n.type_no = 1, d.type1, d.type2) AS room_type,
@@ -97,6 +107,7 @@ JOIN property_registrations r ON r.user_id = @demo_host AND r.name = d.name
 JOIN properties p ON p.registration_id = r.registration_id AND p.owner_id = @demo_host
 CROSS JOIN (SELECT 1 AS type_no UNION ALL SELECT 2) n;
 
+-- Ghi dữ liệu vào bảng «room_types» cho phòng · loại.
 INSERT INTO room_types
     (property_id, room_type, price, area_sqm, capacity, deposit, image_url, description, amenities_json,
      electricity_price, water_price, internet_price, service_price, availability_confirmed_at, availability_confirmed_by,
@@ -126,6 +137,7 @@ SELECT d.property_id, d.room_type, d.price, d.area_sqm,
 FROM tmp_hlrcs_demo_types d
 WHERE NOT EXISTS (SELECT 1 FROM room_types t WHERE t.property_id = d.property_id AND t.room_type = d.room_type);
 
+-- Ghi dữ liệu vào bảng «rooms» cho phòng.
 INSERT INTO rooms (property_id, room_type_id, room_number, floor, status, confirmed_at, created_at, updated_at)
 SELECT d.property_id, t.room_type_id, CONCAT(d.type_no, '0', n.room_no), CAST(d.type_no AS CHAR),
     IF(n.room_no <= d.vacant_count, 'VACANT', 'OCCUPIED'), NOW(6), NOW(6), NOW(6)
@@ -135,6 +147,7 @@ CROSS JOIN (SELECT 1 AS room_no UNION ALL SELECT 2 UNION ALL SELECT 3) n
 WHERE NOT EXISTS (SELECT 1 FROM rooms existing
     WHERE existing.property_id = d.property_id AND existing.room_number = CONCAT(d.type_no, '0', n.room_no));
 
+-- Ghi dữ liệu vào bảng «moderation_logs» cho kiểm duyệt.
 INSERT INTO moderation_logs (staff_id, target_type, target_id, action, note, created_at)
 SELECT @demo_staff, 'PROPERTY_REGISTRATION', r.registration_id, 'APPROVED',
     '[HLRCS_DEMO_ACCOMMODATION_V1] Giả lập duyệt hồ sơ demo; không phải thẩm định thực tế.', NOW(6)

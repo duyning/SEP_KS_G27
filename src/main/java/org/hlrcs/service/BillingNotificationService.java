@@ -1,3 +1,11 @@
+/*
+ * Module Thông báo và realtime · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho hóa đơn và công nợ · thông báo · dịch vụ.
+ * Phụ thuộc nội bộ gồm «RoomBillingRequest.java», «PropertyBillingConfig.java», «RoomBill.java», «RoomBillNotificationLog.java», «RoomUtilityMeterBaseline.java», «RoomUtilityReading.java», «Service.java».
+ * Được tham chiếu từ «RoomBillingController.java», «UtilityModuleController.java», «BillingTestDataService.java», «PropertyBillingConfigService.java», «RoomBillingService.java», «TenantBillingService.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «BillingNotificationService», «ChannelOption», «RecipientInfo», «InvoicePreview», «SinglePreview», «BatchPreviewItem», «BatchPreview».
+ * BillingNotificationService.java · F01732 · docs/modules/M10.md. Bảng liên quan gồm users, room_tenancies, rental_contracts, room_bill_notification_logs.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -30,6 +38,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
+/* Cung cấp «BillingNotificationService» trong phạm vi hóa đơn và công nợ · thông báo · dịch vụ. */
 @Service
 @RequiredArgsConstructor
 public class BillingNotificationService {
@@ -61,39 +70,58 @@ public class BillingNotificationService {
     private final PaymentAuditService paymentAudit;
     private final ObjectMapper json;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ChannelOption». */
     public record ChannelOption(String channel, String label, boolean available, boolean defaultSelected, String unavailableReason) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «RecipientInfo». */
     public record RecipientInfo(Integer userId, String name, String phone, String email, boolean hasAccount, boolean hasPushToken) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý hóa đơn. */
     public record InvoicePreview(String status, boolean overdue, LocalDate rentFrom, LocalDate rentThrough,
                                  String rentAmount, boolean includesElectricity, boolean includesWater,
                                  String electricityAmount, String waterAmount,
                                  RoomBillingService.UtilitySnapshot utilitySnapshot,
                                  List<RoomBillingRequest.Charge> charges,
                                  String totalAmount, String paidAmount, String outstanding) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «SinglePreview». */
     public record SinglePreview(Long billId, String billCode, String paymentCode, String propertyName, String roomNumber, String month,
                                 String totalAmount, String paidAmount, String outstanding, LocalDate dueDate,
                                 DispatchStatus dispatchStatus, int sendCount, Instant lastSentAt, Instant viewedAt,
                                 boolean requireQrBeforeSend, RecipientInfo recipient, String previewTitle, String previewBody,
                                 List<ChannelOption> channels, InvoicePreview invoicePreview,
                                 PropertyBillingConfigService.PaymentQrView paymentQr) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «BatchPreviewItem». */
     public record BatchPreviewItem(Long billId, String billCode, String roomNumber, String tenantName,
                                    String outstanding, DispatchStatus dispatchStatus, int sendCount,
                                    boolean sendable, String reason, boolean alreadySent) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «BatchPreview». */
     public record BatchPreview(int selectedCount, int validRecipientCount, int alreadySentCount, int unsendableCount,
                                boolean bankConfigured, boolean requireQrBeforeSend,
                                ReconciliationStatus reconciliationStatus,
                                List<ChannelOption> channels, List<BatchPreviewItem> items) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ChannelResult». */
     public record ChannelResult(String channel, DeliveryStatus status, String errorReason, boolean duplicateSkipped) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «SendResult». */
     public record SendResult(Long billId, String billCode, String roomNumber, String tenantName,
                              DispatchStatus dispatchStatus, int sendCount, Instant lastSentAt,
                              boolean success, List<ChannelResult> channelResults, String summary) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «BatchSendResult». */
     public record BatchSendResult(int totalRequested, int sentCount, int failedCount, int skippedCount,
                                   List<SendResult> results) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý điện nước. */
     public record UtilityNotifyItem(Integer roomId, String roomNumber, String tenantName, boolean sent, String reason) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý điện nước. */
     public record UtilityNotifyResult(String utilityType, String month, int totalEligible, int sentCount, int skippedCount,
                                       List<UtilityNotifyItem> items) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý thông báo. */
     public record NotificationLogView(Long id, String channel, String deliveryStatus, String recipientName,
                                       String recipientContact, String errorReason, Instant sentAt) {}
 
+    /*
+     * Thao tác chính đi qua «raw.isBlank», «raw.replaceAll», «digits.isBlank», «set.add», «raw.trim».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «Set<String>» với các giá trị trực tiếp như «set».
+     * Điểm dừng trong thân hàm gồm «(raw == null || raw.isBlank()) → trả về sớm», «(digits.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingNotificationService.resolvePrimaryTenantUser».
+     */
     public static Set<String> phoneVariants(String raw) {
         if (raw == null || raw.isBlank()) return Set.of();
         String digits = raw.replaceAll("[^0-9+]", "");
@@ -115,6 +143,14 @@ public class BillingNotificationService {
         return set;
     }
 
+    /*
+     * Thao tác chính đi qua «users.findById», «tenancies.findWithOccupantsById», «resolvePrimaryTenantUser».
+     * Đầu vào gồm «tenancyId» · đợt thuê (Long), «storedTenantUserId» (Integer).
+     * Trả về «User» với các giá trị trực tiếp như «direct», «null».
+     * Điểm dừng trong thân hàm gồm «(direct != null) → trả về sớm», «(tenancyId == null) → trả về sớm», «(tenancy == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingNotificationService.recipientInfoForBill», «BillingNotificationService.notifyPaymentConfirmed», «BillingNotificationService.notifyProofRejected».
+     * H07646 · users, room_tenancies.
+     */
     public User resolveTenantUserForTenancy(Long tenancyId, Integer storedTenantUserId) {
         if (storedTenantUserId != null) {
             var direct = users.findById(storedTenantUserId).orElse(null);
@@ -126,6 +162,14 @@ public class BillingNotificationService {
         return resolvePrimaryTenantUser(tenancy);
     }
 
+    /*
+     * Thao tác chính đi qua «tenancy.getOccupants», «primary.getPhone», «phoneVariants», «users.findByPhoneNumber».
+     * Đầu vào gồm «tenancy» (RoomTenancy).
+     * Trả về «User» với các giá trị trực tiếp như «null», «found».
+     * Điểm dừng trong thân hàm gồm «(tenancy == null || tenancy.getOccupants() == null) → trả về sớm», «(primary == null || primary.getPhone() == null || primary.getPhone().isBlank()) → trả về sớm», «(found != null) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingNotificationService.resolveTenantUserForTenancy», «BillingNotificationService.notifyUtilityReadings», «RoomBillingService.draft».
+     * H07647 · users.
+     */
     public User resolvePrimaryTenantUser(RoomTenancy tenancy) {
         if (tenancy == null || tenancy.getOccupants() == null) return null;
         var primary = tenancy.getOccupants().stream()
@@ -140,6 +184,13 @@ public class BillingNotificationService {
         return null;
     }
 
+    /*
+     * Thao tác chính đi qua «tenancy.getOccupants», «p.isBlank».
+     * Đầu vào gồm «tenancy» (RoomTenancy).
+     * Trả về «String» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(tenancy == null || tenancy.getOccupants() == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingNotificationService.recipientInfoForBill».
+     */
     public String resolvePrimaryTenantPhone(RoomTenancy tenancy) {
         if (tenancy == null || tenancy.getOccupants() == null) return null;
         return tenancy.getOccupants().stream()
@@ -150,10 +201,24 @@ public class BillingNotificationService {
                 .orElse(null);
     }
 
+    /*
+     * Thao tác chính đi qua «tenantEmailFromDetails», «contract.getDetailsJson».
+     * Đầu vào gồm «contract» (RentalContract).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingNotificationService.resolveRecipientEmail», «RoomBillingService.ledger», «RoomBillingService.view».
+     */
     String contractTenantEmail(RentalContract contract) {
         return contract == null ? null : tenantEmailFromDetails(contract.getDetailsJson());
     }
 
+    /*
+     * Thao tác chính đi qua «bill.getContractId», «contracts.findDetailsJsonByIdAndOwnerId», «bill.getOwnerId».
+     * Đầu vào gồm «bill» (RoomBill).
+     * Trả về «String» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(bill.getContractId() == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingNotificationService.resolveRecipientEmail», «RoomBillingService.ledger», «RoomBillingService.view».
+     * H07650 · rental_contracts.
+     */
     String contractTenantEmail(RoomBill bill) {
         if (bill.getContractId() == null) return null;
         return contracts.findDetailsJsonByIdAndOwnerId(bill.getContractId(), bill.getOwnerId())
@@ -161,6 +226,13 @@ public class BillingNotificationService {
                 .orElse(null);
     }
 
+    /*
+     * Thao tác chính đi qua «detailsJson.isBlank», «json.readTree», «BillingEmailService.isValidEmail», «email.trim».
+     * Đầu vào gồm «detailsJson» (String).
+     * Trả về «String» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(detailsJson == null || detailsJson.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingNotificationService.contractTenantEmail».
+     */
     private String tenantEmailFromDetails(String detailsJson) {
         if (detailsJson == null || detailsJson.isBlank()) return null;
         try {
@@ -171,6 +243,13 @@ public class BillingNotificationService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «BillingEmailService.isValidEmail», «tenancy.getBillingEmail», «user.getRole», «user.getEmail».
+     * Đầu vào gồm «tenancy» (RoomTenancy), «user» (User).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(tenancy != null && BillingEmailService.isValidEmail(tenancy.getBillingEmail())) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingNotificationService.resolveRecipientEmail», «RoomBillingService.ledger».
+     */
     String resolveTenantEmailFallback(RoomTenancy tenancy, User user) {
         if (tenancy != null && BillingEmailService.isValidEmail(tenancy.getBillingEmail())) {
             return tenancy.getBillingEmail().trim();
@@ -179,11 +258,26 @@ public class BillingNotificationService {
                 ? user.getEmail().trim() : null;
     }
 
+    /*
+     * Thao tác chính đi qua «contractTenantEmail», «resolveTenantEmailFallback».
+     * Đầu vào gồm «bill» (RoomBill), «tenancy» (RoomTenancy), «user» (User).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingNotificationService.recipientInfoForBill», «BillingNotificationService.notifyPaymentConfirmed», «BillingNotificationService.dispatchBillInternal».
+     */
     private String resolveRecipientEmail(RoomBill bill, RoomTenancy tenancy, User user) {
         String email = contractTenantEmail(bill);
         return email != null ? email : resolveTenantEmailFallback(tenancy, user);
     }
 
+    /*
+     * Thao tác chính đi qua «tenancies.findWithOccupantsById», «bill.getTenancyId», «resolvePrimaryTenantPhone», «resolveTenantUserForTenancy», «bill.getTenantUserId».
+     * Đầu vào gồm «bill» (RoomBill).
+     * Trả về «RecipientInfo».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm dừng trong thân hàm gồm «(user == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingNotificationService.previewSingle», «BillingNotificationService.previewBatch», «RoomBillingService.detail».
+     * H07654 · room_tenancies.
+     */
     @Transactional(readOnly = true)
     public RecipientInfo recipientInfoForBill(RoomBill bill) {
         var tenancy = tenancies.findWithOccupantsById(bill.getTenancyId()).orElse(null);
@@ -204,6 +298,14 @@ public class BillingNotificationService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «logs.findByBillIdOrderBySentAtDescIdDesc», «l.getDeliveryStatus», «l.getRecipientUserId», «requiresAccount», «l.getChannel».
+     * Đầu vào gồm «billId» (Long).
+     * Trả về «List<NotificationLogView>».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «RoomBillingService.detail».
+     * H07655 · room_bill_notification_logs.
+     */
     @Transactional(readOnly = true)
     public List<NotificationLogView> logsForBill(Long billId) {
         return logs.findByBillIdOrderBySentAtDescIdDesc(billId).stream()
@@ -217,6 +319,14 @@ public class BillingNotificationService {
                 .toList();
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «bills.findByIdAndOwnerId», «properties.findById», «bill.getPropertyId», «billingConfigs.findByPropertyId».
+     * Đầu vào gồm «billId» (Long).
+     * Trả về «SinglePreview».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «RoomBillingController.dispatchPreview».
+     * H07656 · room_bills, properties, property_billing_configs.
+     */
     @Transactional
     public SinglePreview previewSingle(Long billId) {
         Integer ownerId = auth.getCurrentUser().getUserId();
@@ -260,6 +370,14 @@ public class BillingNotificationService {
                 buildChannelOptions(recipient), invoicePreview, paymentQr);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «billIds.stream», «bills.findByOwnerIdAndIdIn», «Collectors.toMap», «found.values».
+     * Đầu vào gồm «billIds» (List<Long>).
+     * Trả về «BatchPreview».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «RoomBillingController.batchDispatchPreview».
+     * H07657 · room_bills, property_billing_configs.
+     */
     @Transactional(readOnly = true)
     public BatchPreview previewBatch(List<Long> billIds) {
         Integer ownerId = auth.getCurrentUser().getUserId();
@@ -336,6 +454,14 @@ public class BillingNotificationService {
                 bankConfigured, requireQr, reconStatus, channels, items);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «bills.findByIdAndOwnerId», «dispatchBillInternal», «parseChannels», «normalizeRequestKey».
+     * Đầu vào gồm «billId» (Long), «rawChannels» (List<String>), «requestKey» (String).
+     * Trả về «SendResult».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «RoomBillingController.issueAndSend», «RoomBillingController.send».
+     * H07658 · room_bills.
+     */
     @Transactional
     public SendResult sendSingle(Long billId, List<String> rawChannels, String requestKey) {
         Integer ownerId = auth.getCurrentUser().getUserId();
@@ -344,6 +470,16 @@ public class BillingNotificationService {
         return dispatchBillInternal(bill, ownerId, parseChannels(rawChannels), normalizeRequestKey(requestKey), false);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «bills.findByIdAndOwnerId», «bill.isCancelled», «bill.getIssuedAt», «bill.getTotalAmount».
+     * Đầu vào gồm «billId» (Long), «reminder» (boolean), «requestKey» (String).
+     * Trả về «SendResult».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(bill.isCancelled()) → dừng bằng ngoại lệ», «(bill.getIssuedAt() == null) → dừng bằng ngoại lệ», «(reminder && outstanding.signum() <= 0) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomBillingController.sendEmail», «RoomBillingController.remindEmail».
+     * H07659 · room_bills.
+     */
     @Transactional
     public SendResult sendInvoiceEmail(Long billId, boolean reminder, String requestKey) {
         Integer ownerId = auth.getCurrentUser().getUserId();
@@ -362,6 +498,14 @@ public class BillingNotificationService {
         return dispatchBillInternal(bill, ownerId, List.of(Channel.EMAIL), normalizeRequestKey(requestKey), reminder);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «parseChannels», «normalizeRequestKey», «billIds.stream», «bills.findByOwnerIdAndIdIn».
+     * Đầu vào gồm «billIds» (List<Long>), «rawChannels» (List<String>), «requestKey» (String).
+     * Trả về «BatchSendResult».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «RoomBillingController.bulkCreateAndSend», «RoomBillingController.sendBatch».
+     * H07660 · room_bills.
+     */
     @Transactional
     public BatchSendResult sendBatch(List<Long> billIds, List<String> rawChannels, String requestKey) {
         Integer ownerId = auth.getCurrentUser().getUserId();
@@ -403,6 +547,15 @@ public class BillingNotificationService {
         return new BatchSendResult(distinctIds.size(), sent, failed, skipped, results);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «properties.findById», «p.getOwner», «YearMonth.parse», «ym.atDay».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «monthValue» (String), «utilityType» (UtilityType), «tenancyKeys» (List<String>).
+     * Trả về «UtilityNotifyResult».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(roomMap.isEmpty()) → trả về sớm», «(!filterKeys.isEmpty() && !filterKeys.contains(key)) → bỏ qua lượt này», «(!isFinal) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «UtilityModuleController.notifyReadings».
+     * H07661 · properties, rooms, room_utility_readings.
+     */
     @Transactional
     public UtilityNotifyResult notifyUtilityReadings(Integer propertyId, String monthValue, UtilityType utilityType, List<String> tenancyKeys) {
         Integer ownerId = auth.getCurrentUser().getUserId();
@@ -461,6 +614,14 @@ public class BillingNotificationService {
         return new UtilityNotifyResult(utilityType.name(), monthValue, items.size(), sentCount, skippedCount, items);
     }
 
+    /*
+     * Thao tác chính đi qua «resolveTenantUserForTenancy», «bill.getTenancyId», «bill.getTenantUserId», «properties.findById», «bill.getPropertyId».
+     * Đầu vào gồm «bill» (RoomBill), «payment» (RoomBillPayment).
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(recipient == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyBillingConfigService.applyTransactionToBill», «RoomBillingService.recordPaymentInternal».
+     * H07662 · properties, room_tenancies.
+     */
     @Transactional
     public void notifyPaymentConfirmed(RoomBill bill, RoomBillPayment payment) {
         User recipient = resolveTenantUserForTenancy(bill.getTenancyId(), bill.getTenantUserId());
@@ -520,6 +681,14 @@ public class BillingNotificationService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «users.findById», «bill.getOwnerId», «formatMonth», «bill.getBillingMonth», «bill.getRoomNumber».
+     * Đầu vào gồm «bill» (RoomBill), «proof» (RoomBillPaymentProof).
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(owner == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «TenantBillingService.submitPaymentProof».
+     * H07663 · users.
+     */
     @Transactional
     public void notifyProofSubmitted(RoomBill bill, RoomBillPaymentProof proof) {
         User owner = users.findById(bill.getOwnerId()).orElse(null);
@@ -534,6 +703,13 @@ public class BillingNotificationService {
                 bill.getId().intValue(), null, null);
     }
 
+    /*
+     * Thao tác chính đi qua «resolveTenantUserForTenancy», «bill.getTenancyId», «bill.getTenantUserId», «billCode», «bill.getId».
+     * Đầu vào gồm «bill» (RoomBill), «proof» (RoomBillPaymentProof).
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(recipient == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomBillingService.rejectProofInternal».
+     */
     @Transactional
     public void notifyProofRejected(RoomBill bill, RoomBillPaymentProof proof) {
         User recipient = resolveTenantUserForTenancy(bill.getTenancyId(), bill.getTenantUserId());
@@ -546,10 +722,21 @@ public class BillingNotificationService {
                 "/my-bills?billId=" + bill.getId(), bill.getId().intValue(), null, null);
     }
 
+    /*
+     * Thao tác chính đi qua «bill.isCancelled», «bill.getIssuedAt», «properties.findById», «bill.getPropertyId», «property.getName».
+     * Đầu vào gồm «bill» (RoomBill), «ownerId» · chủ sở hữu (Integer), «channels» (List<Channel>), «requestKey» (String), «reminder» (boolean).
+     * Trả về «SendResult».
+     * Có nhánh phát sinh «AppException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(bill.isCancelled()) → dừng bằng ngoại lệ», «(bill.getIssuedAt() == null) → dừng bằng ngoại lệ», «(cfg != null && cfg.isRequireQrBeforeSend() && !hasValidBank && outstanding.signum() > 0) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «BillingNotificationService.sendSingle», «BillingNotificationService.sendInvoiceEmail», «BillingNotificationService.sendBatch».
+     * H07665 · properties, room_tenancies, property_billing_configs.
+     */
     private SendResult dispatchBillInternal(RoomBill bill, Integer ownerId, List<Channel> channels, String requestKey, boolean reminder) {
+        /* Ràng buộc về dấu hủy của bản ghi. Nếu nhánh này chạy, ngoại lệ ngăn bước bill.setTenantUserId phía dưới. */
         if (bill.isCancelled()) {
             throw new AppException("Hóa đơn đã hủy — không thể gửi thông báo.", HttpStatus.CONFLICT);
         }
+        /* Ràng buộc về thời điểm phát hành. Nếu nhánh này chạy, ngoại lệ ngăn bước bill.setTenantUserId phía dưới. */
         if (bill.getIssuedAt() == null) {
             throw new AppException("Chỉ có thể gửi hóa đơn sau khi đã phát hành chính thức.", HttpStatus.CONFLICT);
         }
@@ -791,10 +978,22 @@ public class BillingNotificationService {
                 anySucceeded, channelResults, summary);
     }
 
+    /*
+     * Kiểm tra điều kiện «requiresAccount» trong phạm vi tài khoản.
+     * Đầu vào gồm «channel» (Channel).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «BillingNotificationService.logsForBill», «BillingNotificationService.dispatchBillInternal».
+     */
     private static boolean requiresAccount(Channel channel) {
         return channel == Channel.IN_APP || channel == Channel.PUSH;
     }
 
+    /*
+     * Thao tác chính đi qua «recipient.hasAccount», «pushService.isEnabled», «recipient.hasPushToken», «emailService.isConfigured», «BillingEmailService.isValidEmail».
+     * Đầu vào gồm «recipient» (RecipientInfo).
+     * Trả về «List<ChannelOption>».
+     * Điểm gọi trong mã gồm «BillingNotificationService.previewSingle».
+     */
     private List<ChannelOption> buildChannelOptions(RecipientInfo recipient) {
         boolean inAppOk = recipient.hasAccount();
         boolean pushOk = pushService.isEnabled() && recipient.hasAccount() && recipient.hasPushToken();
@@ -813,6 +1012,14 @@ public class BillingNotificationService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «result.add», «Channel.valueOf», «raw.trim», «result.isEmpty».
+     * Đầu vào gồm «rawChannels» (List<String>).
+     * Trả về «List<Channel>».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(result.isEmpty()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «BillingNotificationService.sendSingle», «BillingNotificationService.sendBatch».
+     */
     private List<Channel> parseChannels(List<String> rawChannels) {
         var result = new LinkedHashSet<Channel>();
         for (String raw : rawChannels) {
@@ -826,6 +1033,14 @@ public class BillingNotificationService {
         return new ArrayList<>(result);
     }
 
+    /*
+     * Thao tác chính đi qua «requestKey.trim», «key.isBlank», «key.length».
+     * Đầu vào gồm «requestKey» (String).
+     * Trả về «String» với các giá trị trực tiếp như «key».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(key.isBlank() || key.length() > 64) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «BillingNotificationService.sendSingle», «BillingNotificationService.sendInvoiceEmail», «BillingNotificationService.sendBatch».
+     */
     private String normalizeRequestKey(String requestKey) {
         String key = requestKey == null ? "" : requestKey.trim();
         if (key.isBlank() || key.length() > 64) {
@@ -834,6 +1049,13 @@ public class BillingNotificationService {
         return key;
     }
 
+    /*
+     * Thao tác chính đi qua «roomNumber.isBlank», «roomNumber.trim», «clean.toUpperCase», «clean.toLowerCase».
+     * Đầu vào gồm «roomNumber» (String).
+     * Trả về «String» với các giá trị trực tiếp như «clean».
+     * Điểm dừng trong thân hàm gồm «(roomNumber == null || roomNumber.isBlank()) → trả về sớm», «(clean.toUpperCase(Locale.ROOT).startsWith(…)) → trả về sớm», «(clean.toLowerCase(Locale.ROOT).startsWith(…)) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingNotificationService.dispatchBillInternal», «BillingNotificationService.buildInAppBody».
+     */
     public static String formatRoomCode(String roomNumber) {
         if (roomNumber == null || roomNumber.isBlank()) return "P.—";
         String clean = roomNumber.trim();
@@ -842,6 +1064,14 @@ public class BillingNotificationService {
         return "P." + clean;
     }
 
+    /*
+     * Thao tác chính đi qua «bill.getPaymentCode», «cfg.effectiveTransferPrefix», «paymentCodeGenerator.generateUniqueCode», «bill.setPaymentCode», «bills.save».
+     * Đầu vào gồm «bill» (RoomBill), «cfg» (PropertyBillingConfig).
+     * Trả về «String» với các giá trị trực tiếp như «code».
+     * Điểm dừng trong thân hàm gồm «(bill.getPaymentCode() != null && !bill.getPaymentCode().isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingNotificationService.previewSingle», «BillingNotificationService.dispatchBillInternal».
+     * H07671 · room_bills.
+     */
     private String ensureCode(RoomBill bill, PropertyBillingConfig cfg) {
         if (bill.getPaymentCode() != null && !bill.getPaymentCode().isBlank()) return bill.getPaymentCode();
         String prefix = cfg != null ? cfg.effectiveTransferPrefix() : "NH";
@@ -851,6 +1081,14 @@ public class BillingNotificationService {
         return code;
     }
 
+    /*
+     * Thao tác chính đi qua «bill.getIssuedAt», «outstanding.signum», «cfg.getReconciliationMode», «cfg.getReconciliationStatus», «invoicePaymentSettings.resolveEntityForLandlord».
+     * Đầu vào gồm «bill» (RoomBill), «cfg» (PropertyBillingConfig), «outstanding» (BigDecimal), «paymentCode» (String).
+     * Trả về «PropertyBillingConfigService.PaymentQrView».
+     * Điểm dừng trong thân hàm gồm «(!display.allowsBankTransfer()) → trả về sớm», «(paid) → trả về sớm», «(!resolved.isValid()) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingNotificationService.previewSingle», «BillingNotificationService.dispatchBillInternal».
+     * H07672 · invoice_payment_snapshots, sepay_connections, bank_accounts.
+     */
     private PropertyBillingConfigService.PaymentQrView buildQrView(RoomBill bill, PropertyBillingConfig cfg,
                                                                    BigDecimal outstanding, String paymentCode) {
         boolean paid = bill.getIssuedAt() != null && outstanding.signum() == 0;
@@ -977,6 +1215,14 @@ public class BillingNotificationService {
                 InvoicePaymentService.AMOUNT_CHECK_WARNING);
     }
 
+    /*
+     * Thao tác chính đi qua «bill.getUtilitySnapshotJson», «json.readValue», «bill.getUtilityReadingId», «bill.getElectricityReadingId», «bill.getWaterReadingId».
+     * Đầu vào gồm «bill» (RoomBill).
+     * Trả về «RoomBillingService.UtilitySnapshot» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(readingId == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingNotificationService.previewSingle», «BillingNotificationService.dispatchBillInternal».
+     * H07673 · room_utility_readings.
+     */
     private RoomBillingService.UtilitySnapshot parseSnapshot(RoomBill bill) {
         if (bill.getUtilitySnapshotJson() != null && !bill.getUtilitySnapshotJson().isBlank()) {
             try {
@@ -993,6 +1239,13 @@ public class BillingNotificationService {
                 .orElse(null);
     }
 
+    /*
+     * Thao tác chính đi qua «formatRoomCode», «outstanding.signum», «formatVnd», «dueDate.format».
+     * Đầu vào gồm «propertyName» (String), «roomNumber» (String), «billCode» (String), «monthLabel» (String), «total» (BigDecimal), «outstanding» (BigDecimal), «dueDate» (LocalDate), «overdue» (boolean).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(outstanding.signum() == 0) → trả về sớm», «(overdue) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingNotificationService.previewSingle», «BillingNotificationService.dispatchBillInternal».
+     */
     private String buildInAppBody(String propertyName, String roomNumber, String billCode, String monthLabel,
                                   BigDecimal total, BigDecimal outstanding, LocalDate dueDate, boolean overdue) {
         String roomLabel = formatRoomCode(roomNumber);
@@ -1013,6 +1266,13 @@ public class BillingNotificationService {
                 dueDate != null ? dueDate.format(VN_DATE) : "—");
     }
 
+    /*
+     * Thao tác chính đi qua «r.effectiveElectricityConsumption», «fmtNum», «r.getElectricityStart», «r.getElectricityEnd», «formatVnd».
+     * Đầu vào gồm «propertyName» (String), «roomNumber» (String), «monthLabel» (String), «utilityType» (UtilityType), «r» (RoomUtilityReading).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(r.getWaterMode() == RoomUtilityReading.WaterMode.PER_PERSON) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingNotificationService.notifyUtilityReadings».
+     */
     private String buildUtilityNoticeBody(String propertyName, String roomNumber, String monthLabel,
                                           UtilityType utilityType, RoomUtilityReading r) {
         if (utilityType == UtilityType.ELECTRICITY) {
@@ -1044,20 +1304,47 @@ public class BillingNotificationService {
                 formatVnd(r.getWaterRate()), formatVnd(r.getWaterAmount()));
     }
 
+    /*
+     * Xử lý «billCode» trong phạm vi hóa đơn.
+     * Đầu vào gồm «id» · định danh (Long).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingNotificationService.previewSingle», «BillingNotificationService.previewBatch», «BillingNotificationService.sendBatch».
+     */
     public static String billCode(Long id) {
         return id == null ? "#—" : String.format("#%03d", id);
     }
 
+    /*
+     * Thao tác chính đi qua «billingMonth.getMonthValue», «billingMonth.getYear».
+     * Đầu vào gồm «billingMonth» (LocalDate).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(billingMonth == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingNotificationService.previewSingle», «BillingNotificationService.notifyUtilityReadings», «BillingNotificationService.notifyPaymentConfirmed».
+     */
     public static String formatMonth(LocalDate billingMonth) {
         if (billingMonth == null) return "";
         return String.format("%02d/%d", billingMonth.getMonthValue(), billingMonth.getYear());
     }
 
+    /*
+     * Thao tác chính đi qua «NumberFormat.getInstance», «Locale.forLanguageTag».
+     * Đầu vào gồm «amount» · số tiền (BigDecimal).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(amount == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingNotificationService.notifyPaymentConfirmed», «BillingNotificationService.notifyProofSubmitted», «BillingNotificationService.notifyProofRejected».
+     */
     private static String formatVnd(BigDecimal amount) {
         if (amount == null) return "0 đ";
         return NumberFormat.getInstance(Locale.forLanguageTag("vi-VN")).format(amount) + " đ";
     }
 
+    /*
+     * Thao tác chính đi qua «value.stripTrailingZeros».
+     * Đầu vào gồm «value» (BigDecimal).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(value == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingNotificationService.buildUtilityNoticeBody».
+     */
     private static String fmtNum(BigDecimal value) {
         if (value == null) return "—";
         return value.stripTrailingZeros().toPlainString();

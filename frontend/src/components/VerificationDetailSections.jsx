@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý xác minh.
+ * Phụ thuộc nội bộ gồm «StaffUI.jsx», «VerificationLocationMap.jsx», «MotionUI.jsx», «property-registration.js», «staff.js», «verification-detail.js», «verification-identity-documents.css».
+ * Được tham chiếu từ «VerificationHostApplication.jsx», «StaffPropertyVerificationDetailPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SectionHeading», «VerificationFields», «VerificationGallery», «VerificationPropertyInfo», «VerificationOwnerInfo», «VerificationDocuments», «VerificationHistory».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * VerificationDetailSections.jsx · F00266 · docs/modules/M04.md. Các thao tác có thể đi qua A00387.
+ */
 import { useEffect, useState } from 'react';
 import { Check, Eye, FileCheck2, FileText, History, House, ImageOff, LockKeyhole, ShieldCheck, UserRound } from 'lucide-react';
 import { MotionButton } from './motion/MotionUI.jsx';
@@ -8,6 +17,10 @@ import { staffDate } from './StaffUI.jsx';
 import VerificationLocationMap from './VerificationLocationMap.jsx';
 import '../styles/verification-identity-documents.css';
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ number, title, icon: Icon, children }» từ bên gọi.
+ */
 export function SectionHeading({ number, title, icon: Icon, children }) {
   return (
     <header className="svd-section-heading">
@@ -22,6 +35,11 @@ export function SectionHeading({ number, title, icon: Icon, children }) {
   );
 }
 
+/*
+ * Điểm gọi chính gồm «rows.map».
+ * Nhận «{ rows }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function VerificationFields({ rows }) {
   return (
     <dl className="sw-detail-fields svd-fields">
@@ -35,9 +53,21 @@ export function VerificationFields({ rows }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «controller.signal.aborted», «!blob.type.startsWith('image/')», «!controller.signal.aborted».
+ * Nhận «{ registrationId, photos, onOpen }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [registrationId, photos]».
+ * Điểm gọi chính gồm «useState», «catch», «then», «staffApi.file», «blob.type.startsWith», «Error».
+ * Các lời gọi cập nhật gồm «setSelected», «setImages».
+ * Xử lý lỗi qua «Error».
+ * Trả về cây giao diện cho React render.
+ */
 function VerificationGallery({ registrationId, photos, onOpen }) {
+  /* Trạng thái «selected» được cập nhật qua «setSelected» trong «VerificationGallery». */
   const [selected, setSelected] = useState(photos[0]?.documentId);
+  /* Trạng thái «images» được cập nhật qua «setImages» trong «VerificationGallery». */
   const [images, setImages] = useState({});
+  /* Hiệu ứng liên quan đến «setSelected», «setImages», «catch» khi phụ thuộc thay đổi, gồm «registrationId», «photos». Hàm trả về phụ trách dọn dẹp. K01240 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     setSelected(photos[0]?.documentId);
     setImages({});
@@ -78,7 +108,7 @@ function VerificationGallery({ registrationId, photos, onOpen }) {
         className="svd-gallery-main"
         disabled={!images[active.documentId]}
         aria-label="Phóng to ảnh nhà trọ"
-        onClick={() => onOpen(active)}
+        /* «Phóng to ảnh nhà trọ» · khóa khi !images[active.documentId]. E01198. */ onClick={() => onOpen(active)}
       >
         {images[active.documentId] ? (
           <img src={images[active.documentId]} alt={`Ảnh nhà trọ ${active.fileName || ''}`} />
@@ -96,7 +126,7 @@ function VerificationGallery({ registrationId, photos, onOpen }) {
             key={file.documentId}
             aria-label={`Chọn ảnh nhà trọ ${index + 1}`}
             aria-pressed={file.documentId === active.documentId}
-            onClick={() => setSelected(file.documentId)}
+            /* cập nhật qua setSelected. E01199. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setSelected(file.documentId)}
           >
             {images[file.documentId] ? <img src={images[file.documentId]} alt={`Ảnh ${index + 1}`} /> : <ImageOff size={18} />}
           </button>
@@ -109,6 +139,12 @@ function VerificationGallery({ registrationId, photos, onOpen }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «form?.termsAccepted».
+ * Nhận «{ summary, submission: form, photos, onOpen }» từ bên gọi.
+ * Điểm gọi chính gồm «map», «AMENITIES.find», «formatRuleLabel».
+ * Trả về cây giao diện cho React render.
+ */
 export function VerificationPropertyInfo({ summary, submission: form, photos, onOpen }) {
   return (
     <section id="svd-section-property" className="sw-panel svd-section">
@@ -123,7 +159,7 @@ export function VerificationPropertyInfo({ summary, submission: form, photos, on
         </p>
       )}
       <VerificationLocationMap summary={summary} submission={form} />
-      <VerificationGallery registrationId={summary.registrationId} photos={photos} onOpen={onOpen} />
+      <VerificationGallery registrationId={summary.registrationId} photos={photos} /* onOpen của VerificationGallery chuyển tới onOpen. E01200. Tra nơi truyền E03569. Đích có thể có A00387. */ onOpen={onOpen} />
       <div className="svd-property-copy">
         <h4>Mô tả tổng quan của nhà trọ</h4>
         <p>{form?.description || 'Chưa cung cấp mô tả nhà trọ.'}</p>
@@ -159,6 +195,11 @@ export function VerificationPropertyInfo({ summary, submission: form, photos, on
   );
 }
 
+/*
+ * Điểm gọi chính gồm «charAt», «summary.ownerName.trim».
+ * Nhận «{ summary, submission: form }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function VerificationOwnerInfo({ summary, submission: form }) {
   return (
     <section id="svd-section-owner" className="sw-panel svd-section">
@@ -203,6 +244,12 @@ const documentTypes = [
   ],
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!order.has(file.type)», «order.has('ID_CARD_BACK')», «type==='ID_CARD'».
+ * Nhận «{ documents, onOpen, loading, error }» từ bên gọi.
+ * Điểm gọi chính gồm «newestVerificationAttachments», «orderedDocuments.forEach», «order.has», «order.set», «order.get», «sort».
+ * Trả về cây giao diện cho React render.
+ */
 export function VerificationDocuments({ documents, onOpen, loading, error }) {
   const orderedDocuments=newestVerificationAttachments(documents),order=new Map();
   orderedDocuments.forEach((file,index)=>{if(!order.has(file.type))order.set(file.type,index);});
@@ -234,7 +281,7 @@ export function VerificationDocuments({ documents, onOpen, loading, error }) {
               <div className={`svd-identity-files${back?' has-two-sides':''}`}>{sides.map(([image,side,action])=><section className="svd-identity-side" key={side} aria-label={`CCCD — ${side}`}>
                 <h5>{side}</h5>
                 <div className={`svd-document-file ${!image?'missing':image.verificationStatus==='REJECTED'?'rejected':''}`}><FileText size={18}/><div><strong>{image?.fileName||'Chưa đính kèm tài liệu'}</strong>{image&&<small>{attachmentSize(image.fileSize)||'Dung lượng chưa được lưu'} · Tải lên: {image.uploadedAt?staffDate(image.uploadedAt):'Chưa lưu thời điểm'}</small>}</div><span>{image&&['APPROVED','VERIFIED'].includes(image.verificationStatus)?'Đã xác minh':image?.verificationStatus==='REJECTED'?'Chưa hợp lệ':image?'Đã nộp':'Chưa nộp'}</span></div>
-                <MotionButton type="button" className="sw-outline small" disabled={!image||loading} onClick={()=>onOpen(image)}><Eye size={14}/>{action}</MotionButton>
+                <MotionButton type="button" className="sw-outline small" disabled={!image||loading} /* khóa khi !image||loading. E01201. Tra nơi truyền E03571. Đích có thể có A00387. */ onClick={()=>onOpen(image)}><Eye size={14}/>{action}</MotionButton>
               </section>)}</div>
             </article>;
           }
@@ -267,7 +314,7 @@ export function VerificationDocuments({ documents, onOpen, loading, error }) {
                   type="button"
                   className="sw-outline small"
                   disabled={!file || loading}
-                  onClick={() => onOpen(file)}
+                  /* «Xem tài liệu» · khóa khi !file || loading. E01202. Tra nơi truyền E03571. Đích có thể có A00387. */ onClick={() => onOpen(file)}
                 >
                   <Eye size={14} />
                   Xem tài liệu
@@ -291,6 +338,11 @@ export function VerificationDocuments({ documents, onOpen, loading, error }) {
   );
 }
 
+/*
+ * Điểm gọi chính gồm «sort», «map», «submissionEvents.filter», «Date.parse», «staffDate», «sorted.map».
+ * Nhận «{ summary, history, submissionEvents = [] }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function VerificationHistory({ summary, history, submissionEvents = [] }) {
   const sorted = [
     ...history,

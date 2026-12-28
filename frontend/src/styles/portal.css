@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho «portal» với nhóm bộ chọn như «.portal-app», «.p-button», «.p-icon», «.portal-brand».
+ * Được tham chiếu từ «main.jsx», «motion-harness.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * portal.css · F00740 · docs/modules/M04.md.
+ */
 /* Shared values and shell geometry retained from home/host/staff prototype CSS. */
 .portal-app {
   --p-primary: #0f766e;
@@ -168,7 +174,7 @@
 .profile-summary{display:flex;align-items:center;gap:20px;padding:24px 0 32px}.profile-summary p{color:#64748b;margin:8px 0 12px;overflow-wrap:anywhere;font-size:13px}.profile-summary>div{min-width:0}.profile-avatar{background:#ccfbf1;color:#0f766e;border-radius:50%;width:80px;height:80px;display:grid;place-items:center;flex-shrink:0}
 .profile-page-grid{display:grid;grid-template-columns:240px minmax(0,1fr);gap:32px}.profile-page-nav{border-right:1px solid #e2e8f0;padding-right:20px}.profile-page-nav button{display:flex;align-items:center;gap:10px;min-height:46px;width:100%;background:none;border:0;color:#64748b;border-radius:6px;font-size:12px;text-align:left;padding:10px 12px}.profile-page-nav button.active{background:#f0fdfa;color:#0f766e;font-weight:700}.profile-page-panel{max-width:640px;min-width:0}.profile-page-panel h2{margin-bottom:24px}.profile-meta{display:flex;gap:16px;flex-wrap:wrap;font-size:11px;color:#64748b;margin:0 0 24px}
 .portal-form-alert{background:#fff1f2;color:#9f1239;border:1px solid #fecdd3;padding:14px;border-radius:6px;font-size:12px;line-height:1.6;margin-bottom:20px!important}
-.portal-toast{position:fixed;bottom:24px;right:24px;z-index:100;display:flex;align-items:center;gap:12px;padding:14px 16px;max-width:min(480px,calc(100% - 32px));background:white;border:1px solid #a7f3d0;border-left:4px solid #0f766e;box-shadow:0 8px 24px #0f172a18;border-radius:6px;color:#065f46;font-size:13px}.portal-toast.error{border-color:#fecdd3;color:#9f1239}.portal-toast span{min-width:0;overflow-wrap:anywhere}.portal-toast svg{flex-shrink:0}
+.portal-toast{position:fixed;bottom:24px;right:24px;z-index:10050;display:flex;align-items:center;gap:12px;padding:14px 16px;max-width:min(480px,calc(100% - 32px));background:white;border:1px solid #a7f3d0;border-left:4px solid #0f766e;box-shadow:0 8px 24px #0f172a18;border-radius:6px;color:#065f46;font-size:13px}.portal-toast.error{border-color:#fecdd3;color:#9f1239}.portal-toast span{min-width:0;overflow-wrap:anywhere}.portal-toast svg{flex-shrink:0}
 .portal-modal{border:1px solid #e2e8f0;border-radius:8px;padding:24px;width:calc(100% - 32px);max-width:480px;margin:auto;box-shadow:0 20px 60px #0f172a30;font-family:inherit;color:#0f172a}.portal-modal::backdrop{background:#0f172a80}.portal-modal>header{display:flex;align-items:center;justify-content:space-between;gap:16px}.portal-modal h2{font-size:18px;margin:0}.portal-modal>p{font-size:13px;line-height:1.7;color:#64748b;margin:20px 0}.portal-modal .portal-actions{justify-content:flex-end}
 
 /* ==========================================================================

@@ -1,6 +1,21 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý thanh toán.
+ * Phụ thuộc nội bộ gồm «room-billing.js».
+ * Được tham chiếu từ «BillingPeriodBanner.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PaymentConnectionStatus».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * PaymentConnectionStatus.jsx · F00303 · docs/modules/M02.md.
+ */
 import { Link } from 'react-router-dom';
 import { billingSettingsPath } from '../../services/room-billing.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «configured && !syncError», «sepay», «syncError».
+ * Nhận «{ billingConfig, propertyId, compact = false }» từ bên gọi.
+ * Điểm gọi chính gồm «Boolean», «billingSettingsPath».
+ * Trả về cây giao diện cho React render.
+ */
 export default function PaymentConnectionStatus({ billingConfig, propertyId, compact = false }) {
   const configured = Boolean(billingConfig?.bankConfigured);
   const sepay = billingConfig?.reconciliationProvider === 'SEPAY_PERSONAL';
@@ -17,7 +32,7 @@ export default function PaymentConnectionStatus({ billingConfig, propertyId, com
 
   return (
     <Link
-      to={sepay ? '/host/billing/settings#sepay-connection' : billingSettingsPath(propertyId)}
+      /* «title» · Đích theo to. E01513 → H03189. */ to={sepay ? '/host/billing/settings#sepay-connection' : billingSettingsPath(propertyId)}
       className={`hb-conn-pill is-${tone}`}
       title={title}
     >

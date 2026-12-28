@@ -1,3 +1,9 @@
+/*
+ * Module Xem phòng và lịch hẹn · Kiểm thử.
+ * Bao phủ các hành vi của chủ trọ qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «compileModule», «FakeHostError», «constructor», «require», «hostRequest», «get».
+ * host-viewings.test.ts · F01219 · docs/modules/M11.md.
+ */
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,6 +14,10 @@ import { runInNewContext } from 'node:vm';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 
+/*
+ * Điểm gọi chính gồm «readFileSync», «ts.transpileModule», «runInNewContext».
+ * Nhận «relPath: string», «bindings: Record<string, unknown> = {}» từ bên gọi.
+ */
 function compileModule<T>(relPath: string, bindings: Record<string, unknown> = {}): T {
   const src = readFileSync(new URL(relPath, import.meta.url), 'utf8');
   const transpiled = ts.transpileModule(src, {
@@ -36,8 +46,13 @@ function compileModule<T>(relPath: string, bindings: Record<string, unknown> = {
   return mod.exports as T;
 }
 
+/* Tổ chức phương thức và trạng thái cho chủ trọ. */
 class FakeHostError extends Error {
   readonly status: number;
+  /*
+   * Xử lý «constructor» trong phạm vi chủ trọ.
+   * Nhận «message: string», «status = 0» từ bên gọi.
+   */
   constructor(message: string, status = 0) {
     super(message);
     this.status = status;
@@ -47,9 +62,13 @@ class FakeHostError extends Error {
 const hostViewings = compileModule<typeof import('../src/services/host-viewings')>(
   '../src/services/host-viewings.ts',
   {
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «id === './host'», «id === './auth'».
+     * Nhận «id: string» từ bên gọi.
+     */
     require: (id: string) => {
-      if (id === './host') return { HostError: FakeHostError, hostRequest: async () => null };
-      if (id === './auth') return { tokenStore: { get: async () => 'test-token' } };
+      if (id === './host') return { HostError: FakeHostError, /* Xử lý «hostRequest» trong phạm vi chủ trọ. Trả về Promise khi thao tác bất đồng bộ kết thúc. */ hostRequest: async () => null };
+      if (id === './auth') return { tokenStore: { /* Đọc hoặc tra cứu «get» trong phạm vi chủ trọ. Trả về Promise khi thao tác bất đồng bộ kết thúc. */ get: async () => 'test-token' } };
       return {};
     },
   }
@@ -257,10 +276,21 @@ test('approveIndividually reports exact partial-success outcomes without marking
   const apiMod = compileModule<typeof import('../src/services/host-viewings')>(
     '../src/services/host-viewings.ts',
     {
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «id === './host'», «id === './auth'».
+       * Nhận «id: string» từ bên gọi.
+       */
       require: (id: string) => {
         if (id === './host') {
           return {
             HostError: FakeHostError,
+            /*
+             * Các điều kiện ảnh hưởng đến kết quả gồm «path.includes('/202/decision')».
+             * Nhận «path: string» từ bên gọi.
+             * Điểm gọi chính gồm «path.includes».
+             * Xử lý lỗi qua «FakeHostError».
+             * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+             */
             hostRequest: async (path: string) => {
               if (path.includes('/202/decision')) {
                 throw new FakeHostError('Loại phòng này đã hết phòng trống.', 409);
@@ -280,7 +310,7 @@ test('approveIndividually reports exact partial-success outcomes without marking
             },
           };
         }
-        if (id === './auth') return { tokenStore: { get: async () => 'test-token' } };
+        if (id === './auth') return { tokenStore: { /* Đọc hoặc tra cứu «get» trong phạm vi chủ trọ. Trả về Promise khi thao tác bất đồng bộ kết thúc. */ get: async () => 'test-token' } };
         return {};
       },
     }

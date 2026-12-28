@@ -1,3 +1,9 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Định nghĩa kiểu hiển thị cho nhắn tin với nhóm bộ chọn như «.msg-conversation», «.msg-avatar», «.msg-conversation-copy», «.msg-conversation-meta».
+ * Được tham chiếu từ «MessagingContext.jsx», «MessagesPage.jsx», «HostMessagesPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * messaging.css · F00731 · docs/modules/M13.md.
+ */
 /* Shared messaging UI. Keep styles local so route resets cannot change chat spacing. */
 :root { --msg-accent:#0f766e; --msg-soft:#e8f7f3; --msg-ink:#172b40; --msg-muted:#526579; --msg-line:#dce5ed; }
 :is(.msg-page,.msg-dock) { color:var(--msg-ink); font:14px/1.55 'Plus Jakarta Sans',system-ui,sans-serif; }

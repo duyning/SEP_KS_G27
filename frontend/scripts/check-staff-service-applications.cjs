@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-staff-service-applications.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «ok».
+ * check-staff-service-applications.cjs · F00129 · docs/modules/M04.md.
+ */
 const assert=require('node:assert/strict'), path=require('node:path'), os=require('node:os');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 (async()=>{
@@ -9,6 +15,10 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   const rows=Array.from({length:12},(_,i)=>({registrationId:i+1,applicantId:i===2?9:40+i,applicantName:i%2?'Lê Thị Thảo':'Nguyễn Văn An',serviceName:['Chuyển trọ An Tâm','Giặt sấy sinh viên','Sửa điện nước Hòa Lạc'][i%3]+(i>2?` · Cơ sở ${i+1}`:''),categoryName:['Chuyển trọ','Giặt là','Sửa chữa'][i%3],status:i===1?'APPROVED':i===4?'NEEDS_SUPPLEMENT':i===5?'REJECTED':'PENDING',serviceArea:'Tân Xã, Thạch Hòa',description:'Hỗ trợ cộng đồng quanh khu vực Hòa Lạc. Chi phí được trao đổi trước theo phạm vi công việc.',contactPhone:'0912345678',contactEmail:'dichvu@example.test',pricingType:'FROM',price:150000,documents:[{documentId:i+1,name:'giay-to-xac-minh.pdf'}],createdAt:`2026-10-${String(i+1).padStart(2,'0')}T10:30:00`,reviewerName:i===1?'Nhân viên kiểm thử':null,...(i===1?{reviewedAt:'2026-10-12T15:00:00',capabilityDecision:'APPROVE',listingDecision:'REJECT',reasonNote:'Quyền cung cấp hợp lệ. Nội dung cần chỉnh sửa.',capabilityActive:true,providerId:5,publicEligible:false}: {})}));
   let mode='data',failReview=true,writes=0,downloads=0;
   await page.route('**/api/**',async route=>{
+   /*
+    * Điểm gọi chính gồm «route.fulfill».
+    * Nhận «data» từ bên gọi.
+    */
    const req=route.request(),p=new URL(req.url()).pathname,ok=data=>route.fulfill({json:{success:true,data}});
    if(p==='/api/auth/me')return ok({userId:9,role:'STAFF',fullName:'Nhân viên kiểm thử',email:'staff@example.test',status:'ACTIVE',capabilities:[]});
    if(p==='/api/staff/dashboard')return ok({queue:[],activities:[],pendingVerifications:0,pendingReports:0,pendingCommunity:0,pendingFeedback:0,pendingSupport:0,activeProperties:0,processedTasks:0});

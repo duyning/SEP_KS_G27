@@ -1,3 +1,12 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Web React.
+ * Màn hình hoặc route cho vận hành · cộng đồng · kiểm duyệt.
+ * Phụ thuộc nội bộ gồm «CommunityPostContactLinks.jsx», «CommunityPostDescription.jsx», «CommunityPostImage.jsx», «CommunityPostVideo.jsx», «CommunityUI.jsx», «OperationsLink.jsx», «PortalUI.jsx».
+ * Được tham chiếu từ «PortalScreens.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «StaffCommunityModerationDetailPage», «openReview», «review», «handleApprove».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * StaffCommunityModerationDetailPage.jsx · F00521 · docs/modules/M08.md. Mở qua /staff/community/detail, /admin/community/detail. STAFF, ADMIN, ADMIN. Các thao tác có thể đi qua A00072.
+ */
 import Link from '../../components/OperationsLink.jsx';
 import { MotionButton, AnimatePresence } from '../../components/motion/MotionUI.jsx';
 import React, { useEffect, useRef, useState } from 'react';
@@ -37,6 +46,13 @@ const findingLabels = {
   UNSURE: 'AI không đủ thông tin để kết luận',
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «state.loading», «state.error || !currentPost», «finding.mediaId == null».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [postId]».
+ * Điểm gọi chính gồm «useSearchParams», «useToast», «params.get», «useCommunityLoad», «useState», «useRef».
+ * Các lời gọi cập nhật gồm «setReviewError», «setBusy», «setIsApproveOpen», «setNoteDecision».
+ * Trả về cây giao diện cho React render.
+ */
 export default function StaffCommunityModerationDetailPage() {
   const [params] = useSearchParams();
   const notify = useToast();
@@ -44,10 +60,15 @@ export default function StaffCommunityModerationDetailPage() {
   const state = useCommunityLoad('detail', postId);
   const currentPost = state.data?.post;
   const scan = state.data?.scan;
+  /* Trạng thái «busy» được cập nhật qua «setBusy» trong «StaffCommunityModerationDetailPage». K03160 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm review. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «reviewError» được cập nhật qua «setReviewError» trong «StaffCommunityModerationDetailPage». K03161 · Nơi đặt lại gồm openReview, review. */
   const [reviewError, setReviewError] = useState('');
+  /* Giữ «activeReview» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const activeReview = useRef(null);
+  /* Giữ «reviewRevision» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const reviewRevision = useRef(0);
+  /* Hiệu ứng liên quan đến «setReviewError», «setBusy», «setIsApproveOpen» khi phụ thuộc thay đổi, gồm «postId». Hàm trả về phụ trách dọn dẹp. K03164 · Có nhánh dọn tài nguyên qua activeReview.current?.abort. */
   useEffect(() => {
     setReviewError('');
     setBusy(false);
@@ -57,16 +78,19 @@ export default function StaffCommunityModerationDetailPage() {
   }, [postId]);
 
   // Modals
+  /* Trạng thái «isApproveOpen» được cập nhật qua «setIsApproveOpen» trong «StaffCommunityModerationDetailPage». K03165 · Nơi đặt lại gồm openReview, review. */
   const [isApproveOpen, setIsApproveOpen] = useState(false);
+  /* Trạng thái «noteDecision» được cập nhật qua «setNoteDecision» trong «StaffCommunityModerationDetailPage». K03166 · Nơi đặt lại gồm openReview, review. */
   const [noteDecision, setNoteDecision] = useState(null);
+  /* Trạng thái «decisionNote» được cập nhật qua «setDecisionNote». K03167 · Nơi đặt lại gồm openReview, review. */
   const [decisionNote, setDecisionNote] = useState('');
   if (state.loading) return <p role="status">Đang tải chi tiết bài viết...</p>;
   if (state.error || !currentPost) {
     return (
       <div className="portal-page-container staff-content" style={{ textAlign: 'center', padding: '60px 20px' }}>
         <h2 role="alert">{state.error || 'Không tìm thấy bài viết cộng đồng'}</h2>
-        <MotionButton className="p-button" onClick={state.reload}>Thử lại</MotionButton>
-        <Link to="/staff/community" className="p-button primary">
+        <MotionButton className="p-button" /* «Thử lại» · điểm xử lý state.reload. E03499. */ onClick={state.reload}>Thử lại</MotionButton>
+        <Link /* «Quay lại danh sách» · Đích «/staff/community». E03500. */ to="/staff/community" className="p-button primary">
           Quay lại danh sách
         </Link>
       </div>
@@ -74,6 +98,12 @@ export default function StaffCommunityModerationDetailPage() {
   }
 
   const isTerminal = currentPost.status !== 'PENDING';
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «decision === 'APPROVE'».
+   * Nhận «decision» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setDecisionNote», «setReviewError», «setIsApproveOpen», «setNoteDecision».
+   * H02523 nhận thao tác từ E03503, E03504, E03505.
+   */
   const openReview = decision => {
     reviewRevision.current = state.data.revision;
     setDecisionNote('');
@@ -81,6 +111,15 @@ export default function StaffCommunityModerationDetailPage() {
     if (decision === 'APPROVE') setIsApproveOpen(true);
     else setNoteDecision(decision);
   };
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «activeReview.current», «note.length > 2000 || (decision !== 'APPROVE' && note.length < 10)», «controller.signal.aborted».
+   * Nhận «decision» từ bên gọi.
+   * Điểm gọi chính gồm «decisionNote.trim», «communityApi.review», «state.replace», «window.dispatchEvent», «notify», «state.reload».
+   * Các lời gọi cập nhật gồm «setReviewError», «setBusy», «setIsApproveOpen», «setNoteDecision», «setDecisionNote».
+   * Xử lý lỗi qua «error».
+   * Điểm gọi trong mã gồm «handleApprove».
+   * H02524 nhận thao tác từ E03511.
+   */
   const review = async decision => {
     if (activeReview.current) return;
     const note = decisionNote.trim();
@@ -114,16 +153,17 @@ export default function StaffCommunityModerationDetailPage() {
       if (activeReview.current === controller) { activeReview.current = null; setBusy(false); }
     }
   };
+  /* Điểm gọi chính gồm «review». H02525 nhận thao tác từ E03508. */
   const handleApprove = () => review('APPROVE');
 
   return (
     <div className="portal-page-container staff-content staff-community-detail">
       <nav className="staff-community-detail-nav" aria-label="Điều hướng chi tiết bài viết">
-        <Link to="/staff/community"><ArrowLeft size={16} /> Quay lại danh sách kiểm duyệt</Link>
+        <Link /* «Quay lại danh sách kiểm duyệt» · Đích «/staff/community». E03501. */ to="/staff/community"><ArrowLeft size={16} /> Quay lại danh sách kiểm duyệt</Link>
         <span>Mã bài #{currentPost.id}</span>
       </nav>
       {state.refreshing&&<p className="staff-community-detail-refresh" role="status">Đang cập nhật bài viết; nội dung hiện tại vẫn được giữ.</p>}
-      {state.refreshError&&<div className="staff-community-detail-refresh staff-community-detail-refresh--error" role="alert"><span>Không thể cập nhật bài viết: {state.refreshError}</span><MotionButton type="button" className="p-button" onClick={state.reload}>Thử lại</MotionButton></div>}
+      {state.refreshError&&<div className="staff-community-detail-refresh staff-community-detail-refresh--error" role="alert"><span>Không thể cập nhật bài viết: {state.refreshError}</span><MotionButton type="button" className="p-button" /* «Thử lại» · hiển thị phụ thuộc state.refreshError. E03502. */ onClick={state.reload}>Thử lại</MotionButton></div>}
 
       <div className="staff-community-detail-layout">
       <article className="staff-community-post">
@@ -197,15 +237,15 @@ export default function StaffCommunityModerationDetailPage() {
           <p className="staff-community-moderation-hint">Xem nội dung và tệp đính kèm trước khi đưa ra quyết định.</p>
           <div className="staff-community-moderation-actions">
             <MotionButton type="button" className="p-button primary" disabled={busy}
-              onClick={() => openReview('APPROVE')}>
+              /* «Duyệt bài viết» · khóa khi busy · hiển thị phụ thuộc nhánh của !isTerminal · xét decision === 'APPROVE' · cập nhật qua setDecisionNote, setReviewError, setIsApproveOpen. E03503 → H02523. */ onClick={() => openReview('APPROVE')}>
               <CheckCircle2 size={16} /> Duyệt bài viết
             </MotionButton>
             <MotionButton type="button" className="p-button staff-community-request-changes" disabled={busy}
-              onClick={() => openReview('REQUEST_CHANGES')}>
+              /* «Yêu cầu chỉnh sửa» · khóa khi busy · hiển thị phụ thuộc nhánh của !isTerminal · xét decision === 'APPROVE' · cập nhật qua setDecisionNote, setReviewError, setIsApproveOpen. E03504 → H02523. */ onClick={() => openReview('REQUEST_CHANGES')}>
               <AlertCircle size={16} /> Yêu cầu chỉnh sửa
             </MotionButton>
             <MotionButton type="button" className="p-button staff-community-reject" disabled={busy}
-              onClick={() => openReview('REJECT')}>
+              /* «Từ chối bài viết» · khóa khi busy · hiển thị phụ thuộc nhánh của !isTerminal · xét decision === 'APPROVE' · cập nhật qua setDecisionNote, setReviewError, setIsApproveOpen. E03505 → H02523. */ onClick={() => openReview('REJECT')}>
               <XCircle size={16} /> Từ chối bài viết
             </MotionButton>
           </div>
@@ -248,7 +288,7 @@ export default function StaffCommunityModerationDetailPage() {
       <AnimatePresence>{isApproveOpen && (
         <Modal
           isOpen={true}
-          onClose={() => { if (!busy) setIsApproveOpen(false); }}
+          /* «Xác nhận Duyệt bài viết» · hiển thị phụ thuộc isApproveOpen · cập nhật qua setIsApproveOpen. E03506. */ onClose={() => { if (!busy) setIsApproveOpen(false); }}
           title="Xác nhận Duyệt bài viết"
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -257,14 +297,14 @@ export default function StaffCommunityModerationDetailPage() {
               Bạn có chắc chắn muốn phê duyệt bài viết <strong>"{currentPost.title}"</strong> để xuất hiện công khai trên trang Cộng đồng?
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '10px' }}>
-              <MotionButton disabled={busy} type="button" className="p-button" onClick={() => setIsApproveOpen(false)}>
+              <MotionButton disabled={busy} type="button" className="p-button" /* «Hủy» · khóa khi busy · hiển thị phụ thuộc isApproveOpen · cập nhật qua setIsApproveOpen. E03507. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setIsApproveOpen(false)}>
                 Hủy
               </MotionButton>
               <MotionButton
                 type="button"
                 className="p-button primary"
                 style={{ background: '#10b981', borderColor: '#10b981' }}
-                onClick={handleApprove}
+                /* khóa khi busy · hiển thị phụ thuộc isApproveOpen · có thể gọi POST /api/staff/community/posts/{}/review. E03508 → H02525. Đích có thể có A00072. */ onClick={handleApprove}
                 disabled={busy}
               >
                 {busy ? 'Đang lưu...' : 'Đồng ý duyệt'}
@@ -282,12 +322,12 @@ export default function StaffCommunityModerationDetailPage() {
           note={decisionNote}
           error={reviewError}
           busy={busy}
-          onNoteChange={note => {
+          /* hiển thị phụ thuộc noteDecision · cập nhật qua setDecisionNote, setReviewError. E03509. */ onNoteChange={note => {
             setDecisionNote(note);
             setReviewError('');
           }}
-          onClose={() => { if (!busy) setNoteDecision(null); }}
-          onSubmit={() => review(noteDecision)}
+          /* hiển thị phụ thuộc noteDecision · cập nhật qua setNoteDecision. E03510. */ onClose={() => { if (!busy) setNoteDecision(null); }}
+          /* hiển thị phụ thuộc noteDecision · xét activeReview.current · có thể gọi POST /api/staff/community/posts/{}/review · cập nhật qua setReviewError, setBusy, setIsApproveOpen. E03511 → H02524. Đích có thể có A00072. */ onSubmit={() => review(noteDecision)}
         />
       )}
     </div>

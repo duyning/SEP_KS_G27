@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của tổng hợp · bài đăng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «MediaType.java», «CollectedPostRepository.java», «JwtTokenProvider.java», «FacebookScraperClient.java».
+ * Điểm đọc đầu tiên gồm «CollectedPostTests», «setup», «onlyStaffAndAdminCanCollectManageAndPublish», «importIsPrivateDeduplicatedSanitizedAndExplicitlyPublished», «cursorDoesNotExposeDraftsOrRepeatPostsAndSelectionIsAtomic», «rejectsInvalidSourceBeforeCallingWorker», «deletionHidesPostFromBothFeedsAndCannotBeRepublishedOrReimported».
+ * CollectedPostTests.java · F01891 · docs/modules/M08.md. Bảng liên quan gồm collected_posts, users.
+ */
 package org.hlrcs;
 
 import org.hlrcs.dto.CollectedPostDtos.*;
@@ -22,6 +29,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/* Kiểm thử các trường hợp của tổng hợp · bài đăng. */
 @SpringBootTest @AutoConfigureMockMvc @ActiveProfiles("test")
 class CollectedPostTests {
     static final String ROOT = "/api/staff/collected-posts";
@@ -34,11 +42,13 @@ class CollectedPostTests {
     @Autowired JwtTokenProvider jwt;
     @MockitoBean FacebookScraperClient worker;
     User staff;
+    /* Thao tác chính đi qua «posts.deleteAll», «account». H09344 · collected_posts. */
     @BeforeEach void setup() {
         posts.deleteAll();
         staff = account(UserRole.STAFF);
     }
 
+    /* Thao tác chính đi qua «mvc.perform», «get», «status», «token», «account». T00757 đối chiếu qua verifyNoInteractions. */
     @Test void onlyStaffAndAdminCanCollectManageAndPublish() throws Exception {
         mvc.perform(get(ROOT)).andExpect(status().isUnauthorized());
         for (var role : List.of(UserRole.USER, UserRole.ROOM_HOST)) {
@@ -55,6 +65,7 @@ class CollectedPostTests {
         verifyNoInteractions(worker);
     }
 
+    /* Thao tác chính đi qua «Instant.now», «when», «worker.scrape», «now.minusSeconds», «mvc.perform». H09346 · collected_posts. T00758 đối chiếu qua assertEquals. Thiết lập phụ thuộc qua when. */
     @Test void importIsPrivateDeduplicatedSanitizedAndExplicitlyPublished() throws Exception {
         var now = Instant.now();
         var raw = new RawPost("123", "Tác giả", "Nội dung", "javascript:alert(1)", now, null,
@@ -82,6 +93,7 @@ class CollectedPostTests {
         mvc.perform(get(PUBLIC)).andExpect(jsonPath("$.data.posts.length()").value(0));
     }
 
+    /* Thao tác chính đi qua «ids.add», «save», «json.readTree», «mvc.perform», «get». H09347 · collected_posts. T00759 đối chiếu qua assertEquals, assertFalse. */
     @Test void cursorDoesNotExposeDraftsOrRepeatPostsAndSelectionIsAtomic() throws Exception {
         List<Long> ids = new ArrayList<>();
         for (int i = 0; i < 15; i++) ids.add(save("" + (1000 + i), true).getId());
@@ -97,6 +109,7 @@ class CollectedPostTests {
         mvc.perform(get(PUBLIC).param("before", "-1")).andExpect(status().isBadRequest());
     }
 
+    /* Thao tác chính đi qua «mvc.perform», «post», «token», «json.writeValueAsString», «status». T00760 đối chiếu qua verifyNoInteractions. */
     @Test void rejectsInvalidSourceBeforeCallingWorker() throws Exception {
         for (var url : List.of("https://evil.example/groups/test", "http://www.facebook.com/groups/test", "https://www.facebook.com@127.0.0.1/groups/test"))
             mvc.perform(post(ROOT + "/scrape").header("Authorization", token(staff)).contentType(MediaType.APPLICATION_JSON)
@@ -104,6 +117,7 @@ class CollectedPostTests {
         verifyNoInteractions(worker);
     }
 
+    /* Thao tác chính đi qua «save», «mvc.perform», «delete», «post.getId», «status». H09349 · collected_posts. T00761 đối chiếu qua assertTrue. Thiết lập phụ thuộc qua when. */
     @Test void deletionHidesPostFromBothFeedsAndCannotBeRepublishedOrReimported() throws Exception {
         var post = save("888", true);
         mvc.perform(delete(ROOT + "/" + post.getId())).andExpect(status().isUnauthorized());
@@ -118,6 +132,7 @@ class CollectedPostTests {
         assertTrue(posts.findById(post.getId()).orElseThrow().isDeleted());
     }
 
+    /* Thao tác chính đi qua «save», «draft.setImages», «images.subList», «posts.save», «when». H09350 · collected_posts. T00762 đối chiếu qua assertEquals, assertTrue. Thiết lập phụ thuộc qua when. */
     @Test void importsEveryImageAndEnrichesExistingDraftWithoutChangingPublishedPosts() throws Exception {
         var images = List.of("https://scontent.xx.fbcdn.net/a.jpg", "https://scontent.xx.fbcdn.net/b.jpg",
                 "https://scontent.xx.fbcdn.net/c.jpg", "https://scontent.xx.fbcdn.net/d.jpg");
@@ -135,19 +150,44 @@ class CollectedPostTests {
         assertEquals(images, posts.findByExternalId("777").orElseThrow().getImages());
         assertTrue(posts.findById(live.getId()).orElseThrow().getImages().isEmpty());
     }
+    /*
+     * Thao tác chính đi qua «mvc.perform», «post», «token», «json.writeValueAsString», «status».
+     * Đầu vào gồm «action» (String), «ids» (List<Long>), «user» (User), «status» · trạng thái (int).
+     * Điểm gọi trong mã gồm «CollectedPostTests.importIsPrivateDeduplicatedSanitizedAndExplicitlyPublished», «CollectedPostTests.cursorDoesNotExposeDraftsOrRepeatPostsAndSelectionIsAtomic», «CollectedPostTests.deletionHidesPostFromBothFeedsAndCannotBeRepublishedOrReimported».
+     */
     private void select(String action, List<Long> ids, User user, int status) throws Exception {
         mvc.perform(post(ROOT + "/" + action).header("Authorization", token(user)).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("postIds", ids)))).andExpect(status().is(status));
     }
+    /*
+     * Thao tác chính đi qua «post.setExternalId», «post.setSourceUrl», «post.setGroupUrl», «post.setAuthor», «post.setCaption».
+     * Đầu vào gồm «id» · định danh (String), «published» (boolean).
+     * Trả về «CollectedPost».
+     * Điểm gọi trong mã gồm «CollectedPostTests.cursorDoesNotExposeDraftsOrRepeatPostsAndSelectionIsAtomic», «CollectedPostTests.deletionHidesPostFromBothFeedsAndCannotBeRepublishedOrReimported», «CollectedPostTests.importsEveryImageAndEnrichesExistingDraftWithoutChangingPublishedPosts».
+     * H09352 · collected_posts.
+     */
     private CollectedPost save(String id, boolean published) {
         var post = new CollectedPost(); post.setExternalId(id); post.setSourceUrl(GROUP + "/posts/" + id + "/");
         post.setGroupUrl(GROUP); post.setAuthor("Tác giả"); post.setCaption("Nội dung");
         post.setSourcePublishedAt(Instant.now()); post.setCollectedAt(Instant.now()); post.setCollectedBy(staff);
         post.setPublished(published); return posts.save(post);
     }
+    /*
+     * Thao tác chính đi qua «users.save», «User.builder», «UUID.randomUUID».
+     * Đầu vào gồm «role» (UserRole).
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «CollectedPostTests.setup», «CollectedPostTests.onlyStaffAndAdminCanCollectManageAndPublish», «CollectedPostTests.importIsPrivateDeduplicatedSanitizedAndExplicitlyPublished».
+     * H09353 · users.
+     */
     private User account(UserRole role) {
         return users.save(User.builder().email(UUID.randomUUID() + "@test.local").fullName("Người dùng")
                 .passwordHash("unused").role(role).status(UserStatus.ACTIVE).build());
     }
+    /*
+     * Thao tác chính đi qua «jwt.generateTokenFromUser».
+     * Đầu vào gồm «user» (User).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CollectedPostTests.onlyStaffAndAdminCanCollectManageAndPublish», «CollectedPostTests.importIsPrivateDeduplicatedSanitizedAndExplicitlyPublished», «CollectedPostTests.rejectsInvalidSourceBeforeCallingWorker».
+     */
     private String token(User user) { return "Bearer " + jwt.generateTokenFromUser(user); }
 }

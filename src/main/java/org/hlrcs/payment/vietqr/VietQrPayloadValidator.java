@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho mã QR.
+ * Được tham chiếu từ «DefaultVietQrGenerator.java», «PaymentQrAssetService.java», «DynamicVietQrAndEmailRedesignTests.java», «PaymentSettingsAndVietQrTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «VietQrPayloadValidator», «DecodedVietQr», «parseAndValidate», «parseTlv».
+ * VietQrPayloadValidator.java · F01620 · docs/modules/M02.md.
+ */
 package org.hlrcs.payment.vietqr;
 
 import org.springframework.stereotype.Component;
@@ -7,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/* Cung cấp «VietQrPayloadValidator» trong phạm vi mã QR. */
 /**
  * Independent EMVCo / NAPAS VietQR TLV parser and validator.
  * Verifies payload format, TLV structure, NAPAS GUID, BIN, account number, currency, amount, transfer content, and CRC16.
@@ -14,6 +22,7 @@ import java.util.Map;
 @Component
 public class VietQrPayloadValidator {
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý mã QR. */
     public record DecodedVietQr(
             String payloadFormatIndicator,
             String pointOfInitiation,
@@ -30,6 +39,14 @@ public class VietQrPayloadValidator {
             boolean crcValid
     ) {}
 
+    /*
+     * Thao tác chính đi qua «payload.length», «parseTlv», «root.get», «VietQrPayloadGenerator.PAYLOAD_FORMAT_INDICATOR.equals», «VietQrPayloadGenerator.INITIATION_STATIC.equals».
+     * Đầu vào gồm «payload» (String).
+     * Trả về «DecodedVietQr».
+     * Có nhánh phát sinh «IllegalArgumentException».
+     * Điểm dừng trong thân hàm gồm «(payload == null || payload.length() < 20) → dừng bằng ngoại lệ», «(!VietQrPayloadGenerator.PAYLOAD_FORMAT_INDICATOR.equals(pfi)) → dừng bằng ngoại lệ», «(!VietQrPayloadGenerator.INITIATION_STATIC.equals(poi) && !VietQrPayloadGenerator.INITIATION_DYNAMIC.equals(poi)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «DefaultVietQrGenerator.generate», «PaymentQrAssetService.parseRecipient», «DynamicVietQrAndEmailRedesignTests.uploadedVietQrRebuildsDynamicQrStrippingFixedAmountAndDetectsConflicts».
+     */
     public DecodedVietQr parseAndValidate(String payload) {
         if (payload == null || payload.length() < 20) {
             throw new IllegalArgumentException("Chuỗi VietQR không hợp lệ hoặc quá ngắn.");
@@ -117,6 +134,14 @@ public class VietQrPayloadValidator {
                 currency, amount, country, transferContent, crc, true);
     }
 
+    /*
+     * Thao tác chính đi qua «raw.getBytes», «lengthStr.matches», «Integer.parseInt», «fields.put».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «Map<String, String>» với các giá trị trực tiếp như «fields».
+     * Có nhánh phát sinh «IllegalArgumentException».
+     * Điểm dừng trong thân hàm gồm «(index + 4 > len) → dừng bằng ngoại lệ», «(!lengthStr.matches(…)) → dừng bằng ngoại lệ», «(valueEnd > len) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «VietQrPayloadValidator.parseAndValidate».
+     */
     public Map<String, String> parseTlv(String raw) {
         Map<String, String> fields = new LinkedHashMap<>();
         int index = 0;

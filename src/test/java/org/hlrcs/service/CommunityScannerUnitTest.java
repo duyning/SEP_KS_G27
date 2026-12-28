@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «MediaType.java».
+ * Điểm đọc đầu tiên gồm «CommunityScannerUnitTest», «Reply», «FakeConnection», «connect», «disconnect», «usingProxy», «getResponseCode».
+ * CommunityScannerUnitTest.java · F01966 · docs/modules/M08.md.
+ */
 package org.hlrcs.service;
 import org.hlrcs.entity.*;
 import org.hlrcs.entity.enums.MediaType;
@@ -7,36 +14,109 @@ import java.io.*;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng.
+ * Kế thừa «CommunityUnitSupport».
+ */
 /** Each scanner uses an in-memory connection. No request can reach Gemini. */
 class CommunityScannerUnitTest extends CommunityUnitSupport {
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Reply». */
     record Reply(int status,String body,String uploadUrl){}
     static final Deque<Reply> replies=new ArrayDeque<>();
     static final List<FakeConnection> requests=new ArrayList<>();
+    /*
+     * Cung cấp «FakeConnection» trong phạm vi «FakeConnection».
+     * Kế thừa «HttpURLConnection».
+     */
     static class FakeConnection extends HttpURLConnection {
         final Reply reply; final ByteArrayOutputStream output=new ByteArrayOutputStream();boolean disconnected;
+        /*
+         * Khởi tạo «FakeConnection» và nhận cấu hình hoặc phụ thuộc qua tham số.
+         * Đầu vào gồm «url» · địa chỉ (URL), «reply» (Reply).
+         * Thao tác chính đi qua «super».
+         */
         FakeConnection(URL url,Reply reply){super(url);this.reply=reply;}
-        public void connect(){} public void disconnect(){disconnected=true;}public boolean usingProxy(){return false;}
-        public int getResponseCode(){return reply.status();}public InputStream getInputStream(){return new ByteArrayInputStream(reply.body().getBytes(java.nio.charset.StandardCharsets.UTF_8));}
-        public OutputStream getOutputStream(){return output;}public String getHeaderField(String name){return name.equals("X-Goog-Upload-URL")?reply.uploadUrl():null;}
+        /* Xử lý «connect» trong phạm vi «FakeConnection». */
+        public void connect(){} /* Xử lý «disconnect» trong phạm vi «FakeConnection». */ public void disconnect(){disconnected=true;}/* Xử lý «usingProxy» trong phạm vi «FakeConnection». Trả về «boolean» với các giá trị trực tiếp như «false». */ public boolean usingProxy(){return false;}
+        /*
+         * Thao tác chính đi qua «reply.status».
+         * Trả về «int».
+         */
+        public int getResponseCode(){return reply.status();}/* Thao tác chính đi qua «reply.body». Trả về «InputStream». */ public InputStream getInputStream(){return new ByteArrayInputStream(reply.body().getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+        /*
+         * Đọc hoặc tra cứu «getOutputStream» trong phạm vi «FakeConnection».
+         * Trả về «OutputStream» với các giá trị trực tiếp như «output».
+         */
+        public OutputStream getOutputStream(){return output;}/* Thao tác chính đi qua «name.equals», «reply.uploadUrl». Đầu vào gồm «name» · tên (String). Trả về «String». */ public String getHeaderField(String name){return name.equals("X-Goog-Upload-URL")?reply.uploadUrl():null;}
     }
+    /*
+     * Thao tác chính đi qua «replies.clear», «requests.clear».
+     * Điểm gọi trong mã gồm «CommunityScannerUnitTest.scannerCases».
+     */
     static void reset(){replies.clear();requests.clear();}
+    /*
+     * Thao tác chính đi qua «replies.add».
+     * Đầu vào gồm «code» · mã (int), «body» · nội dung gửi (String).
+     * Điểm gọi trong mã gồm «CommunityScannerUnitTest.upload», «CommunityScannerUnitTest.scannerCases».
+     */
     static void response(int code,String body){replies.add(new Reply(code,body,null));}
+    /*
+     * Thao tác chính đi qua «answer.put», «JSON.writeValueAsString».
+     * Đầu vào gồm «verdict» (String), «timestamp» (Object).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CommunityScannerUnitTest.scannerCases».
+     */
     static String generated(String verdict,Object timestamp){var answer=new HashMap<String,Object>();answer.put("code",verdict);if(timestamp!=null)answer.put("timestampSeconds",timestamp);return JSON.writeValueAsString(Map.of("candidates",List.of(Map.of("finishReason","STOP","content",Map.of("parts",List.of(Map.of("thought",true,"text","ignore"),Map.of("text",JSON.writeValueAsString(answer))))))));}
+    /*
+     * Thao tác chính đi qua «PostMedia.builder».
+     * Đầu vào gồm «video» (boolean).
+     * Trả về «PostMedia».
+     * Điểm gọi trong mã gồm «CommunityScannerUnitTest.scannerCases».
+     */
     static PostMedia media(boolean video){return PostMedia.builder().mediaId(8).fileName(video?"a.mp4":"a.png").contentType(video?"video/mp4":"image/png").fileContent(new byte[]{1,2}).mediaType(video?MediaType.VIDEO:MediaType.IMAGE).build();}
+    /*
+     * Thao tác chính đi qua «replies.isEmpty», «uri.toURL», «replies.remove», «requests.add», «Thread.interrupted».
+     * Trả về «GeminiCommunityScanner» với các giá trị trực tiếp như «connection».
+     * Có nhánh phát sinh «IOException», «InterruptedException».
+     * Điểm dừng trong thân hàm gồm «(replies.isEmpty()) → dừng bằng ngoại lệ», «(Thread.interrupted()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityScannerUnitTest.scannerCases».
+     */
     static GeminiCommunityScanner scanner() {
         return new GeminiCommunityScanner(JSON, " fake-test-key ", "model-test") {
+            /*
+             * Thao tác chính đi qua «replies.isEmpty», «uri.toURL», «replies.remove», «requests.add».
+             * Đầu vào gồm «uri» (URI).
+             * Trả về «HttpURLConnection» với các giá trị trực tiếp như «connection».
+             * Có nhánh phát sinh «IOException».
+             * Điểm dừng trong thân hàm gồm «(replies.isEmpty()) → dừng bằng ngoại lệ».
+             */
             @Override HttpURLConnection openConnection(URI uri) throws IOException {
                 if (replies.isEmpty()) throw new IOException("No fake response configured");
                 var connection = new FakeConnection(uri.toURL(), replies.remove());
                 requests.add(connection);
                 return connection;
             }
+            /*
+             * Thao tác chính đi qua «Thread.interrupted».
+             * Có nhánh phát sinh «InterruptedException».
+             * Điểm dừng trong thân hàm gồm «(Thread.interrupted()) → dừng bằng ngoại lệ».
+             */
             @Override void waitForVideoPoll() throws InterruptedException {
                 if (Thread.interrupted()) throw new InterruptedException();
             }
         };
     }
+    /*
+     * Thao tác chính đi qua «replies.add», «response», «JSON.writeValueAsString».
+     * Đầu vào gồm «name» · tên (String), «state» (String), «uri» (String).
+     * Điểm gọi trong mã gồm «CommunityScannerUnitTest.scannerCases».
+     */
     static void upload(String name,String state,String uri){replies.add(new Reply(200,"{}","https://generativelanguage.googleapis.com/upload/mock"));response(200,JSON.writeValueAsString(Map.of("file",Map.of("name",name,"state",state,"uri",uri))));}
+    /*
+     * Thao tác chính đi qua «add», «key.isBlank», «assertEquals», «assertThrows», «reset».
+     * Trả về «List<DynamicTest>» với các giá trị trực tiếp như «cases».
+     * T01194 đối chiếu qua assertEquals, assertThrows, assertNull.
+     */
     @TestFactory List<DynamicTest> scannerCases(){
         for(String key:List.of(""," ","dummy"))add("GeminiCommunityScanner.configured","Normal","key blank="+key.isBlank(),"Only nonblank trimmed key configured",()->assertEquals(!key.isBlank(),new GeminiCommunityScanner(JSON,key,"model").configured()));
         add("GeminiCommunityScanner.constructor","Abnormal","invalid model contains slash","IllegalArgumentException",()->assertThrows(IllegalArgumentException.class,()->new GeminiCommunityScanner(JSON,"dummy","models/bad")));

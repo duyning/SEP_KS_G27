@@ -1,3 +1,10 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp các thao tác nhà trọ cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «accommodations.ts», «property-change.ts», «property-registration.ts».
+ * Điểm đọc đầu tiên gồm «PropertyChangeApiError», «constructor», «isConflict», «PropertyChangeSubmitResult», «hostPropertyPhotoSource», «assetBlob», «fetchPropertyEditSnapshot».
+ * property-change-upload.web.ts · F01176 · docs/modules/M05.md.
+ */
 import { getApiBase } from './accommodations';
 import type {
   PropertyChangeReplacementDocs,
@@ -8,7 +15,12 @@ import type { RegistrationAsset, RegistrationValues } from './property-registrat
 const REQUEST_TIMEOUT_MS = 25_000;
 const UPLOAD_TIMEOUT_MS = 90_000;
 
+/* Tổ chức phương thức và trạng thái cho nhà trọ. */
 export class PropertyChangeApiError extends Error {
+  /*
+   * Xử lý «constructor» trong phạm vi nhà trọ.
+   * Nhận «message: string», «public readonly status = 0» từ bên gọi.
+   */
   constructor(
     message: string,
     public readonly status = 0
@@ -16,11 +28,13 @@ export class PropertyChangeApiError extends Error {
     super(message);
     this.name = 'PropertyChangeApiError';
   }
+  /* Kiểm tra điều kiện «isConflict» trong phạm vi nhà trọ. */
   get isConflict() {
     return this.status === 409;
   }
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ. */
 export interface PropertyChangeSubmitResult {
   registrationId: number;
   propertyId?: number | null;
@@ -31,6 +45,10 @@ export interface PropertyChangeSubmitResult {
   createdAt?: string | null;
 }
 
+/*
+ * Điểm gọi chính gồm «getApiBase».
+ * Nhận «documentId: number», «token: string» từ bên gọi.
+ */
 export function hostPropertyPhotoSource(documentId: number, token: string) {
   return {
     uri: `${getApiBase()}/api/host/property/photos/${documentId}`,
@@ -38,6 +56,15 @@ export function hostPropertyPhotoSource(documentId: number, token: string) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «asset.file», «!response.ok».
+ * Nhận «asset: RegistrationAsset», «signal?: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «fetch», «response.blob».
+ * Xử lý lỗi qua «PropertyChangeApiError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * Điểm gọi trong mã gồm «appendAsset».
+ * H05456 được tham chiếu từ appendAsset.
+ */
 async function assetBlob(asset: RegistrationAsset, signal?: AbortSignal): Promise<Blob> {
   if (asset.file) return asset.file;
   const response = await fetch(asset.uri, { signal });
@@ -49,6 +76,14 @@ async function assetBlob(asset: RegistrationAsset, signal?: AbortSignal): Promis
   return response.blob();
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!response.ok || result?.success !== true || !result.data», «signal?.aborted», «cause instanceof PropertyChangeApiError».
+ * Nhận «registrationId: number», «token: string», «signal?: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «controller.abort», «signal.addEventListener», «fetch», «getApiBase», «catch», «response.json».
+ * Các lời gọi cập nhật gồm «setTimeout».
+ * Xử lý lỗi qua «PropertyChangeApiError», «cause», «throw».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 export async function fetchPropertyEditSnapshot(
   registrationId: number,
   token: string,
@@ -56,6 +91,7 @@ export async function fetchPropertyEditSnapshot(
 ): Promise<PropertyEditSnapshot> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  /* Điểm gọi chính gồm «controller.abort». */
   const onAbort = () => controller.abort();
   signal?.addEventListener('abort', onAbort);
 
@@ -97,6 +133,14 @@ export async function fetchPropertyEditSnapshot(
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «files.documents.ownership», «files.documents.idCard», «files.documents.fireSafety».
+ * Nhận «registrationId: number», «editPayload: { details: RegistrationValues versionToken: string retainedPhotoIds: number[] }», «files: { photos: readonly RegistrationAsset[] documents: PropertyChangeReplacementDocs }», «token: string», «signal?: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «controller.abort», «signal.addEventListener», «form.append», «appendAsset», «fetch», «getApiBase».
+ * Các lời gọi cập nhật gồm «setTimeout».
+ * Xử lý lỗi qua «PropertyChangeApiError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 export async function submitPropertyChangeRequest(
   registrationId: number,
   editPayload: {
@@ -113,6 +157,7 @@ export async function submitPropertyChangeRequest(
 ): Promise<PropertyChangeSubmitResult> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
+  /* Điểm gọi chính gồm «controller.abort». */
   const onAbort = () => controller.abort();
   signal?.addEventListener('abort', onAbort);
 
@@ -124,6 +169,13 @@ export async function submitPropertyChangeRequest(
       'edit.json'
     );
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «asset.mimeType === 'application/pdf'».
+     * Nhận «key: string», «asset: RegistrationAsset» từ bên gọi.
+     * Điểm gọi chính gồm «assetBlob», «asset.mimeType.split», «form.append», «blob.slice».
+     * Điểm gọi trong mã gồm «submitPropertyChangeRequest».
+     * H05461 được tham chiếu từ submitPropertyChangeRequest.
+     */
     const appendAsset = async (key: string, asset: RegistrationAsset) => {
       const blob = await assetBlob(asset, controller.signal);
       const ext =

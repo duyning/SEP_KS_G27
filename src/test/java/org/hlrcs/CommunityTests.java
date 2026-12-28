@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «CommunityPostResponse.java», «MediaType.java», «ModerationLogRepository.java», «PostRepository.java», «CommunityAutoModeration.java», «GeminiCommunityScanner.java».
+ * Điểm đọc đầu tiên gồm «CommunityTests», «actors», «Response», «request», «reviewAsync», «data», «register».
+ * CommunityTests.java · F01903 · docs/modules/M08.md. Bảng liên quan gồm posts, moderation_logs.
+ */
 package org.hlrcs;
 
 import org.hlrcs.dto.response.CommunityPostResponse.ScanFinding;
@@ -31,6 +38,10 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng.
+ * Kế thừa «RegistrationOtpTestSupport».
+ */
 @SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:community-test;MODE=MySQL;DB_CLOSE_DELAY=-1",
                 "community.ai.mode=OFF", "community.ai.poll-ms=3600000"})
 @AutoConfigureMockMvc
@@ -46,6 +57,7 @@ class CommunityTests extends RegistrationOtpTestSupport {
     private String author;
     private String staff;
 
+    /* Thao tác chính đi qua «autoModeration.changeMode», «jdbc.update», «register», «login». */
     @BeforeEach
     void actors() throws Exception {
         // AUTO now includes older pending posts; isolate each test's queue.
@@ -56,8 +68,15 @@ class CommunityTests extends RegistrationOtpTestSupport {
         staff = login("staff@hlrcs.com", "123456");
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Response». */
     private record Response(int statusCode, String body) {}
 
+    /*
+     * Thao tác chính đi qua «MockMvcRequestBuilders.request», «HttpMethod.valueOf», «builder.header», «builder.contentType», «json.writeValueAsBytes».
+     * Đầu vào gồm «method» (String), «path» (String), «body» · nội dung gửi (Object), «token» (String).
+     * Trả về «Response».
+     * Điểm gọi trong mã gồm «CommunityTests.reviewAsync», «CommunityTests.register», «CommunityTests.login».
+     */
     private Response request(String method, String path, Object body, String token) throws Exception {
         var builder = MockMvcRequestBuilders.request(HttpMethod.valueOf(method), path);
         if (token != null) builder.header("Authorization", "Bearer " + token);
@@ -66,6 +85,13 @@ class CommunityTests extends RegistrationOtpTestSupport {
         return new Response(response.getStatus(), response.getContentAsString(StandardCharsets.UTF_8));
     }
 
+    /*
+     * Thao tác chính đi qua «CompletableFuture.supplyAsync», «request».
+     * Đầu vào gồm «id» · định danh (int), «body» · nội dung gửi (Map<String, Object>), «token» (String).
+     * Trả về «CompletableFuture<Response>».
+     * Có nhánh phát sinh «CompletionException».
+     * Điểm gọi trong mã gồm «CommunityTests.simultaneousStaffDecisionsCreateExactlyOneAuditEntry».
+     */
     private CompletableFuture<Response> reviewAsync(int id, Map<String, Object> body, String token) {
         return CompletableFuture.supplyAsync(() -> {
             try {
@@ -76,21 +102,44 @@ class CommunityTests extends RegistrationOtpTestSupport {
         });
     }
 
+    /*
+     * Thao tác chính đi qua «assertEquals», «response.statusCode», «response.body», «json.readTree».
+     * Đầu vào gồm «response» · phản hồi (Response), «expected» (int).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «CommunityTests.register», «CommunityTests.login», «CommunityTests.create».
+     */
     private JsonNode data(Response response, int expected) {
         assertEquals(expected, response.statusCode(), response.body());
         return json.readTree(response.body()).path("data");
     }
 
+    /*
+     * Thao tác chính đi qua «UUID.randomUUID», «data», «request», «verifyContact».
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CommunityTests.actors», «CommunityTests.cursorFeedKeepsSearchSortAndOwnershipAcrossBatches», «CommunityTests.ownerCanResubmitChangesButCannotBypassAnotherReview».
+     */
     private String register() throws Exception {
         String email = "community-" + UUID.randomUUID() + "@hlrcs.test";
         return data(request("POST", "/api/auth/register", Map.of("email", email,
                 "password", "Password@123", "fullName", "Community Author", "verificationToken", verifyContact(email)), null), 201).path("accessToken").asString();
     }
 
+    /*
+     * Thao tác chính đi qua «data», «request».
+     * Đầu vào gồm «email» · địa chỉ thư điện tử (String), «password» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CommunityTests.actors», «CommunityTests.maintenanceDisablesInFlightApprovalEvenIfAutoIsImmediatelyRestored», «CommunityTests.simultaneousStaffDecisionsCreateExactlyOneAuditEntry».
+     */
     private String login(String email, String password) throws Exception {
         return data(request("POST", "/api/auth/login", Map.of("email", email, "password", password), null), 200).path("accessToken").asString();
     }
 
+    /*
+     * Thao tác chính đi qua «body.put».
+     * Đầu vào gồm «type» · loại (String).
+     * Trả về «Map<String, Object>» với các giá trị trực tiếp như «body».
+     * Điểm gọi trong mã gồm «CommunityTests.create», «CommunityTests.cursorFeedKeepsSearchSortAndOwnershipAcrossBatches», «CommunityTests.cursorContinuesAfterAnchorDeletionAndDoesNotRepeatNewerPosts».
+     */
     private Map<String, Object> valid(String type) {
         var body = new HashMap<String, Object>();
         body.put("type", type);
@@ -103,15 +152,29 @@ class CommunityTests extends RegistrationOtpTestSupport {
         return body;
     }
 
+    /*
+     * Thao tác chính đi qua «data», «request», «valid».
+     * Đầu vào gồm «type» · loại (String).
+     * Trả về «int».
+     * Điểm gọi trong mã gồm «CommunityTests.staffCanPublishDuringScanAndKeepLateWarningWithoutAnotherDecision», «CommunityTests.switchingFromAssistToAutoPublishesOldClearPostsAndRecordsOneSystemDecision», «CommunityTests.maintenanceDisablesInFlightApprovalEvenIfAutoIsImmediatelyRestored».
+     */
     private int create(String type) throws Exception {
         return data(request("POST", "/api/community/posts", valid(type), author), 201).path("id").asInt();
     }
 
+    /*
+     * Thao tác chính đi qua «item.path».
+     * Đầu vào gồm «list» (JsonNode), «id» · định danh (int).
+     * Trả về «boolean» với các giá trị trực tiếp như «true», «false».
+     * Điểm dừng trong thân hàm gồm «(item.path(…).asInt() == id) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityTests.cursorContinuesAfterAnchorDeletionAndDoesNotRepeatNewerPosts», «CommunityTests.staffCanPublishDuringScanAndKeepLateWarningWithoutAnotherDecision», «CommunityTests.switchingFromAssistToAutoPublishesOldClearPostsAndRecordsOneSystemDecision».
+     */
     private boolean contains(JsonNode list, int id) {
         for (var item : list) if (item.path("id").asInt() == id) return true;
         return false;
     }
 
+    /* Thao tác chính đi qua «UUID.randomUUID», «valid», «body.put», «data», «request». T00829 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test
     void cursorFeedKeepsSearchSortAndOwnershipAcrossBatches() throws Exception {
         String marker = "feed" + UUID.randomUUID().toString().replace("-", "");
@@ -163,6 +226,7 @@ class CommunityTests extends RegistrationOtpTestSupport {
         assertEquals(400, request("GET", "/api/community/posts/feed?cursor=invalid", null, null).statusCode());
     }
 
+    /* Thao tác chính đi qua «UUID.randomUUID», «valid», «body.put», «data», «request». T00830 đối chiếu qua assertEquals, assertFalse, assertNotEquals. */
     @Test
     void cursorContinuesAfterAnchorDeletionAndDoesNotRepeatNewerPosts() throws Exception {
         String marker = "cursor" + UUID.randomUUID().toString().replace("-", "");
@@ -186,6 +250,7 @@ class CommunityTests extends RegistrationOtpTestSupport {
         }
     }
 
+    /* Thao tác chính đi qua «when», «scanner.configured», «scanner.scan», «anyString», «isNull». T00831 đối chiếu qua assertTrue, assertEquals, assertNotEquals. Thiết lập phụ thuộc qua when. */
     @Test
     void staffCanPublishDuringScanAndKeepLateWarningWithoutAnotherDecision() throws Exception {
         when(scanner.configured()).thenReturn(true);
@@ -221,6 +286,7 @@ class CommunityTests extends RegistrationOtpTestSupport {
         }
     }
 
+    /* Thao tác chính đi qua «when», «scanner.configured», «autoModeration.changeMode», «create», «autoModeration.processNext». T00832 đối chiếu qua assertEquals, assertTrue. Thiết lập phụ thuộc qua when. */
     @Test
     void switchingFromAssistToAutoPublishesOldClearPostsAndRecordsOneSystemDecision() throws Exception {
         when(scanner.configured()).thenReturn(true);
@@ -246,6 +312,7 @@ class CommunityTests extends RegistrationOtpTestSupport {
         }
     }
 
+    /* Thao tác chính đi qua «when», «scanner.configured», «login», «assertEquals», «request». T00833 đối chiếu qua assertEquals, assertTrue. Thiết lập phụ thuộc qua when. */
     @Test
     void maintenanceDisablesInFlightApprovalEvenIfAutoIsImmediatelyRestored() throws Exception {
         when(scanner.configured()).thenReturn(true);
@@ -270,6 +337,7 @@ class CommunityTests extends RegistrationOtpTestSupport {
         }
     }
 
+    /* Thao tác chính đi qua «when», «scanner.configured», «autoModeration.changeMode», «create», «valid». T00834 đối chiếu qua assertEquals, assertFalse. Thiết lập phụ thuộc qua when. */
     @Test
     void lateClearResultCannotPublishANewRevisionAndProviderFailureStaysPending() throws Exception {
         when(scanner.configured()).thenReturn(true);
@@ -303,6 +371,7 @@ class CommunityTests extends RegistrationOtpTestSupport {
         }
     }
 
+    /* Thao tác chính đi qua «valid», «body.put», «body.get», «data», «request». T00835 đối chiếu qua assertEquals, assertFalse, assertTrue. */
     @Test
     void allCategoriesPersistPendingAndCannotSpoofIdentityOrApproval() throws Exception {
         for (String type : List.of("ROOM_TRANSFER", "ROOMMATE", "SECOND_HAND")) {
@@ -327,6 +396,7 @@ class CommunityTests extends RegistrationOtpTestSupport {
         }
     }
 
+    /* Thao tác chính đi qua «posts.count», «data», «request», «invalid.keySet», «assertTrue». H09511 · posts. T00836 đối chiếu qua assertTrue, assertEquals. */
     @Test
     void invalidFieldsReturnSpecificErrorsAndNeverInsertPosts() throws Exception {
         long before = posts.count();
@@ -352,6 +422,7 @@ class CommunityTests extends RegistrationOtpTestSupport {
         assertEquals(400, request("POST", "/api/community/posts", Map.of(), author).statusCode());
     }
 
+    /* Thao tác chính đi qua «valid», «negotiable.remove», «assertTrue», «data», «request». T00837 đối chiếu qua assertTrue, assertEquals. */
     @Test
     void negotiablePriceAndFreeSecondHandPostsAreSupported() throws Exception {
         var negotiable = valid("ROOM_TRANSFER");
@@ -362,6 +433,7 @@ class CommunityTests extends RegistrationOtpTestSupport {
         assertEquals(0, data(request("POST", "/api/community/posts", free, author), 201).path("price").asInt());
     }
 
+    /* Thao tác chính đi qua «create», «data», «request», «assertEquals», «detail.path». H09513 · moderation_logs. T00838 đối chiếu qua assertEquals, assertFalse, assertTrue. */
     @Test
     void onlyStaffApprovalPublishesAndReviewHistoryPersists() throws Exception {
         int id = create("ROOM_TRANSFER");
@@ -382,6 +454,7 @@ class CommunityTests extends RegistrationOtpTestSupport {
         assertEquals(409, request("POST", "/api/staff/community/posts/" + id + "/review", Map.of("decision", "REJECT", "note", "Không được xử lý lặp lại"), staff).statusCode());
     }
 
+    /* Thao tác chính đi qua «valid», «body.put», «data», «request», «saved.path». T00839 đối chiếu qua assertEquals, assertTrue. */
     @Test
     void socialContactsPersistAcrossReviewAndCanBeChangedOrRemovedOnResubmission() throws Exception {
         var body = valid("ROOMMATE");
@@ -409,6 +482,7 @@ class CommunityTests extends RegistrationOtpTestSupport {
         }
     }
 
+    /* Thao tác chính đi qua «create», «assertTrue», «data», «request», «assertEquals». T00840 đối chiếu qua assertTrue, assertEquals, assertFalse. */
     @Test
     void rejectionAndChangeRequestsRequireReasonAndRemainPrivate() throws Exception {
         for (String decision : List.of("REJECT", "REQUEST_CHANGES")) {
@@ -427,6 +501,7 @@ class CommunityTests extends RegistrationOtpTestSupport {
         }
     }
 
+    /* Thao tác chính đi qua «create», «assertEquals», «request», «valid», «data». T00841 đối chiếu qua assertEquals, assertFalse, assertTrue. */
     @Test
     void ownerCanResubmitChangesButCannotBypassAnotherReview() throws Exception {
         int id = create("ROOMMATE");
@@ -452,6 +527,7 @@ class CommunityTests extends RegistrationOtpTestSupport {
         assertTrue(contains(data(request("GET", "/api/community/posts", null, null), 200), id));
     }
 
+    /* Thao tác chính đi qua «assertEquals», «request», «valid», «create», «data». T00842 đối chiếu qua assertEquals, assertTrue. */
     @Test
     void authenticationRolesMissingIdsAndSelfReviewAreEnforced() throws Exception {
         assertEquals(401, request("POST", "/api/community/posts", valid("ROOMMATE"), null).statusCode());
@@ -473,6 +549,7 @@ class CommunityTests extends RegistrationOtpTestSupport {
         assertTrue(linked);
     }
 
+    /* Thao tác chính đi qua «create», «login», «reviewAsync», «first.get», «second.get». H09518 · moderation_logs. T00843 đối chiếu qua assertEquals. */
     @Test
     void simultaneousStaffDecisionsCreateExactlyOneAuditEntry() throws Exception {
         int id = create("ROOM_TRANSFER");

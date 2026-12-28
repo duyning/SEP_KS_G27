@@ -1,3 +1,12 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Cung cấp thành phần giao diện xử lý gói sử dụng.
+ * Phụ thuộc nội bộ gồm «HostPlans.jsx», «admin-plan-helpers.js», «Modal.jsx», «subscription-helpers.js».
+ * Được tham chiếu từ «AdminHostPlansPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «AssignPlanDrawer», «todayIso», «maxStartIso», «activePlans», «initialHostObj», «onPointerDown», «featureDelta».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * AssignPlanDrawer.jsx · F00274 · docs/modules/M07.md.
+ */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -28,6 +37,14 @@ import {
   todayVietnamIso,
 } from './admin-plan-helpers.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!searchOpen», «active», «Array.isArray(rows)».
+ * Nhận «{ initialHostId = '', knownHosts = [], plans = [], busy, serverError, onConfirmGrant, onClose, }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo []», «useMemo [plans]», «useMemo [knownHosts, initialHostId]».
+ * Điểm gọi chính gồm «todayVietnamIso», «maxGrantStartDateIso», «plans.filter», «knownHosts.find», «String», «useState».
+ * Các lời gọi cập nhật gồm «setSearchLoading», «setSearchError», «setTimeout», «setSearchResults», «setHostStatus», «setStatusError».
+ * Trả về cây giao diện cho React render.
+ */
 export default function AssignPlanDrawer({
   initialHostId = '',
   knownHosts = [],
@@ -37,38 +54,68 @@ export default function AssignPlanDrawer({
   onConfirmGrant,
   onClose,
 }) {
+  /* Tính lại «todayIso» với danh sách phụ thuộc rỗng. */
+  /* Điểm gọi chính gồm «todayVietnamIso». */
   const todayIso = useMemo(() => todayVietnamIso(), []);
+  /* Tính lại «maxStartIso» với danh sách phụ thuộc rỗng. */
+  /* Điểm gọi chính gồm «maxGrantStartDateIso». */
   const maxStartIso = useMemo(() => maxGrantStartDateIso(), []);
+  /* Tính lại «activePlans» khi phụ thuộc thay đổi, gồm «plans». */
+  /* Điểm gọi chính gồm «plans.filter». */
   const activePlans = useMemo(() => plans.filter(p => p.active), [plans]);
 
+  /* Tính lại «initialHostObj» khi phụ thuộc thay đổi, gồm «knownHosts», «initialHostId». */
+  /* Điểm gọi chính gồm «knownHosts.find», «String». */
   const initialHostObj = useMemo(
     () => knownHosts.find(h => String(h.id) === String(initialHostId)) || null,
     [knownHosts, initialHostId]
   );
 
+  /* Trạng thái «selectedHost» được cập nhật qua «setSelectedHost». K01267 · Nơi đặt lại gồm handleSelectHost, handleClearHost. */
   const [selectedHost, setSelectedHost] = useState(initialHostObj);
+  /* Trạng thái «searchQuery» được cập nhật qua «setSearchQuery». K01268 · Nơi đặt lại gồm handleSelectHost, handleClearHost. */
   const [searchQuery, setSearchQuery] = useState('');
+  /* Trạng thái «searchOpen» được cập nhật qua «setSearchOpen». K01269 · Nơi đặt lại gồm onPointerDown, handleSelectHost. */
   const [searchOpen, setSearchOpen] = useState(false);
+  /* Trạng thái «searchResults» được cập nhật qua «setSearchResults» trong «AssignPlanDrawer». */
   const [searchResults, setSearchResults] = useState([]);
+  /* Trạng thái «searchLoading» được cập nhật qua «setSearchLoading» trong «AssignPlanDrawer». */
   const [searchLoading, setSearchLoading] = useState(false);
+  /* Trạng thái «searchError» được cập nhật qua «setSearchError» trong «AssignPlanDrawer». */
   const [searchError, setSearchError] = useState('');
 
+  /* Trạng thái «hostStatus» được cập nhật qua «setHostStatus» trong «AssignPlanDrawer». K01273 · Nơi đặt lại gồm handleClearHost. */
   const [hostStatus, setHostStatus] = useState(null);
+  /* Trạng thái «statusLoading» được cập nhật qua «setStatusLoading» trong «AssignPlanDrawer». */
   const [statusLoading, setStatusLoading] = useState(false);
+  /* Trạng thái «statusError» được cập nhật qua «setStatusError» trong «AssignPlanDrawer». K01275 · Nơi đặt lại gồm handleClearHost. */
   const [statusError, setStatusError] = useState('');
 
+  /* Trạng thái «planId» được cập nhật qua «setPlanId». K01276 · Nơi đặt lại gồm handlePlanChange. */
   const [planId, setPlanId] = useState('');
+  /* Trạng thái «startsOn» được cập nhật qua «setStartsOn». */
   const [startsOn, setStartsOn] = useState(todayIso);
+  /* Trạng thái «durationDays» được cập nhật qua «setDurationDays». K01278 · Nơi đặt lại gồm handlePlanChange. */
   const [durationDays, setDurationDays] = useState(30);
+  /* Trạng thái «note» được cập nhật qua «setNote». */
   const [note, setNote] = useState('');
+  /* Trạng thái «submitted» được cập nhật qua «setSubmitted». K01280 · Nơi đặt lại gồm handleSubmit. */
   const [submitted, setSubmitted] = useState(false);
 
+  /* Giữ «comboboxRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const comboboxRef = useRef(null);
   const listId = useId();
 
   // Close combobox dropdown on outside click
+  /* Hiệu ứng liên quan đến «setSearchOpen», «document.addEventListener», «document.removeEventListener» khi phụ thuộc thay đổi, gồm «searchOpen». Hàm trả về phụ trách dọn dẹp. K01283 · Có nhánh dọn tài nguyên qua document.removeEventListener. */
   useEffect(() => {
     if (!searchOpen) return;
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «!comboboxRef.current?.contains(event.target)».
+     * Nhận «event» · sự kiện từ bên gọi.
+     * Điểm gọi chính gồm «comboboxRef.current.contains».
+     * Các lời gọi cập nhật gồm «setSearchOpen».
+     */
     const onPointerDown = event => {
       if (!comboboxRef.current?.contains(event.target)) setSearchOpen(false);
     };
@@ -77,6 +124,7 @@ export default function AssignPlanDrawer({
   }, [searchOpen]);
 
   // Server-side debounced search for hosts (preserves backend /api/admin/host-plan-hosts?q=...)
+  /* Hiệu ứng liên quan đến «setSearchLoading», «setSearchError», «setTimeout» khi phụ thuộc thay đổi, gồm «searchOpen», «searchQuery». Hàm trả về phụ trách dọn dẹp. K01284 · Có nhánh dọn tài nguyên qua clearTimeout. */
   useEffect(() => {
     if (!searchOpen) return;
     let active = true;
@@ -102,6 +150,7 @@ export default function AssignPlanDrawer({
   }, [searchOpen, searchQuery]);
 
   // Load selected host's real current subscription status; clear previous host data immediately
+  /* Hiệu ứng liên quan đến «setHostStatus», «setStatusError», «setStatusLoading» khi phụ thuộc thay đổi, gồm «selectedHost.id». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     setHostStatus(null);
     setStatusError('');
@@ -155,6 +204,11 @@ export default function AssignPlanDrawer({
     noteTrimmed.length <= 500;
 
   // Feature delta comparison when both current access and target plan are ready
+  /* Tính lại «featureDelta» khi phụ thuộc thay đổi, gồm «currentAccess», «selectedPlan». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!currentAccess || !selectedPlan».
+   * Điểm gọi chính gồm «extractPlanFeatures», «filter», «before.has», «after.has».
+   */
   const featureDelta = useMemo(() => {
     if (!currentAccess || !selectedPlan) return null;
     const before = new Set(currentAccess.features || []);
@@ -164,12 +218,23 @@ export default function AssignPlanDrawer({
     return { added, removed };
   }, [currentAccess, selectedPlan]);
 
+  /*
+   * Xử lý thao tác «handleSelectHost» trong phạm vi chủ trọ.
+   * Nhận «host» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setSelectedHost», «setSearchQuery», «setSearchOpen».
+   * H01165 nhận thao tác từ E01223.
+   */
   function handleSelectHost(host) {
     setSelectedHost(host);
     setSearchQuery('');
     setSearchOpen(false);
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy».
+   * Các lời gọi cập nhật gồm «setSelectedHost», «setHostStatus», «setStatusError», «setSearchQuery».
+   * H01166 nhận thao tác từ E01222.
+   */
   function handleClearHost() {
     if (busy) return;
     setSelectedHost(null);
@@ -178,6 +243,13 @@ export default function AssignPlanDrawer({
     setSearchQuery('');
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «matched», «matched.type === 'FREE'».
+   * Nhận «nextId» từ bên gọi.
+   * Điểm gọi chính gồm «activePlans.find», «String».
+   * Các lời gọi cập nhật gồm «setPlanId», «setDurationDays».
+   * H01167 nhận thao tác từ E01224.
+   */
   function handlePlanChange(nextId) {
     setPlanId(nextId);
     const matched = activePlans.find(p => String(p.id) === String(nextId));
@@ -186,7 +258,15 @@ export default function AssignPlanDrawer({
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!canSubmit», «isTargetFree».
+   * Nhận «e» từ bên gọi.
+   * Điểm gọi chính gồm «e.preventDefault», «onConfirmGrant», «Number».
+   * Các lời gọi cập nhật gồm «setSubmitted».
+   * H01168 nhận thao tác từ E01219.
+   */
   async function handleSubmit(e) {
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     e.preventDefault();
     setSubmitted(true);
     if (!canSubmit) return;
@@ -207,18 +287,18 @@ export default function AssignPlanDrawer({
       maxWidth="560px"
       className="ahp-drawer"
       closeDisabled={busy}
-      onClose={() => { if (!busy) onClose(); }}
+      /* «Cấp gói cho chủ trọ» · điểm xử lý onClose. E01217. Tra nơi truyền E02650. */ onClose={() => { if (!busy) onClose(); }}
       footer={
         <div className="ahp-drawer-footer">
           <button
             type="button"
             className="ahp-btn ahp-btn-secondary"
             disabled={busy}
-            onClick={onClose}
+            /* «Hủy bỏ» · khóa khi busy. E01218. Tra nơi truyền E02650. */ onClick={onClose}
           >
             Hủy bỏ
           </button>
-          <button
+          <button /* Gửi biểu mẫu liên kết qua thuộc tính form qua handleSubmit. Nút bị khóa khi !canSubmit. Tra E01219 tại biểu mẫu. */
             type="submit"
             form="ahp-assign-form"
             className="ahp-btn ahp-btn-primary"
@@ -230,7 +310,7 @@ export default function AssignPlanDrawer({
         </div>
       }
     >
-      <form id="ahp-assign-form" className="ahp-form ahp-assign-form" onSubmit={handleSubmit} noValidate>
+      <form id="ahp-assign-form" className="ahp-form ahp-assign-form" /* xét !canSubmit · cập nhật qua setSubmitted. E01219 → H01168. Tra nơi truyền E02649. */ onSubmit={handleSubmit} noValidate>
         {serverError && (
           <div className="ahp-inline-alert ahp-inline-alert--danger" role="alert">
             <AlertCircle size={16} aria-hidden="true" />
@@ -258,8 +338,8 @@ export default function AssignPlanDrawer({
                 disabled={busy}
                 placeholder="Tìm theo tên, email hoặc mã chủ trọ…"
                 value={searchOpen ? searchQuery : selectedHost ? `${selectedHost.name} · ${selectedHost.email} (#${selectedHost.id})` : searchQuery}
-                onFocus={() => setSearchOpen(true)}
-                onChange={e => {
+                /* «Tìm kiếm chủ trọ theo tên, email hoặc mã» · khóa khi busy · cập nhật qua setSearchOpen. E01220. Setter cục bộ, xem effect khi giá trị đổi. */ onFocus={() => setSearchOpen(true)}
+                /* «Tìm kiếm chủ trọ theo tên, email hoặc mã» · khóa khi busy · cập nhật qua setSearchQuery, setSearchOpen. E01221. */ onChange={e => {
                   setSearchQuery(e.target.value);
                   setSearchOpen(true);
                 }}
@@ -269,7 +349,7 @@ export default function AssignPlanDrawer({
                   type="button"
                   className="ahp-clear-btn"
                   aria-label="Xóa chủ trọ đang chọn"
-                  onClick={handleClearHost}
+                  /* «Xóa chủ trọ đang chọn» · hiển thị phụ thuộc (selectedHost || searchQuery) && !busy · xét busy · cập nhật qua setSelectedHost, setHostStatus, setStatusError. E01222 → H01166. */ onClick={handleClearHost}
                 >
                   <X size={14} aria-hidden="true" />
                 </button>
@@ -302,7 +382,7 @@ export default function AssignPlanDrawer({
                         role="option"
                         aria-selected={isPicked}
                         className={`ahp-combobox-option ${isPicked ? 'is-selected' : ''}`}
-                        onClick={() => handleSelectHost(host)}
+                        /* hiển thị phụ thuộc nhánh của searchResults.length === 0 · cập nhật qua setSelectedHost, setSearchQuery, setSearchOpen. E01223 → H01165. */ onClick={() => handleSelectHost(host)}
                       >
                         <span className="ahp-avatar ahp-avatar--sm" aria-hidden="true">
                           {initialsOf(host.name, host.email)}
@@ -385,7 +465,7 @@ export default function AssignPlanDrawer({
               required
               disabled={busy}
               value={planId}
-              onChange={e => handlePlanChange(e.target.value)}
+              /* khóa khi busy · xét matched · cập nhật qua setPlanId, setDurationDays. E01224 → H01167. */ onChange={e => handlePlanChange(e.target.value)}
             >
               <option value="">— Chọn gói đang cung cấp —</option>
               {activePlans.map(p => (
@@ -452,7 +532,7 @@ export default function AssignPlanDrawer({
                 max={maxStartIso}
                 disabled={busy}
                 value={startsOn}
-                onChange={e => setStartsOn(e.target.value)}
+                /* khóa khi busy · cập nhật qua setStartsOn. E01225. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setStartsOn(e.target.value)}
               />
               {submitted && !dateValid && (
                 <small className="ahp-field-error">
@@ -475,7 +555,7 @@ export default function AssignPlanDrawer({
                 step="1"
                 value={isTargetFree ? '' : durationDays}
                 placeholder={isTargetFree ? 'Không thời hạn' : '30'}
-                onChange={e => setDurationDays(e.target.value)}
+                /* «isTargetFree ? 'Không thời hạn' : '30'» · khóa khi busy || isTargetFree · cập nhật qua setDurationDays. E01226. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setDurationDays(e.target.value)}
               />
               {submitted && !durationValid && (
                 <small className="ahp-field-error">Thời hạn hợp lệ từ 1 đến 3.650 ngày.</small>
@@ -533,7 +613,7 @@ export default function AssignPlanDrawer({
               aria-invalid={submitted && !noteTrimmed}
               placeholder="Ví dụ: Tặng gói dùng thử theo thỏa thuận."
               value={note}
-              onChange={e => setNote(e.target.value)}
+              /* «Ví dụ: Tặng gói dùng thử theo thỏa thuận.» · khóa khi busy · cập nhật qua setNote. E01227. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setNote(e.target.value)}
             />
             {submitted && !noteTrimmed && (
               <small className="ahp-field-error">Vui lòng nhập lý do cấp gói (tối đa 500 ký tự).</small>

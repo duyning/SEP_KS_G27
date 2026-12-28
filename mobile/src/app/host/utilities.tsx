@@ -1,3 +1,11 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Mobile Expo.
+ * Màn hình hoặc route cho điện nước.
+ * Phụ thuộc nội bộ gồm «inline-error.tsx», «primary-button.tsx», «tokens.ts», «animated-pressable.tsx», «management-ui.tsx», «room-types-sheets.tsx», «utilities-sheets.tsx».
+ * Điểm đọc đầu tiên gồm «HostUtilitiesScreen», «loadLedger», «allRows», «stats», «batch», «floors», «filteredRows».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * utilities.tsx · F00984 · docs/modules/M01.md. Mở qua /host/utilities. Kiểm tra layout và phiên theo màn hình.
+ */
 import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -64,6 +72,13 @@ import {
   writeUtilityDrafts,
 } from '@/services/room-utilities-draft';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «params.roomId && /^\d+$/.test(params.roomId)», «params.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month)», «Object.keys(edits).length».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [host.allowed, propertyId, month, userId, reloadTick, initialRoomId, refreshing]», «useMemo [ledger]», «useMemo [allRows, edits]».
+ * Điểm gọi chính gồm «useLocalSearchParams», «test», «Number», «utilityCurrentMonth», «useAuth», «useHost».
+ * Các lời gọi cập nhật gồm «setNotice», «setReloadTick», «setUnsavedAction», «setEdits», «setJustFinalizedKey», «setConflictError».
+ * Trả về cây giao diện cho React render.
+ */
 export default function HostUtilitiesScreen() {
   const params = useLocalSearchParams<{
     propertyId?: string;
@@ -82,19 +97,31 @@ export default function HostUtilitiesScreen() {
   const propertyId = property?.propertyId ?? null;
   const userId = user?.userId ?? null;
 
+  /* Trạng thái «month» · kỳ tháng được cập nhật qua «setMonth». K03988 · Nơi đặt lại gồm handleSwitchMonth. */
   const [month, setMonth] = useState(initialMonth);
+  /* Trạng thái «ledger» được cập nhật qua «setLedger». K03989 · Nơi đặt lại gồm loadLedger, handleConfirmFinalize. */
   const [ledger, setLedger] = useState<UtilityLedger | null>(null);
+  /* Trạng thái «loading» được cập nhật qua «setLoading». K03990 · Ban đầu true. true là đang chờ dữ liệu, false là đã ra khỏi trạng thái chờ. Nơi đặt lại gồm loadLedger. */
   const [loading, setLoading] = useState(true);
+  /* Trạng thái «refreshing» được cập nhật qua «setRefreshing». K03991 · Ban đầu false. true là đang làm mới, false là đã ra khỏi lượt làm mới. Nơi đặt lại gồm loadLedger. */
   const [refreshing, setRefreshing] = useState(false);
+  /* Trạng thái «loadError» được cập nhật qua «setLoadError». K03992 · Nơi đặt lại gồm loadLedger. */
   const [loadError, setLoadError] = useState<string | null>(null);
+  /* Trạng thái «reloadTick» được cập nhật qua «setReloadTick» trong «HostUtilitiesScreen». */
   const [reloadTick, setReloadTick] = useState(0);
 
+  /* Trạng thái «edits» được cập nhật qua «setEdits» trong «HostUtilitiesScreen». K03994 · Nơi đặt lại gồm loadLedger, handleConfirmFinalize. */
   const [edits, setEdits] = useState<Record<string, UtilityDraftPatch>>({});
+  /* Trạng thái «unlockedKeys» được cập nhật qua «setUnlockedKeys». K03995 · Nơi đặt lại gồm loadLedger, handleConfirmFinalize. */
   const [unlockedKeys, setUnlockedKeys] = useState<Set<string>>(() => new Set());
+  /* Trạng thái «expandedKey» được cập nhật qua «setExpandedKey». K03996 · Nơi đặt lại gồm loadLedger, handleGoNextRoom. */
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  /* Trạng thái «justFinalizedKey» được cập nhật qua «setJustFinalizedKey» trong «HostUtilitiesScreen». K03997 · Nơi đặt lại gồm loadLedger, handleConfirmFinalize, handleGoNextRoom. */
   const [justFinalizedKey, setJustFinalizedKey] = useState<string | null>(null);
 
+  /* Trạng thái «search» được cập nhật qua «setSearch». K03998 · Nơi đặt lại gồm handleSwitchProperty. */
   const [search, setSearch] = useState('');
+  /* Trạng thái «filters» được cập nhật qua «setFilters». K03999 · Nơi đặt lại gồm handleSwitchProperty, toggleStatusStat. */
   const [filters, setFilters] = useState<UtilityFilterValue>({
     status: 'ALL',
     floor: 'ALL',
@@ -102,27 +129,42 @@ export default function HostUtilitiesScreen() {
   });
 
   // Modals & sheets
+  /* Trạng thái «monthPickerOpen» được cập nhật qua «setMonthPickerOpen». */
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
+  /* Trạng thái «filterSheetOpen» được cập nhật qua «setFilterSheetOpen». */
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  /* Trạng thái «menuOpen» được cập nhật qua «setMenuOpen». */
   const [menuOpen, setMenuOpen] = useState(false);
+  /* Trạng thái «datePickerRowKey» được cập nhật qua «setDatePickerRowKey». */
   const [datePickerRowKey, setDatePickerRowKey] = useState<string | null>(null);
+  /* Trạng thái «confirmItems» được cập nhật qua «setConfirmItems». K04004 · Nơi đặt lại gồm handleRequestFinalizeSingle, handleConfirmFinalize. */
   const [confirmItems, setConfirmItems] = useState<UtilityBatchItem[]>([]);
+  /* Trạng thái «confirmBusy» được cập nhật qua «setConfirmBusy». K04005 · Nơi đặt lại gồm handleConfirmFinalize. */
   const [confirmBusy, setConfirmBusy] = useState(false);
+  /* Trạng thái «confirmError» được cập nhật qua «setConfirmError». K04006 · Nơi đặt lại gồm handleRequestFinalizeSingle, handleConfirmFinalize. */
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  /* Trạng thái «unlockPromptKey» được cập nhật qua «setUnlockPromptKey». */
   const [unlockPromptKey, setUnlockPromptKey] = useState<string | null>(null);
+  /* Trạng thái «unsavedAction» được cập nhật qua «setUnsavedAction» trong «HostUtilitiesScreen». */
   const [unsavedAction, setUnsavedAction] = useState<(() => void) | null>(null);
+  /* Trạng thái «notice» được cập nhật qua «setNotice» trong «HostUtilitiesScreen». K04009 · Nơi đặt lại gồm handleSwitchProperty, handleSwitchMonth, handleSaveLocalDraft. */
   const [notice, setNotice] = useState<string | null>(null);
+  /* Trạng thái «conflictError» được cập nhật qua «setConflictError» trong «HostUtilitiesScreen». K04010 · Nơi đặt lại gồm loadLedger, handleConfirmFinalize. */
   const [conflictError, setConflictError] = useState<string | null>(null);
   useRealtimeResource(['utility.*'],()=>{
     if(Object.keys(edits).length){setNotice('Có dữ liệu mới. Hãy lưu hoặc bỏ bản chỉnh sửa rồi làm mới để đối chiếu.');return;}
     setReloadTick(value=>value+1);
   },host.allowed&&Boolean(propertyId));
 
+  /* Giữ «fetchGenRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const fetchGenRef = useRef(0);
+  /* Giữ «saveLockRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const saveLockRef = useRef(false);
+  /* Giữ «listRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const listRef = useRef<FlatList<UtilityRow> | null>(null);
 
   // Fetch utility ledger with stale-request protection
+  /* Hiệu ứng liên quan đến «setLoading», «setLoadError», «setConflictError» khi phụ thuộc thay đổi, gồm «host.allowed», «propertyId», «month», «userId», «reloadTick», «initialRoomId», «refreshing». Hàm trả về phụ trách dọn dẹp. K04015 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     if (!host.allowed || !propertyId) {
       return;
@@ -131,6 +173,14 @@ export default function HostUtilitiesScreen() {
     const gen = ++fetchGenRef.current;
     const controller = new AbortController();
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «!refreshing», «!token», «gen !== fetchGenRef.current || controller.signal.aborted».
+     * Điểm gọi chính gồm «tokenStore.get», «fetchUtilityLedger», «readUtilityDrafts», «parseUtilityDrafts», «data.rows.map», «utilityRowKey».
+     * Các lời gọi cập nhật gồm «setLoading», «setLoadError», «setConflictError», «setLedger», «setUnlockedKeys», «setJustFinalizedKey».
+     * Xử lý lỗi qua «Error», «catch», «cause».
+     * Điểm gọi trong mã gồm «HostUtilitiesScreen».
+     * H04194 được tham chiếu từ HostUtilitiesScreen.
+     */
     async function loadLedger() {
       if (!refreshing) setLoading(true);
       setLoadError(null);
@@ -197,10 +247,20 @@ export default function HostUtilitiesScreen() {
     };
   }, [host.allowed, propertyId, month, userId, reloadTick, initialRoomId, refreshing]);
 
+  /* Tính lại «allRows» khi phụ thuộc thay đổi, gồm «ledger». */
+  /* Xử lý «allRows» trong phạm vi điện nước. */
   const allRows = useMemo(() => ledger?.rows || [], [ledger]);
+  /* Tính lại «stats» khi phụ thuộc thay đổi, gồm «allRows», «edits». */
+  /* Điểm gọi chính gồm «summarizeUtilityStats». */
   const stats = useMemo(() => summarizeUtilityStats(allRows, edits), [allRows, edits]);
+  /* Tính lại «batch» khi phụ thuộc thay đổi, gồm «allRows», «edits». */
+  /* Điểm gọi chính gồm «partitionUtilitySaveBatch». */
   const batch = useMemo(() => partitionUtilitySaveBatch(allRows, edits), [allRows, edits]);
+  /* Tính lại «floors» khi phụ thuộc thay đổi, gồm «allRows». */
+  /* Điểm gọi chính gồm «extractUtilityFloors». */
   const floors = useMemo(() => extractUtilityFloors(allRows), [allRows]);
+  /* Tính lại «filteredRows» khi phụ thuộc thay đổi, gồm «allRows», «edits», «search», «filters». */
+  /* Điểm gọi chính gồm «filterUtilityRows». */
   const filteredRows = useMemo(
     () =>
       filterUtilityRows(allRows, edits, {
@@ -216,6 +276,14 @@ export default function HostUtilitiesScreen() {
   const isPreviewMonth = Boolean(ledger && ledger.month > ledger.currentMonth);
   const canEditPeriod = Boolean(ledger?.editable);
 
+  /* Giữ tham chiếu hàm «guardUnsaved» khi phụ thuộc thay đổi, gồm «hasUnsavedChanges». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «hasUnsavedChanges».
+   * Nhận «action: () => void» từ bên gọi.
+   * Điểm gọi chính gồm «action».
+   * Các lời gọi cập nhật gồm «setUnsavedAction».
+   * Điểm gọi trong mã gồm «handleBack», «handleSwitchProperty», «handleSwitchMonth».
+   */
   const guardUnsaved = useCallback(
     (action: () => void) => {
       if (hasUnsavedChanges) {
@@ -227,6 +295,11 @@ export default function HostUtilitiesScreen() {
     [hasUnsavedChanges]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «router.canGoBack()».
+   * Điểm gọi chính gồm «guardUnsaved», «router.canGoBack», «router.back», «router.replace».
+   * H04201 nhận thao tác từ E04383.
+   */
   const handleBack = () => {
     guardUnsaved(() => {
       if (router.canGoBack()) router.back();
@@ -234,6 +307,13 @@ export default function HostUtilitiesScreen() {
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «nextPropertyId === propertyId».
+   * Nhận «nextPropertyId: number» từ bên gọi.
+   * Điểm gọi chính gồm «guardUnsaved», «select».
+   * Các lời gọi cập nhật gồm «setFilters», «setSearch», «setNotice».
+   * H04202 nhận thao tác từ E04373.
+   */
   const handleSwitchProperty = (nextPropertyId: number) => {
     if (nextPropertyId === propertyId) return;
     guardUnsaved(() => {
@@ -244,6 +324,13 @@ export default function HostUtilitiesScreen() {
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «nextMonth === month».
+   * Nhận «nextMonth: string» từ bên gọi.
+   * Điểm gọi chính gồm «guardUnsaved».
+   * Các lời gọi cập nhật gồm «setNotice», «setMonth».
+   * H04203 nhận thao tác từ E04374, E04376, E04401.
+   */
   const handleSwitchMonth = (nextMonth: string) => {
     if (nextMonth === month) return;
     guardUnsaved(() => {
@@ -252,6 +339,12 @@ export default function HostUtilitiesScreen() {
     });
   };
 
+  /* Giữ tham chiếu hàm «handleChangeField» với danh sách phụ thuộc rỗng. */
+  /*
+   * Xử lý thao tác «handleChangeField» trong phạm vi điện nước.
+   * Nhận «rowKey: string», «patch: UtilityDraftPatch» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setEdits», «setJustFinalizedKey», «setConflictError».
+   */
   const handleChangeField = useCallback((rowKey: string, patch: UtilityDraftPatch) => {
     setEdits(prev => ({
       ...prev,
@@ -261,6 +354,14 @@ export default function HostUtilitiesScreen() {
     setConflictError(null);
   }, []);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!userId || !propertyId», «rowNumber».
+   * Nhận «rowNumber?: string» từ bên gọi.
+   * Điểm gọi chính gồm «writeUtilityDrafts», «serializeUtilityDrafts».
+   * Các lời gọi cập nhật gồm «setNotice».
+   * Xử lý lỗi qua «catch».
+   * H04205 nhận thao tác từ E04394.
+   */
   const handleSaveLocalDraft = async (rowNumber?: string) => {
     if (!userId || !propertyId) return;
     try {
@@ -275,6 +376,13 @@ export default function HostUtilitiesScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!validation.valid», «priorRow && linkedDraft», «priorVal.valid».
+   * Nhận «row: UtilityRow» từ bên gọi.
+   * Điểm gọi chính gồm «utilityRowKey», «findCarriedHandover», «buildUtilityDraft», «validateUtilityRow», «itemsToFinalize.push».
+   * Các lời gọi cập nhật gồm «setConfirmError», «setConfirmItems».
+   * H04206 nhận thao tác từ E04395.
+   */
   const handleRequestFinalizeSingle = (row: UtilityRow) => {
     const key = utilityRowKey(row);
     const { priorRow, linkedDraft, carriedDate } = findCarriedHandover(row, allRows, edits);
@@ -316,6 +424,14 @@ export default function HostUtilitiesScreen() {
     setConfirmItems(itemsToFinalize);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «saveLockRef.current || !propertyId || confirmItems.length === 0», «!token», «userId».
+   * Điểm gọi chính gồm «tokenStore.get», «confirmItems.map», «utilityEntryPayload», «saveUtilityReadings», «writeUtilityDrafts», «serializeUtilityDrafts».
+   * Các lời gọi cập nhật gồm «setConfirmBusy», «setConfirmError», «setConflictError», «setLedger», «setEdits», «setUnlockedKeys».
+   * Xử lý lỗi qua «Error», «cause».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H04207 nhận thao tác từ E04407.
+   */
   const handleConfirmFinalize = async () => {
     if (saveLockRef.current || !propertyId || confirmItems.length === 0) return;
 
@@ -380,6 +496,13 @@ export default function HostUtilitiesScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!nextRow», «idx >= 0».
+   * Nhận «currentKey: string» từ bên gọi.
+   * Điểm gọi chính gồm «findNextPendingUtilityRow», «utilityRowKey», «filteredRows.findIndex», «listRef.current.scrollToIndex».
+   * Các lời gọi cập nhật gồm «setNotice», «setExpandedKey», «setJustFinalizedKey».
+   * H04208 nhận thao tác từ E04398.
+   */
   const handleGoNextRoom = (currentKey: string) => {
     const nextRow = findNextPendingUtilityRow(filteredRows, currentKey, edits);
     if (!nextRow) {
@@ -408,6 +531,12 @@ export default function HostUtilitiesScreen() {
     ? buildUtilityDraft(datePickerRow, edits[datePickerRowKey!])
     : null;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «prev.status === target».
+   * Nhận «target: UtilityStatusFilter» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setFilters».
+   * H04209 nhận thao tác từ E04377.
+   */
   const toggleStatusStat = (target: UtilityStatusFilter) => {
     setFilters(prev => ({
       ...prev,
@@ -422,14 +551,14 @@ export default function HostUtilitiesScreen() {
         <CompactPropertyPicker
           properties={properties}
           property={property}
-          onSelect={handleSwitchProperty}
+          /* xét nextPropertyId === propertyId · cập nhật qua setFilters, setSearch, setNotice. E04373 → H04202. */ onSelect={handleSwitchProperty}
         />
 
         <View style={s.monthBar}>
           <AnimatedPressable
             accessibilityLabel="Tháng trước"
             style={s.monthArrowBtn}
-            onPress={() => handleSwitchMonth(shiftUtilityMonth(month, -1))}
+            /* xét nextMonth === month · cập nhật qua setNotice, setMonth. E04374 → H04203, H05695. */ onPress={() => handleSwitchMonth(shiftUtilityMonth(month, -1))}
           >
             <Feather name="chevron-left" size={18} color={c.forestInk} />
           </AnimatedPressable>
@@ -439,7 +568,7 @@ export default function HostUtilitiesScreen() {
             accessibilityRole="button"
             accessibilityLabel={`Đang chọn ${formatUtilityMonth(month)}. Chạm để đổi tháng`}
             style={s.monthCenterBtn}
-            onPress={() => setMonthPickerOpen(true)}
+            /* cập nhật qua setMonthPickerOpen. E04375. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setMonthPickerOpen(true)}
           >
             <Feather name="calendar" size={15} color={c.primary} />
             <Text style={s.monthCenterText}>{formatUtilityMonth(month)}</Text>
@@ -449,7 +578,7 @@ export default function HostUtilitiesScreen() {
           <AnimatedPressable
             accessibilityLabel="Tháng sau"
             style={s.monthArrowBtn}
-            onPress={() => handleSwitchMonth(shiftUtilityMonth(month, 1))}
+            /* xét nextMonth === month · cập nhật qua setNotice, setMonth. E04376 → H04203, H05695. */ onPress={() => handleSwitchMonth(shiftUtilityMonth(month, 1))}
           >
             <Feather name="chevron-right" size={18} color={c.forestInk} />
           </AnimatedPressable>
@@ -493,7 +622,7 @@ export default function HostUtilitiesScreen() {
               accessibilityLabel={`${label}: ${value} phòng`}
               accessibilityState={{ selected: active }}
               style={[s.statTile, active && s.statTileActive]}
-              onPress={() =>
+              /* xét prev.status === target · cập nhật qua setFilters. E04377 → H04209. */ onPress={() =>
                 key === 'ALL'
                   ? setFilters(prev => ({ ...prev, status: 'ALL' }))
                   : toggleStatusStat(key)
@@ -513,13 +642,13 @@ export default function HostUtilitiesScreen() {
           <TextInput
             style={s.searchInput}
             value={search}
-            onChangeText={setSearch}
+            /* «Tìm mã phòng, tên người thuê...» · cập nhật qua setSearch. E04378. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setSearch}
             placeholder="Tìm mã phòng, tên người thuê..."
             placeholderTextColor={c.textMuted}
             returnKeyType="search"
           />
           {search.length > 0 ? (
-            <AnimatedPressable accessibilityLabel="Xóa từ khóa tìm kiếm" onPress={() => setSearch('')}>
+            <AnimatedPressable accessibilityLabel="Xóa từ khóa tìm kiếm" /* hiển thị phụ thuộc nhánh của search.length > 0 · cập nhật qua setSearch. E04379. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSearch('')}>
               <Feather name="x-circle" size={16} color={c.textMuted} />
             </AnimatedPressable>
           ) : null}
@@ -529,7 +658,7 @@ export default function HostUtilitiesScreen() {
           scaleTo={0.97}
           accessibilityLabel="Mở bộ lọc phòng điện nước"
           style={[s.filterBtn, activeFilterCount > 0 && s.filterBtnActive]}
-          onPress={() => setFilterSheetOpen(true)}
+          /* cập nhật qua setFilterSheetOpen. E04380. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setFilterSheetOpen(true)}
         >
           <Feather
             name="sliders"
@@ -548,7 +677,7 @@ export default function HostUtilitiesScreen() {
             Hiển thị {filteredRows.length}/{allRows.length} phòng
           </Text>
           <AnimatedPressable
-            onPress={() => {
+            /* hiển thị phụ thuộc nhánh của activeFilterCount > 0 || search.trim().length > 0 · cập nhật qua setSearch, setFilters. E04381. */ onPress={() => {
               setSearch('');
               setFilters({ status: 'ALL', floor: 'ALL', roomId: null });
             }}
@@ -571,7 +700,7 @@ export default function HostUtilitiesScreen() {
           <AnimatedPressable
             scaleTo={0.98}
             style={s.conflictReloadBtn}
-            onPress={() => setReloadTick(prev => prev + 1)}
+            /* hiển thị phụ thuộc nhánh của conflictError · cập nhật qua setReloadTick. E04382. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setReloadTick(prev => prev + 1)}
           >
             <Feather name="refresh-cw" size={14} color={c.primary} />
             <Text style={s.conflictReloadText}>Tải lại kỳ ghi</Text>
@@ -588,7 +717,7 @@ export default function HostUtilitiesScreen() {
         <AnimatedPressable
           accessibilityLabel="Quay lại"
           style={s.iconBtn}
-          onPress={handleBack}
+          /* xét router.canGoBack(). E04383 → H04201. */ onPress={handleBack}
         >
           <Feather name="arrow-left" size={20} color={c.forestInk} />
         </AnimatedPressable>
@@ -606,7 +735,7 @@ export default function HostUtilitiesScreen() {
         <AnimatedPressable
           accessibilityLabel="Mở tùy chọn ghi điện nước"
           style={s.iconBtn}
-          onPress={() => setMenuOpen(true)}
+          /* cập nhật qua setMenuOpen. E04384. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setMenuOpen(true)}
         >
           <Feather name="more-horizontal" size={20} color={c.forestInk} />
         </AnimatedPressable>
@@ -620,7 +749,7 @@ export default function HostUtilitiesScreen() {
             <Text style={s.emptyDesc}>
               Chỉ tài khoản Chủ nhà trọ mới có quyền ghi và chốt chỉ số điện nước.
             </Text>
-            <PrimaryButton title="Quay lại" onPress={() => router.back()} />
+            <PrimaryButton title="Quay lại" /* «Quay lại» · hiển thị phụ thuộc nhánh của !host.allowed. E04385. */ onPress={() => router.back()} />
           </View>
         </View>
       ) : !propertyId ? (
@@ -631,7 +760,7 @@ export default function HostUtilitiesScreen() {
             <Text style={s.emptyDesc}>
               Hãy đăng ký hoặc kích hoạt nhà trọ trước khi ghi chỉ số điện nước hàng tháng.
             </Text>
-            <PrimaryButton title="Về danh sách nhà trọ" onPress={() => router.replace('/home')} />
+            <PrimaryButton title="Về danh sách nhà trọ" /* «Về danh sách nhà trọ» · hiển thị phụ thuộc nhánh của !propertyId. E04386. */ onPress={() => router.replace('/home')} />
           </View>
         </View>
       ) : loading && !ledger ? (
@@ -640,7 +769,7 @@ export default function HostUtilitiesScreen() {
         <View style={s.centerCardWrap}>
           <View style={s.emptyCard}>
             <InlineError message={loadError} />
-            <PrimaryButton title="Thử tải lại" onPress={() => setReloadTick(prev => prev + 1)} />
+            <PrimaryButton title="Thử tải lại" /* «Thử tải lại» · hiển thị phụ thuộc nhánh của loadError && !ledger · cập nhật qua setReloadTick. E04387. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setReloadTick(prev => prev + 1)} />
           </View>
         </View>
       ) : (
@@ -657,11 +786,11 @@ export default function HostUtilitiesScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
-            onScrollToIndexFailed={() => undefined}
+            /* hiển thị phụ thuộc nhánh của loadError && !ledger. E04388. */ onScrollToIndexFailed={() => undefined}
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
-                onRefresh={() => {
+                /* hiển thị phụ thuộc nhánh của loadError && !ledger · xét hasUnsavedChanges · cập nhật qua setRefreshing, setReloadTick, setUnsavedAction. E04389 → H04200. */ onRefresh={() => {
                   guardUnsaved(() => {
                     setRefreshing(true);
                     setReloadTick(prev => prev + 1);
@@ -687,7 +816,7 @@ export default function HostUtilitiesScreen() {
                 {allRows.length > 0 ? (
                   <PrimaryButton
                     title="Đặt lại bộ lọc"
-                    onPress={() => {
+                    /* «Đặt lại bộ lọc» · hiển thị phụ thuộc nhánh của allRows.length > 0 · cập nhật qua setSearch, setFilters. E04390. */ onPress={() => {
                       setSearch('');
                       setFilters({ status: 'ALL', floor: 'ALL', roomId: null });
                     }}
@@ -718,17 +847,17 @@ export default function HostUtilitiesScreen() {
                   carriedDate={carriedDate}
                   justFinalized={justFinalizedKey === key}
                   hasNextRoom={Boolean(nextRoom)}
-                  onToggleExpand={() =>
+                  /* hiển thị phụ thuộc nhánh của loadError && !ledger · cập nhật qua setExpandedKey. E04391. Setter cục bộ, xem effect khi giá trị đổi. */ onToggleExpand={() =>
                     setExpandedKey(prev => (prev === key ? null : key))
                   }
-                  onChangeField={patch => handleChangeField(key, patch)}
-                  onOpenDatePicker={() => setDatePickerRowKey(key)}
-                  onSaveLocalDraft={() => {
+                  /* hiển thị phụ thuộc nhánh của loadError && !ledger · cập nhật qua setEdits, setJustFinalizedKey, setConflictError. E04392 → H04204. */ onChangeField={patch => handleChangeField(key, patch)}
+                  /* hiển thị phụ thuộc nhánh của loadError && !ledger · cập nhật qua setDatePickerRowKey. E04393. Setter cục bộ, xem effect khi giá trị đổi. */ onOpenDatePicker={() => setDatePickerRowKey(key)}
+                  /* hiển thị phụ thuộc nhánh của loadError && !ledger · xét !userId || !propertyId · cập nhật qua setNotice. E04394 → H04205. */ onSaveLocalDraft={() => {
                     void handleSaveLocalDraft(item.roomNumber);
                   }}
-                  onRequestFinalize={() => handleRequestFinalizeSingle(item)}
-                  onUnlockFinalized={() => setUnlockPromptKey(key)}
-                  onDiscardRowEdit={() => {
+                  /* hiển thị phụ thuộc nhánh của loadError && !ledger · xét !validation.valid · cập nhật qua setConfirmError, setConfirmItems. E04395 → H04206. */ onRequestFinalize={() => handleRequestFinalizeSingle(item)}
+                  /* hiển thị phụ thuộc nhánh của loadError && !ledger · cập nhật qua setUnlockPromptKey. E04396. Setter cục bộ, xem effect khi giá trị đổi. */ onUnlockFinalized={() => setUnlockPromptKey(key)}
+                  /* hiển thị phụ thuộc nhánh của loadError && !ledger · cập nhật qua setEdits, setUnlockedKeys. E04397. */ onDiscardRowEdit={() => {
                     setEdits(prev => {
                       const next = { ...prev };
                       delete next[key];
@@ -740,7 +869,7 @@ export default function HostUtilitiesScreen() {
                       return next;
                     });
                   }}
-                  onGoNextRoom={() => handleGoNextRoom(key)}
+                  /* hiển thị phụ thuộc nhánh của loadError && !ledger · xét !nextRow · cập nhật qua setNotice, setExpandedKey, setJustFinalizedKey. E04398 → H04208. */ onGoNextRoom={() => handleGoNextRoom(key)}
                 />
               );
             }}
@@ -762,7 +891,7 @@ export default function HostUtilitiesScreen() {
               <AnimatedPressable
                 scaleTo={0.97}
                 style={s.batchBtn}
-                onPress={() => {
+                /* hiển thị phụ thuộc nhánh của canEditPeriod && batch.validItems.length >= 2 · cập nhật qua setConfirmError, setConfirmItems. E04399. */ onPress={() => {
                   setConfirmError(null);
                   setConfirmItems(batch.validItems);
                 }}
@@ -779,8 +908,8 @@ export default function HostUtilitiesScreen() {
         visible={monthPickerOpen}
         selectedMonth={month}
         currentMonth={ledger?.currentMonth}
-        onClose={() => setMonthPickerOpen(false)}
-        onSelect={handleSwitchMonth}
+        /* cập nhật qua setMonthPickerOpen. E04400. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setMonthPickerOpen(false)}
+        /* xét nextMonth === month · cập nhật qua setNotice, setMonth. E04401 → H04203. */ onSelect={handleSwitchMonth}
       />
 
       <UtilityFilterSheet
@@ -788,8 +917,8 @@ export default function HostUtilitiesScreen() {
         value={filters}
         floors={floors}
         rows={allRows}
-        onClose={() => setFilterSheetOpen(false)}
-        onApply={setFilters}
+        /* cập nhật qua setFilterSheetOpen. E04402. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setFilterSheetOpen(false)}
+        /* cập nhật qua setFilters. E04403. Setter cục bộ, xem effect khi giá trị đổi. */ onApply={setFilters}
       />
 
       {datePickerRow && datePickerDraft ? (
@@ -799,8 +928,8 @@ export default function HostUtilitiesScreen() {
           selectedDate={datePickerDraft.readOn}
           minDate={datePickerRow.periodStart}
           maxDate={datePickerRow.latestReadOn}
-          onClose={() => setDatePickerRowKey(null)}
-          onSelect={isoDate => {
+          /* hiển thị phụ thuộc nhánh của datePickerRow && datePickerDraft · cập nhật qua setDatePickerRowKey. E04404. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setDatePickerRowKey(null)}
+          /* hiển thị phụ thuộc nhánh của datePickerRow && datePickerDraft · cập nhật qua setEdits, setJustFinalizedKey, setConflictError. E04405 → H04204. */ onSelect={isoDate => {
             if (datePickerRowKey) handleChangeField(datePickerRowKey, { readOn: isoDate });
           }}
         />
@@ -812,8 +941,8 @@ export default function HostUtilitiesScreen() {
         items={confirmItems}
         busy={confirmBusy}
         error={confirmError}
-        onClose={() => setConfirmItems([])}
-        onConfirm={() => {
+        /* cập nhật qua setConfirmItems. E04406. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setConfirmItems([])}
+        /* xét saveLockRef.current || !propertyId || confirmItems.length === 0 · cập nhật qua setConfirmBusy, setConfirmError, setConflictError. E04407 → H04207. */ onConfirm={() => {
           void handleConfirmFinalize();
         }}
       />
@@ -823,12 +952,12 @@ export default function HostUtilitiesScreen() {
         validUnsavedCount={batch.validItems.length}
         hasAnyDrafts={hasUnsavedChanges}
         editable={canEditPeriod}
-        onClose={() => setMenuOpen(false)}
-        onBatchFinalize={() => {
+        /* cập nhật qua setMenuOpen. E04408. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setMenuOpen(false)}
+        /* cập nhật qua setConfirmError, setConfirmItems. E04409. */ onBatchFinalize={() => {
           setConfirmError(null);
           setConfirmItems(batch.validItems);
         }}
-        onClearDrafts={() => {
+        /* cập nhật qua setEdits, setUnlockedKeys, setNotice. E04410 → H05688. */ onClearDrafts={() => {
           setEdits({});
           setUnlockedKeys(new Set());
           if (userId && propertyId) {
@@ -844,8 +973,8 @@ export default function HostUtilitiesScreen() {
           description="Bản ghi này đã chốt kỳ. Việc điều chỉnh sẽ kiểm tra tính liên tục với các kỳ liền kề và yêu cầu xác nhận chốt lại."
           confirmLabel="Mở điều chỉnh"
           cancelLabel="Giữ nguyên"
-          onCancel={() => setUnlockPromptKey(null)}
-          onConfirm={() => {
+          /* «Điều chỉnh chỉ số đã chốt?» · hiển thị phụ thuộc nhánh của unlockPromptKey · cập nhật qua setUnlockPromptKey. E04411. Setter cục bộ, xem effect khi giá trị đổi. */ onCancel={() => setUnlockPromptKey(null)}
+          /* «Điều chỉnh chỉ số đã chốt?» · hiển thị phụ thuộc nhánh của unlockPromptKey · cập nhật qua setUnlockPromptKey, setUnlockedKeys. E04412. */ onConfirm={() => {
             const key = unlockPromptKey;
             setUnlockPromptKey(null);
             setUnlockedKeys(prev => new Set(prev).add(key));
@@ -859,8 +988,8 @@ export default function HostUtilitiesScreen() {
           description={`Bạn đang có ${stats.unsaved} phòng có thay đổi chưa chốt lên hệ thống. Bạn muốn rời khỏi mà không lưu hay ở lại?`}
           confirmLabel="Rời khỏi"
           cancelLabel="Ở lại"
-          onCancel={() => setUnsavedAction(null)}
-          onConfirm={() => {
+          /* «Có chỉ số chưa chốt kỳ» · hiển thị phụ thuộc nhánh của unsavedAction · cập nhật qua setUnsavedAction. E04413. Setter cục bộ, xem effect khi giá trị đổi. */ onCancel={() => setUnsavedAction(null)}
+          /* «Có chỉ số chưa chốt kỳ» · hiển thị phụ thuộc nhánh của unsavedAction · cập nhật qua setUnsavedAction. E04414. */ onConfirm={() => {
             const action = unsavedAction;
             setUnsavedAction(null);
             action();

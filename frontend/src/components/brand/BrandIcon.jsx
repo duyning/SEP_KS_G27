@@ -1,6 +1,20 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý «BrandIcon».
+ * Phụ thuộc nội bộ gồm «brand.js».
+ * Được tham chiếu từ «BrandLogo.jsx», «index.js», «BrandEmblem.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «BrandIcon».
+ * BrandIcon.jsx · F00307 · docs/modules/M04.md.
+ */
 import { useId } from 'react';
 import { BRAND } from '../../config/brand.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «variant === 'white' || isBadge», «isBadge», «title».
+ * Nhận «{ size = 36, variant = 'teal', className = '', title = '' }» từ bên gọi.
+ * Điểm gọi chính gồm «replace», «useId».
+ * Trả về cây giao diện cho React render.
+ */
 /**
  * Official NestHub house-nest vector icon matching the brand reference.
  * Supports:

@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Web React.
+ * Định nghĩa kiểu hiển thị cho tổng hợp với nhóm bộ chọn như «.collected-page», «.collected-heading», «.collected-eyebrow», «.collected-actions».
+ * Được tham chiếu từ «CollectedPostsFeed.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * collected-posts.css · F00656 · docs/modules/M08.md.
+ */
 .collected-page{--cp-action:#0f766e;--cp-text:#0f172a;--cp-muted:#64748b;--cp-border:#e2e8f0;color:var(--cp-text);width:min(1200px,100%);margin:0 auto;padding:32px 24px 48px;font-size:1rem;line-height:1.6;box-sizing:border-box}
 .collected-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:24px}.collected-heading h1{font-size:clamp(1.6rem,3vw,2.1rem);margin:4px 0 8px;line-height:1.25}.collected-heading p{color:var(--cp-muted);margin:0}.collected-eyebrow{color:var(--cp-action);font-weight:700;letter-spacing:.06em;font-size:.75rem}
 .collected-actions,.collected-toolbar,.collected-selection,.collected-input-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.collected-toolbar,.collected-selection{justify-content:space-between;margin:20px 0}.collected-button{display:inline-flex;justify-content:center;align-items:center;gap:8px;min-height:44px;padding:10px 16px;background:white;border:1px solid var(--cp-border);border-radius:8px;color:var(--cp-text);font:inherit;font-weight:600;text-decoration:none;cursor:pointer}.collected-button.primary{background:var(--cp-action);border-color:var(--cp-action);color:white}.collected-button:hover{background:#f1f5f9}.collected-button.primary:hover{background:#115e59}.collected-page button:disabled{opacity:.55;cursor:not-allowed}.collected-page :is(button,a,input):focus-visible{outline:3px solid var(--cp-action);outline-offset:3px}

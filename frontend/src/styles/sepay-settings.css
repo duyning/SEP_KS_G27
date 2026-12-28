@@ -1,3 +1,9 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Định nghĩa kiểu hiển thị cho SePay · cấu hình với nhóm bộ chọn như «.sp-page», «.sp-dialog», «.sp-page-header», «.sp-page-header-copy».
+ * Được tham chiếu từ «SepaySettings.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * sepay-settings.css · F00776 · docs/modules/M02.md.
+ */
 /* ==========================================================================
    NESTHUB — PAYMENT SETTINGS (PERSONAL SEPAY INTEGRATION)
    Modern SaaS Fintech Dashboard · Clean UI · Responsive 1920px → 390px

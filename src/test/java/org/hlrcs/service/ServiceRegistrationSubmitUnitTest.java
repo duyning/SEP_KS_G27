@@ -1,3 +1,10 @@
+/*
+ * Module Dịch vụ và xét duyệt · Kiểm thử.
+ * Bao phủ các hành vi của dịch vụ · đăng ký qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «ServiceRegistrationRequest.java», «AppException.java», «RealtimeDeliveryTests.java».
+ * Điểm đọc đầu tiên gồm «ServiceRegistrationSubmitUnitTest», «Scenario», «toString», «scenarios», «text», «submit», «identity».
+ * ServiceRegistrationSubmitUnitTest.java · F01990 · docs/modules/M12.md.
+ */
 package org.hlrcs.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -22,10 +29,16 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+/* Kiểm thử các trường hợp của dịch vụ · đăng ký. */
 /** Direct service tests. No Spring context, MVC, database, or transaction proxy. */
 class ServiceRegistrationSubmitUnitTest {
-    record Scenario(String id, JsonNode data) { @Override public String toString() { return id; } }
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Scenario». */
+    record Scenario(String id, JsonNode data) { /* Chuẩn hóa hoặc chuyển đổi «toString» trong phạm vi «Scenario». Trả về «String» với các giá trị trực tiếp như «id». */ @Override public String toString() { return id; } }
 
+    /*
+     * Thao tác chính đi qua «ServiceRegistrationSubmitUnitTest.class.getResourceAsStream», «rows.forEach», «result.add», «row.get», «result.stream».
+     * Trả về «Stream<Scenario>».
+     */
     static Stream<Scenario> scenarios() throws IOException {
         try (var input = ServiceRegistrationSubmitUnitTest.class.getResourceAsStream("/service-registration-submit-cases.json")) {
             var rows = new ObjectMapper().readTree(Objects.requireNonNull(input));
@@ -35,8 +48,20 @@ class ServiceRegistrationSubmitUnitTest {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «n.path».
+     * Đầu vào gồm «n» (JsonNode), «key» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «ServiceRegistrationSubmitUnitTest.submit», «ServiceRegistrationSubmitUnitTest.uploads».
+     */
     static String text(JsonNode n, String key) { return n.path(key).isNull() ? null : n.path(key).asText(); }
 
+    /*
+     * Thao tác chính đi qua «scenario.data», «c.get», «mock», «org.mockito.Mockito.mock», «User.builder».
+     * Đầu vào gồm «scenario» (Scenario).
+     * Điểm dừng trong thân hàm gồm «(ServiceIdentityPolicy.isIdentity(row)) → trả về sớm».
+     * T01289 đối chiếu qua expected.path, assertThrows, assertEquals. Thiết lập phụ thuộc qua mock, org.mockito.Mockito.mock.
+     */
     @ParameterizedTest(name = "{0}")
     @MethodSource("scenarios")
     void submit(Scenario scenario) throws Exception {
@@ -171,12 +196,25 @@ class ServiceRegistrationSubmitUnitTest {
         Files.writeString(directory.resolve(scenario.id() + ".json"), new ObjectMapper().writeValueAsString(evidence));
     }
 
+    /*
+     * Thao tác chính đi qua «javax.imageio.ImageIO.write», «bytes.toByteArray».
+     * Đầu vào gồm «name» · tên (String).
+     * Trả về «MultipartFile».
+     * Điểm gọi trong mã gồm «ServiceRegistrationSubmitUnitTest.submit».
+     */
     static MultipartFile identity(String name) throws IOException {
         var bytes = new java.io.ByteArrayOutputStream();
         javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(16, 10, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", bytes);
         return new org.springframework.mock.web.MockMultipartFile(name, "identity.png", "image/png", bytes.toByteArray());
     }
 
+    /*
+     * Thao tác chính đi qua «specs.isNull», «spec.isNull», «files.add», «mock», «HexFormat.of».
+     * Đầu vào gồm «specs» (JsonNode).
+     * Trả về «List<MultipartFile>» với các giá trị trực tiếp như «null», «files».
+     * Điểm dừng trong thân hàm gồm «(specs.isNull()) → trả về sớm».
+     * Điểm gọi trong mã gồm «ServiceRegistrationSubmitUnitTest.submit».
+     */
     static List<MultipartFile> uploads(JsonNode specs) throws IOException {
         if (specs.isNull()) return null;
         var files = new ArrayList<MultipartFile>();

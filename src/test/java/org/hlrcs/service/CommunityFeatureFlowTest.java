@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «ServiceRegistrationService.java».
+ * Điểm đọc đầu tiên gồm «CommunityFeatureFlowTest», «postInput», «featureFlows».
+ * CommunityFeatureFlowTest.java · F01956 · docs/modules/M08.md.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.dto.request.*;
@@ -16,8 +23,17 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng.
+ * Kế thừa «CommunityUnitSupport».
+ */
 /** Business-level flows with complete, reproducible input metadata for the matrix. */
 class CommunityFeatureFlowTest extends CommunityUnitSupport {
+    /*
+     * Thao tác chính đi qua «v.put».
+     * Trả về «Map<String, Object>» với các giá trị trực tiếp như «v».
+     * Điểm gọi trong mã gồm «CommunityFeatureFlowTest.featureFlows».
+     */
     static Map<String,Object> postInput(){
         var v=new LinkedHashMap<String,Object>();
         v.put("caller","userId=1; role=USER; status=ACTIVE");
@@ -26,6 +42,10 @@ class CommunityFeatureFlowTest extends CommunityUnitSupport {
         v.put("facebookUrl","null");v.put("zaloUrl","null");v.put("contentFormat","null");
         v.put("retainedImageIds","null");v.put("retainedVideoIds","null");v.put("photos","[]");v.put("videos","[]");return v;
     }
+    /*
+     * Thao tác chính đi qua «postInput», «input.put», «detailed», «mock», «f.s.notificationPublisher».
+     * Trả về «List<DynamicTest>» với các giá trị trực tiếp như «cases».
+     */
     List<DynamicTest> featureFlows(){
         for(boolean free:List.of(false,true)){
             var input=postInput();if(free){input.put("type","SECOND_HAND");input.put("price","0 VND");}

@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp các thao tác «supplement-request» cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «property-registration.js».
+ * Được tham chiếu từ «SupplementRequestFields.jsx», «HostPropertyEditForm.jsx», «HostPropertyPage.jsx», «StaffPropertyVerificationDetailPage.jsx», «application-status.js», «supplement-request.test.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «supplementGroups», «labels», «composeSupplementNote», «matchSupplementBullet», «parseSupplementFeedback», «addKey».
+ * supplement-request.js · F00632 · docs/modules/M04.md.
+ */
 import { AMENITIES, formatRuleLabel } from './property-registration.js';
 
 export const PHOTO_SUPPLEMENT_KEYS = ['exterior', 'parking', 'common', 'corridor', 'safety'];
@@ -113,8 +121,20 @@ export const SUPPLEMENT_FIELD_META = {
   },
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «f.latitude && f.longitude», «photos.length».
+ * Nhận «detail» từ bên gọi.
+ * Điểm gọi chính gồm «join», «map», «filter», «labels», «PHOTO_SUPPLEMENT_KEYS.map», «docs.find».
+ * H03505 được tham chiếu từ SupplementRequestFields, review.
+ */
 export function supplementGroups(detail) {
   const f = detail.submission || {}, s = detail.summary || {}, docs = detail.documents || [], photos = detail.photos || [];
+  /*
+   * Điểm gọi chính gồm «join», «map», «options.find».
+   * Nhận «values», «options» từ bên gọi.
+   * Điểm gọi trong mã gồm «supplementGroups».
+   * H03506 được tham chiếu từ supplementGroups.
+   */
   const labels = (values, options) => (values || []).map(key => options.find(([id]) => id === key)?.[1] || key).join(', ');
   const ruleLabels = (f.selectedRules || []).map(formatRuleLabel).join(', ');
   return [
@@ -126,6 +146,12 @@ export function supplementGroups(detail) {
   ];
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «rows.length», «typeof fieldNotes?.[key] === 'string'», «itemNote».
+ * Nhận «groups», «selected», «note = ''», «fieldNotes = {}» từ bên gọi.
+ * Điểm gọi chính gồm «filter», «groups.map», «group.items.filter», «selected.includes», «join», «rows.map».
+ * H03507 được tham chiếu từ SupplementRequestFields, review.
+ */
 export function composeSupplementNote(groups, selected, note = '', fieldNotes = {}) {
   const sections = groups.map(group => {
     const rows = group.items.filter(([key]) => selected.includes(key));
@@ -137,6 +163,13 @@ export function composeSupplementNote(groups, selected, note = '', fieldNotes = 
   return [sections.length ? 'Yêu cầu bổ sung thông tin / hồ sơ:' : null, ...sections, note.trim() ? `Ghi chú của Staff: ${note.trim()}` : null].filter(Boolean).join('\n\n');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmed.startsWith('- ')», «trimmed === exact», «trimmed.startsWith(withNote)».
+ * Nhận «line» từ bên gọi.
+ * Điểm gọi chính gồm «line.trim», «trimmed.startsWith», «trim», «trimmed.slice».
+ * Điểm gọi trong mã gồm «parseSupplementFeedback».
+ * H03508 được tham chiếu từ parseSupplementFeedback.
+ */
 function matchSupplementBullet(line) {
   const trimmed = line.trim();
   if (!trimmed.startsWith('- ')) return null;
@@ -151,9 +184,22 @@ function matchSupplementBullet(line) {
   return null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof reasonNote === 'string'», «Array.isArray(requestedFields)», «matched».
+ * Nhận «{ reasonNote = '', requestedFields = [], fieldNotes = {} } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «reasonNote.trim», «requestedFields.forEach», «rawReason.split», «matchSupplementBullet», «addKey», «rawReason.startsWith».
+ * H03509 được tham chiếu từ Editor, PropertyDetail.
+ */
 export function parseSupplementFeedback({ reasonNote = '', requestedFields = [], fieldNotes = {} } = {}) {
   const rawReason = typeof reasonNote === 'string' ? reasonNote.trim() : '';
   const keys = [];
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «key && SUPPLEMENT_FIELD_META[key] && !keys.includes(key)».
+   * Nhận «key» từ bên gọi.
+   * Điểm gọi chính gồm «keys.includes», «keys.push».
+   * Điểm gọi trong mã gồm «parseSupplementFeedback».
+   * H03510 được tham chiếu từ parseSupplementFeedback.
+   */
   const addKey = key => { if (key && SUPPLEMENT_FIELD_META[key] && !keys.includes(key)) keys.push(key); };
   if (Array.isArray(requestedFields)) requestedFields.forEach(addKey);
 

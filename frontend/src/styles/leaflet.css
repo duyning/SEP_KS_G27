@@ -1,3 +1,8 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho «leaflet» với nhóm bộ chọn như «.leaflet-pane», «.leaflet-tile», «.leaflet-marker-icon», «.leaflet-marker-shadow».
+ * leaflet.css · F00725 · docs/modules/M04.md.
+ */
 /* required styles */
 
 .leaflet-pane,
